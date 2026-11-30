@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, type ReactNode } from "react";
+import { isSafeImageUrl } from "../../lib/image-origins";
 
 export interface StorefrontImageProps {
   src: string;
@@ -37,6 +38,11 @@ export function StorefrontImage({
   }
 
   const finalSrc = trimmed.startsWith("//") ? `https:${trimmed}` : trimmed;
+
+  // Protect storefront from viruses, malware links, SSRF, and executable injection
+  if (!isSafeImageUrl(finalSrc)) {
+    return <>{fallback}</>;
+  }
 
   return (
     <img

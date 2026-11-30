@@ -10,6 +10,7 @@ export interface CreateStoreInput {
   organizationId?: string;
   organizationName?: string;
   contactEmail?: string | null;
+  supportEmail?: string | null;
   contactPhone?: string | null;
   description?: string | null;
   status?: StoreStatus;
@@ -21,6 +22,7 @@ export interface UpdateStoreInput {
   locale?: string;
   timezone?: string;
   contactEmail?: string | null;
+  supportEmail?: string | null;
   contactPhone?: string | null;
   description?: string | null;
 }
@@ -41,6 +43,7 @@ export interface StoreSummaryDTO {
 
 export interface StoreSettingsDTO {
   contactEmail: string | null;
+  supportEmail: string | null;
   contactPhone: string | null;
   description: string | null;
 }

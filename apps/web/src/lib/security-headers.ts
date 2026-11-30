@@ -43,6 +43,7 @@ export function buildContentSecurityPolicy(options: SecurityHeaderOptions = {}):
       "'self'",
       "data:",
       "blob:",
+      "https:",
       ...getImageOrigins(),
       "https://*.razorpay.com",
     ],

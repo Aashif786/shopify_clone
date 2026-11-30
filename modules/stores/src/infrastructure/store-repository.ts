@@ -40,6 +40,7 @@ interface StoreSettingsRow {
   id: string;
   store_id: string;
   contact_email: string | null;
+  support_email: string | null;
   contact_phone: string | null;
   description: string | null;
   created_at: Date;
@@ -168,6 +169,7 @@ function mapStoreSettings(row: StoreSettingsRow): StoreSettings {
     id: row.id,
     storeId: row.store_id,
     contactEmail: row.contact_email,
+    supportEmail: row.support_email ?? row.contact_email ?? null,
     contactPhone: row.contact_phone,
     description: row.description,
     createdAt: new Date(row.created_at),
@@ -269,7 +271,7 @@ export class StoreRepository {
     const store = mapStore(storeRes.rows[0]);
 
     const settingsRes = await client.query<StoreSettingsRow>(
-      `SELECT id, store_id, contact_email, contact_phone, description, created_at, updated_at
+      `SELECT id, store_id, contact_email, support_email, contact_phone, description, created_at, updated_at
        FROM store_settings
        WHERE store_id = $1`,
       [id],
@@ -300,7 +302,7 @@ export class StoreRepository {
     const store = mapStore(storeRes.rows[0]);
 
     const settingsRes = await client.query<StoreSettingsRow>(
-      `SELECT id, store_id, contact_email, contact_phone, description, created_at, updated_at
+      `SELECT id, store_id, contact_email, support_email, contact_phone, description, created_at, updated_at
        FROM store_settings
        WHERE store_id = $1`,
       [store.id],
@@ -393,13 +395,14 @@ export class StoreRepository {
     settings: Omit<StoreSettings, "createdAt" | "updatedAt">,
   ): Promise<StoreSettings> {
     const res = await client.query<StoreSettingsRow>(
-      `INSERT INTO store_settings (id, store_id, contact_email, contact_phone, description)
-       VALUES ($1, $2, $3, $4, $5)
-       RETURNING id, store_id, contact_email, contact_phone, description, created_at, updated_at`,
+      `INSERT INTO store_settings (id, store_id, contact_email, support_email, contact_phone, description)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING id, store_id, contact_email, support_email, contact_phone, description, created_at, updated_at`,
       [
         settings.id,
         settings.storeId,
         settings.contactEmail,
+        settings.supportEmail,
         settings.contactPhone,
         settings.description,
       ],
@@ -411,7 +414,7 @@ export class StoreRepository {
     client: DatabaseClient,
     storeId: string,
     data: Partial<
-      Pick<StoreSettings, "contactEmail" | "contactPhone" | "description">
+      Pick<StoreSettings, "contactEmail" | "supportEmail" | "contactPhone" | "description">
     >,
   ): Promise<StoreSettings> {
     const updates: string[] = ["updated_at = NOW()"];
@@ -421,6 +424,10 @@ export class StoreRepository {
     if (data.contactEmail !== undefined) {
       updates.push(`contact_email = $${paramIdx++}`);
       values.push(data.contactEmail);
+    }
+    if (data.supportEmail !== undefined) {
+      updates.push(`support_email = $${paramIdx++}`);
+      values.push(data.supportEmail);
     }
     if (data.contactPhone !== undefined) {
       updates.push(`contact_phone = $${paramIdx++}`);
@@ -435,7 +442,7 @@ export class StoreRepository {
       `UPDATE store_settings
        SET ${updates.join(", ")}
        WHERE store_id = $1
-       RETURNING id, store_id, contact_email, contact_phone, description, created_at, updated_at`,
+       RETURNING id, store_id, contact_email, support_email, contact_phone, description, created_at, updated_at`,
       values,
     );
     return mapStoreSettings(res.rows[0]!);
@@ -446,7 +453,7 @@ export class StoreRepository {
     storeId: string,
   ): Promise<StoreSettings | null> {
     const res = await client.query<StoreSettingsRow>(
-      `SELECT id, store_id, contact_email, contact_phone, description, created_at, updated_at
+      `SELECT id, store_id, contact_email, support_email, contact_phone, description, created_at, updated_at
        FROM store_settings
        WHERE store_id = $1`,
       [storeId],

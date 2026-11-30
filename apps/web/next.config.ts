@@ -22,7 +22,10 @@ const nextConfig: NextConfig = {
     optimizePackageImports: ["lucide-react", "framer-motion", "@base-ui/react"],
   },
   images: {
-    remotePatterns: toRemotePatterns(getImageOrigins()),
+    remotePatterns: [
+      { protocol: "https", hostname: "**" },
+      ...toRemotePatterns(getImageOrigins()),
+    ],
   },
   async headers() {
     return [

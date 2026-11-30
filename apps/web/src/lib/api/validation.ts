@@ -36,6 +36,7 @@ import {
   isValidOrderPaymentStatus,
   isValidOrderStatus,
 } from "@calcart/orders";
+import { isSafeImageUrl, validateSafeImageUrl } from "../image-origins";
 import { ApiHttpError } from "./errors";
 
 export const MAX_REQUEST_BODY_BYTES = 65_536; // 64KB
@@ -254,6 +255,7 @@ export interface CreateStoreRequestDto {
   organizationId?: string;
   organizationName?: string;
   contactEmail?: string | null;
+  supportEmail?: string | null;
   contactPhone?: string | null;
   description?: string | null;
   status?: "DRAFT" | "ACTIVE";
@@ -356,6 +358,18 @@ export const createStoreValidator: Validator<CreateStoreRequestDto> = {
       }
     }
 
+    if (record.supportEmail !== undefined && record.supportEmail !== null) {
+      if (
+        typeof record.supportEmail !== "string" ||
+        !isValidEmailFormat(record.supportEmail.trim())
+      ) {
+        errors.push({
+          field: "supportEmail",
+          message: "Support email must be a valid email address",
+        });
+      }
+    }
+
     if (record.contactPhone !== undefined && record.contactPhone !== null) {
       if (
         typeof record.contactPhone !== "string" ||
@@ -421,6 +435,10 @@ export const createStoreValidator: Validator<CreateStoreRequestDto> = {
         record.contactEmail !== undefined && record.contactEmail !== null
           ? (record.contactEmail as string).trim()
           : (record.contactEmail as null | undefined),
+      supportEmail:
+        record.supportEmail !== undefined && record.supportEmail !== null
+          ? (record.supportEmail as string).trim()
+          : (record.supportEmail as null | undefined),
       contactPhone:
         record.contactPhone !== undefined && record.contactPhone !== null
           ? (record.contactPhone as string).trim()
@@ -443,6 +461,7 @@ export interface UpdateStoreRequestDto {
   locale?: string;
   timezone?: string;
   contactEmail?: string | null;
+  supportEmail?: string | null;
   contactPhone?: string | null;
   description?: string | null;
 }
@@ -516,6 +535,18 @@ export const updateStoreValidator: Validator<UpdateStoreRequestDto> = {
       }
     }
 
+    if (record.supportEmail !== undefined && record.supportEmail !== null) {
+      if (
+        typeof record.supportEmail !== "string" ||
+        !isValidEmailFormat(record.supportEmail.trim())
+      ) {
+        errors.push({
+          field: "supportEmail",
+          message: "Support email must be a valid email address",
+        });
+      }
+    }
+
     if (record.contactPhone !== undefined && record.contactPhone !== null) {
       if (
         typeof record.contactPhone !== "string" ||
@@ -560,6 +591,10 @@ export const updateStoreValidator: Validator<UpdateStoreRequestDto> = {
         record.contactEmail !== undefined && record.contactEmail !== null
           ? (record.contactEmail as string).trim()
           : (record.contactEmail as null | undefined),
+      supportEmail:
+        record.supportEmail !== undefined && record.supportEmail !== null
+          ? (record.supportEmail as string).trim()
+          : (record.supportEmail as null | undefined),
       contactPhone:
         record.contactPhone !== undefined && record.contactPhone !== null
           ? (record.contactPhone as string).trim()
@@ -5524,11 +5559,19 @@ export const createCollectionValidator: Validator<CreateCollectionInput> = {
       });
     }
 
-    if (record.imageUrl !== undefined && record.imageUrl !== null && typeof record.imageUrl !== "string") {
-      errors.push({
-        field: "imageUrl",
-        message: "Image URL must be a string or null",
-      });
+    if (record.imageUrl !== undefined && record.imageUrl !== null) {
+      if (typeof record.imageUrl !== "string") {
+        errors.push({
+          field: "imageUrl",
+          message: "Image URL must be a string or null",
+        });
+      } else if (record.imageUrl.trim() && !isSafeImageUrl(record.imageUrl)) {
+        const check = validateSafeImageUrl(record.imageUrl);
+        errors.push({
+          field: "imageUrl",
+          message: check.reason || "Image URL contains unsafe or malicious link pattern",
+        });
+      }
     }
 
     if (
@@ -5598,11 +5641,19 @@ export const updateCollectionValidator: Validator<UpdateCollectionInput> = {
       });
     }
 
-    if (record.imageUrl !== undefined && record.imageUrl !== null && typeof record.imageUrl !== "string") {
-      errors.push({
-        field: "imageUrl",
-        message: "Image URL must be a string or null",
-      });
+    if (record.imageUrl !== undefined && record.imageUrl !== null) {
+      if (typeof record.imageUrl !== "string") {
+        errors.push({
+          field: "imageUrl",
+          message: "Image URL must be a string or null",
+        });
+      } else if (record.imageUrl.trim() && !isSafeImageUrl(record.imageUrl)) {
+        const check = validateSafeImageUrl(record.imageUrl);
+        errors.push({
+          field: "imageUrl",
+          message: check.reason || "Image URL contains unsafe or malicious link pattern",
+        });
+      }
     }
 
     if (

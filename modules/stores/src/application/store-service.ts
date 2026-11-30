@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import type { Database } from "@calcart/db";
+import type { Database, DatabaseClient } from "@calcart/db";
 import { generateUuidV7 } from "@calcart/db";
 import { requireStoreAccess, isPlatformAdmin, hasRoleAtLeast } from "@calcart/tenant";
 import type { StoreDomain } from "../domain/entities.js";
@@ -111,6 +111,7 @@ function toStoreDetailDTO(store: StoreWithSettings): StoreDetailDTO {
     settings: store.settings
       ? {
           contactEmail: store.settings.contactEmail,
+          supportEmail: store.settings.supportEmail,
           contactPhone: store.settings.contactPhone,
           description: store.settings.description,
         }
@@ -229,6 +230,7 @@ export class StoreService {
       locale: input.locale ?? "en-US",
       timezone: input.timezone ?? "UTC",
       contactEmail: input.contactEmail,
+      supportEmail: input.supportEmail,
       contactPhone: input.contactPhone,
     });
 
@@ -329,6 +331,7 @@ export class StoreService {
         id: settingsId,
         storeId,
         contactEmail: input.contactEmail?.trim() || null,
+        supportEmail: input.supportEmail?.trim() || input.contactEmail?.trim() || null,
         contactPhone: input.contactPhone?.trim() || null,
         description: input.description?.trim() || null,
       });
@@ -388,6 +391,35 @@ export class StoreService {
     return toStoreDetailDTO(store);
   }
 
+  async getStoreSender(
+    clientOrDb: DatabaseClient,
+    storeId: string,
+  ): Promise<{
+    from: string | undefined;
+    replyTo: string | undefined;
+    storeName: string;
+    supportEmail: string | null;
+  }> {
+    const store = await this.repo.findStoreById(clientOrDb, storeId);
+    if (!store) {
+      return {
+        from: undefined,
+        replyTo: undefined,
+        storeName: "Cal Cart Store",
+        supportEmail: null,
+      };
+    }
+    const settings = await this.repo.findStoreSettings(clientOrDb, storeId);
+    const email =
+      settings?.supportEmail?.trim() || settings?.contactEmail?.trim() || null;
+    return {
+      from: email ? `${store.name} <${email}>` : undefined,
+      replyTo: email ?? undefined,
+      storeName: store.name,
+      supportEmail: email,
+    };
+  }
+
   async listUserStores(
     db: Database,
     userId: string,
@@ -420,6 +452,7 @@ export class StoreService {
       locale: input.locale,
       timezone: input.timezone,
       contactEmail: input.contactEmail,
+      supportEmail: input.supportEmail,
       contactPhone: input.contactPhone,
     });
 
@@ -473,6 +506,7 @@ export class StoreService {
 
       const settingsUpdate: {
         contactEmail?: string | null;
+        supportEmail?: string | null;
         contactPhone?: string | null;
         description?: string | null;
       } = {};
@@ -481,6 +515,12 @@ export class StoreService {
       if (input.contactEmail !== undefined) {
         settingsUpdate.contactEmail = input.contactEmail
           ? input.contactEmail.trim()
+          : null;
+        hasSettingsUpdate = true;
+      }
+      if (input.supportEmail !== undefined) {
+        settingsUpdate.supportEmail = input.supportEmail
+          ? input.supportEmail.trim()
           : null;
         hasSettingsUpdate = true;
       }
@@ -506,6 +546,7 @@ export class StoreService {
             id: generateUuidV7(),
             storeId,
             contactEmail: settingsUpdate.contactEmail ?? null,
+            supportEmail: settingsUpdate.supportEmail ?? settingsUpdate.contactEmail ?? null,
             contactPhone: settingsUpdate.contactPhone ?? null,
             description: settingsUpdate.description ?? null,
           });

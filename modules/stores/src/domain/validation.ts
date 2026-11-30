@@ -55,6 +55,7 @@ export interface ValidateStoreInputOptions {
   locale?: string;
   timezone?: string;
   contactEmail?: string | null;
+  supportEmail?: string | null;
   contactPhone?: string | null;
 }
 
@@ -119,6 +120,15 @@ export function validateStoreInput(
       errors.push({
         field: "contactEmail",
         message: "Contact email must be a valid email address",
+      });
+    }
+  }
+
+  if (input.supportEmail) {
+    if (!isValidEmail(input.supportEmail.trim())) {
+      errors.push({
+        field: "supportEmail",
+        message: "Support email must be a valid email address",
       });
     }
   }

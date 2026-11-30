@@ -42,6 +42,7 @@ export interface StoreSettings {
   id: string;
   storeId: string;
   contactEmail: string | null;
+  supportEmail: string | null;
   contactPhone: string | null;
   description: string | null;
   createdAt: Date;

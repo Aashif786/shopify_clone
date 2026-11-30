@@ -144,7 +144,38 @@ export class NotificationDispatchJob {
     }
 
     try {
-      const sendResult = await this.dispatchByNotificationType(row, rawEmail);
+      // Resolve tenant-specific sender email (support_email prioritized over contact_email)
+      let storeSender: { from?: string; replyTo?: string } | undefined;
+      if (row.store_id) {
+        try {
+          const storeRes = await database.query<{
+            name: string;
+            support_email: string | null;
+            contact_email: string | null;
+          }>(
+            `SELECT s.name, ss.support_email, ss.contact_email
+             FROM stores s
+             LEFT JOIN store_settings ss ON ss.store_id = s.id
+             WHERE s.id = $1
+             LIMIT 1`,
+            [row.store_id],
+          );
+          if (storeRes.rows.length > 0 && storeRes.rows[0]) {
+            const st = storeRes.rows[0];
+            const senderEmail = st.support_email?.trim() || st.contact_email?.trim() || null;
+            if (senderEmail) {
+              storeSender = {
+                from: `${st.name} <${senderEmail}>`,
+                replyTo: senderEmail,
+              };
+            }
+          }
+        } catch (storeLookupErr) {
+          console.warn("[NotificationDispatchJob] Could not resolve store sender:", storeLookupErr);
+        }
+      }
+
+      const sendResult = await this.dispatchByNotificationType(row, rawEmail, storeSender);
 
       if (sendResult.success) {
         await this.outboxRepo.markSent(database, row.id, sendResult.messageId);
@@ -166,6 +197,7 @@ export class NotificationDispatchJob {
   private async dispatchByNotificationType(
     row: NotificationOutboxRow,
     recipientEmail: string,
+    sender?: { from?: string; replyTo?: string },
   ): Promise<EmailSendResult> {
     const p = (row.payload ?? {}) as Record<string, unknown>;
 
@@ -187,7 +219,7 @@ export class NotificationDispatchJob {
           taxTotal: (p.taxTotal as number) ?? 0,
           grandTotal: (p.grandTotal as number) ?? 0,
           shippingAddress: (p.shippingAddress as EmailAddress) || null,
-        });
+        }, sender);
 
       case "ORDER_FULFILLMENT":
         return this.emailService.sendOrderFulfillment({
@@ -202,7 +234,7 @@ export class NotificationDispatchJob {
           trackingNumber: (p.trackingNumber as string) || null,
           trackingUrl: (p.trackingUrl as string) || null,
           items: (p.items as EmailOrderItem[]) || [],
-        });
+        }, sender);
 
       case "ORDER_CANCELLED":
         return this.emailService.sendOrderCancelled({
@@ -216,7 +248,7 @@ export class NotificationDispatchJob {
           refundStatus: (p.refundStatus as string) || "NOT_APPLICABLE",
           refundAmount: p.refundAmount as number | undefined,
           currency: (p.currency as string) || "USD",
-        });
+        }, sender);
 
       case "REFUND_CONFIRMATION":
         return this.emailService.sendRefundConfirmation({
@@ -231,7 +263,7 @@ export class NotificationDispatchJob {
           currency: (p.currency as string) || "USD",
           isFullRefund: Boolean(p.isFullRefund),
           reason: (p.reason as string) || null,
-        });
+        }, sender);
 
       case "MERCHANT_NEW_ORDER":
         return this.emailService.sendMerchantNewOrder({
@@ -252,7 +284,7 @@ export class NotificationDispatchJob {
           grandTotal: (p.grandTotal as number) ?? 0,
           shippingAddress: (p.shippingAddress as EmailAddress) || null,
           dashboardOrderUrl: (p.dashboardOrderUrl as string) || undefined,
-        });
+        }, sender);
 
       case "LOW_STOCK_ALERT":
         return this.emailService.sendMerchantLowStock({
@@ -266,7 +298,7 @@ export class NotificationDispatchJob {
           lowStockThreshold: (p.lowStockThreshold as number) ?? 5,
           isOutOfStock: Boolean(p.isOutOfStock),
           dashboardInventoryUrl: (p.dashboardInventoryUrl as string) || undefined,
-        });
+        }, sender);
 
       case "RETURN_REQUESTED":
         return this.emailService.sendReturnRequested({
@@ -281,7 +313,7 @@ export class NotificationDispatchJob {
           requestedAmount: (p.requestedAmount as number) ?? 0,
           reason: (p.reason as string) || null,
           customerName: (p.recipientName as string) || null,
-        });
+        }, sender);
 
       case "RETURN_APPROVED":
         return this.emailService.sendReturnApproved({
@@ -297,7 +329,7 @@ export class NotificationDispatchJob {
           reason: (p.reason as string) || null,
           recipientName: (p.recipientName as string) || undefined,
           merchantNote: (p.merchantNote as string) || null,
-        });
+        }, sender);
 
       case "RETURN_REJECTED":
         return this.emailService.sendReturnRejected({
@@ -313,7 +345,7 @@ export class NotificationDispatchJob {
           reason: (p.reason as string) || null,
           recipientName: (p.recipientName as string) || undefined,
           merchantNote: (p.merchantNote as string) || null,
-        });
+        }, sender);
 
       case "ABANDONED_CART_RECOVERY":
         return this.emailService.sendAbandonedCartRecovery({
@@ -326,7 +358,7 @@ export class NotificationDispatchJob {
           grandTotal: (p.grandTotal as number) ?? 0,
           items: (p.items as EmailOrderItem[]) || [],
           recoveryUrl: (p.recoveryUrl as string) || undefined,
-        });
+        }, sender);
 
       case "GIFT_CARD_DELIVERY":
         return this.emailService.sendGiftCardDelivery({
@@ -340,7 +372,7 @@ export class NotificationDispatchJob {
           message: (p.message as string) || undefined,
           expiresAt: (p.expiresAt as string) || null,
           storeUrl: (p.storeUrl as string) || undefined,
-        });
+        }, sender);
 
       default:
         throw new Error(`Unsupported notification type: ${row.notification_type}`);

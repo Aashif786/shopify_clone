@@ -83,6 +83,13 @@ export async function POST(req: Request, context: RouteContext) {
 
       const token = await createEmailVerificationToken(ctx.db, authResult.user.id, store.id);
       try {
+        const supportEmail =
+          store.settings?.supportEmail?.trim() ||
+          store.settings?.contactEmail?.trim() ||
+          null;
+        const senderFrom = supportEmail ? `${store.name} <${supportEmail}>` : undefined;
+        const senderReplyTo = supportEmail ?? undefined;
+
         const emailService = getEmailService();
         const vResult = await emailService.sendCustomerEmailVerification({
           to: authResult.user.email,
@@ -90,6 +97,8 @@ export async function POST(req: Request, context: RouteContext) {
           storeName: store.name,
           storeSlug,
           customerName: body.firstName,
+          from: senderFrom,
+          replyTo: senderReplyTo,
         });
         if (!vResult.success) {
           console.error(`[Customer:Register] Verification email delivery failed: ${vResult.error} (category: ${vResult.errorCategory})`);
@@ -99,6 +108,8 @@ export async function POST(req: Request, context: RouteContext) {
           storeName: store.name,
           storeSlug,
           customerName: body.firstName,
+          from: senderFrom,
+          replyTo: senderReplyTo,
         });
         if (!wResult.success) {
           console.error(`[Customer:Register] Welcome email delivery failed: ${wResult.error} (category: ${wResult.errorCategory})`);

@@ -389,13 +389,35 @@ export function StoreSettingsForm({
               </h3>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {/* Tenant Support Email */}
+              <FormField
+                label="Tenant Support Email"
+                htmlFor="settings-support-email"
+                error={fieldErrors.supportEmail}
+                helperText="All customer emails, order notifications, and password resets for this store will be sent from and reply to this address."
+              >
+                <Input
+                  id="settings-support-email"
+                  name="supportEmail"
+                  type="email"
+                  value={formData.supportEmail}
+                  onChange={(e) =>
+                    handleInputChange("supportEmail", e.target.value)
+                  }
+                  disabled={isReadOnly || isSaving}
+                  error={Boolean(fieldErrors.supportEmail)}
+                  placeholder="support@example.com"
+                  className="h-9 text-sm"
+                />
+              </FormField>
+
               {/* Contact Email */}
               <FormField
-                label="Support / Contact Email"
+                label="Administrative Contact Email"
                 htmlFor="settings-contact-email"
                 error={fieldErrors.contactEmail}
-                helperText="Primary email used for customer order notifications and receipts."
+                helperText="Store administrative contact email for account and billing operations."
               >
                 <Input
                   id="settings-contact-email"
@@ -407,7 +429,7 @@ export function StoreSettingsForm({
                   }
                   disabled={isReadOnly || isSaving}
                   error={Boolean(fieldErrors.contactEmail)}
-                  placeholder="support@example.com"
+                  placeholder="admin@example.com"
                   className="h-9 text-sm"
                 />
               </FormField>

@@ -69,6 +69,13 @@ export async function POST(req: Request, context: RouteContext) {
     );
 
     try {
+      const supportEmail =
+        store.settings?.supportEmail?.trim() ||
+        store.settings?.contactEmail?.trim() ||
+        null;
+      const senderFrom = supportEmail ? `${store.name} <${supportEmail}>` : undefined;
+      const senderReplyTo = supportEmail ?? undefined;
+
       const emailService = getEmailService();
       const sendResult = await emailService.sendStaffInvitation({
         to: result.email,
@@ -77,6 +84,8 @@ export async function POST(req: Request, context: RouteContext) {
         inviterName: ctx.auth!.user.name || ctx.auth!.user.email,
         role: result.role,
         expiresAt: result.expiresAt,
+        from: senderFrom,
+        replyTo: senderReplyTo,
       });
       if (!sendResult.success) {
         console.error(

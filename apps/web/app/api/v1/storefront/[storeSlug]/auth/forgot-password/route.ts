@@ -63,12 +63,21 @@ export async function POST(req: Request, context: RouteContext) {
         );
 
         const emailService = getEmailService();
+        const supportEmail =
+          store.settings?.supportEmail?.trim() ||
+          store.settings?.contactEmail?.trim() ||
+          null;
+        const senderFrom = supportEmail ? `${store.name} <${supportEmail}>` : undefined;
+        const senderReplyTo = supportEmail ?? undefined;
+
         const sendResult = await emailService.sendStorefrontPasswordReset({
           to: validated.email,
           token,
           storeName: store.name,
           storeSlug,
           customerName: customer?.firstName || undefined,
+          from: senderFrom,
+          replyTo: senderReplyTo,
         });
         if (!sendResult.success) {
           console.error(

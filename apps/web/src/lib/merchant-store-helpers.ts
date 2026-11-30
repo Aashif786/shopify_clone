@@ -220,6 +220,7 @@ export interface StoreSettingsFormData {
   locale: string;
   timezone: string;
   contactEmail: string;
+  supportEmail: string;
   contactPhone: string;
   description: string;
 }
@@ -235,6 +236,7 @@ export interface StoreSettingsDetail {
   timezone: string;
   settings: {
     contactEmail: string | null;
+    supportEmail?: string | null;
     contactPhone: string | null;
     description: string | null;
   } | null;
@@ -254,6 +256,7 @@ export function storeDetailToSettingsFormData(
     locale: store.locale || "en-US",
     timezone: store.timezone || "UTC",
     contactEmail: store.settings?.contactEmail || "",
+    supportEmail: store.settings?.supportEmail || store.settings?.contactEmail || "",
     contactPhone: store.settings?.contactPhone || "",
     description: store.settings?.description || "",
   };
@@ -299,6 +302,11 @@ export function validateStoreSettings(
     errors.contactEmail = "Contact email must be a valid email address";
   }
 
+  const trimmedSupportEmail = data.supportEmail.trim();
+  if (trimmedSupportEmail && !EMAIL_REGEX.test(trimmedSupportEmail)) {
+    errors.supportEmail = "Support email must be a valid email address";
+  }
+
   const trimmedPhone = data.contactPhone.trim();
   if (trimmedPhone && trimmedPhone.length > 30) {
     errors.contactPhone = "Contact phone must not exceed 30 characters";
@@ -320,6 +328,7 @@ export function hasUnsavedSettingsChanges(
     current.locale.trim() !== initial.locale.trim() ||
     current.timezone.trim() !== initial.timezone.trim() ||
     current.contactEmail.trim() !== initial.contactEmail.trim() ||
+    current.supportEmail.trim() !== initial.supportEmail.trim() ||
     current.contactPhone.trim() !== initial.contactPhone.trim() ||
     current.description.trim() !== initial.description.trim()
   );
@@ -331,6 +340,7 @@ export interface UpdateStorePayload {
   locale?: string;
   timezone?: string;
   contactEmail?: string | null;
+  supportEmail?: string | null;
   contactPhone?: string | null;
   description?: string | null;
 }
@@ -365,6 +375,10 @@ export function settingsFormDataToUpdatePayload(
 
   if (!initial || current.contactEmail.trim() !== initial.contactEmail.trim()) {
     payload.contactEmail = current.contactEmail.trim() || null;
+  }
+
+  if (!initial || current.supportEmail.trim() !== initial.supportEmail.trim()) {
+    payload.supportEmail = current.supportEmail.trim() || null;
   }
 
   if (!initial || current.contactPhone.trim() !== initial.contactPhone.trim()) {

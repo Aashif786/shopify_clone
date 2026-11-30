@@ -129,3 +129,196 @@ export function toRemotePatterns(
     };
   });
 }
+
+/**
+ * Dangerous file extensions that indicate executables, scripts, or malware droppers.
+ * Any link pointing to these is strictly rejected.
+ */
+const DANGEROUS_EXTENSIONS = new Set([
+  "exe", "bat", "cmd", "sh", "bash", "vbs", "vbe", "js", "jse", "wsf", "wsh",
+  "ps1", "psm1", "msi", "msp", "dll", "scr", "pif", "com", "jar", "apk", "dmg",
+  "iso", "bin", "app", "php", "php3", "php4", "php5", "phtml", "py", "pyc",
+  "pl", "cgi", "asp", "aspx", "jsp", "jspx", "hta", "cpl", "reg", "inf",
+  "ins", "sct", "elf", "so", "dylib", "deb", "rpm",
+]);
+
+/**
+ * Known malicious tracking, IP logging, and exploit domains.
+ */
+const MALICIOUS_TRACKING_HOSTS = new Set([
+  "grabify.link",
+  "iplogger.org",
+  "2no.co",
+  "yip.su",
+  "iplis.ru",
+  "02ip.ru",
+  "blasze.com",
+  "ezstat.ru",
+]);
+
+export interface ImageSafetyCheckResult {
+  ok: boolean;
+  reason?: string;
+}
+
+/**
+ * Deep security scanner for storefront image URLs.
+ * Checks for:
+ * 1. Protocol security (strictly https: or root-relative path)
+ * 2. Embedded credentials (user:password@host)
+ * 3. XSS / script injection payloads (<script>, javascript:, onerror=, etc.)
+ * 4. Control characters and null bytes (%00, CRLF, backslashes)
+ * 5. SSRF / Localhost / Cloud Instance Metadata (169.254.169.254, AWS/GCP/Azure IMDS)
+ * 6. Private IP ranges (127.0.0.0/8, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, IPv6 loopback)
+ * 7. Obfuscated decimal/hexadecimal/octal IP addresses
+ * 8. Malware/virus/executable file extensions, including disguised double extensions (e.g. .jpg.exe, .png.php)
+ * 9. Known IP-logger and exploit domains
+ */
+export function validateSafeImageUrl(rawUrl: string): ImageSafetyCheckResult {
+  if (typeof rawUrl !== "string") {
+    return { ok: false, reason: "Image URL must be a string" };
+  }
+
+  const trimmed = rawUrl.trim();
+  if (!trimmed) {
+    return { ok: false, reason: "Image URL cannot be empty" };
+  }
+
+  // 1. Control character / null-byte / backslash injection
+  if (/[\0\r\n\\]/.test(trimmed) || /%00|%0d|%0a/i.test(trimmed)) {
+    return { ok: false, reason: "Forbidden control characters or null bytes in image URL" };
+  }
+
+  // 2. Script injection and XSS vectors
+  if (/<script|%3cscript|onerror\s*=|onload\s*=|onclick\s*=|javascript:|vbscript:/i.test(trimmed)) {
+    return { ok: false, reason: "Malicious script injection detected in image URL" };
+  }
+
+  // 3. Handle root-relative paths (first-party uploads, e.g. /api/v1/stores/... or /images/...)
+  if (trimmed.startsWith("/")) {
+    if (trimmed.startsWith("//")) {
+      // Protocol-relative: treat as https
+      return validateSafeImageUrl(`https:${trimmed}`);
+    }
+    // Reject path traversal
+    if (trimmed.includes("..")) {
+      return { ok: false, reason: "Path traversal is forbidden in relative image URLs" };
+    }
+    // Check extension
+    const pathOnly = trimmed.split("?")[0]?.split("#")[0] || "";
+    const filename = pathOnly.split("/").pop() || "";
+    const parts = filename.toLowerCase().split(".");
+    if (parts.length > 1) {
+      for (let i = 1; i < parts.length; i++) {
+        if (DANGEROUS_EXTENSIONS.has(parts[i]!)) {
+          return { ok: false, reason: `Dangerous file extension '.${parts[i]}' is forbidden` };
+        }
+      }
+    }
+    return { ok: true };
+  }
+
+  // 4. Parse URL
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return { ok: false, reason: "Invalid URL format" };
+  }
+
+  // 5. Protocol verification: must be https
+  if (parsed.protocol !== "https:") {
+    return { ok: false, reason: `Insecure or unsupported protocol '${parsed.protocol}'. Only HTTPS is permitted.` };
+  }
+
+  // 6. Embedded credentials check
+  if (parsed.username || parsed.password) {
+    return { ok: false, reason: "Embedded credentials in image URLs are forbidden" };
+  }
+
+  const hostname = parsed.hostname.toLowerCase();
+
+  // 7. SSRF and Localhost checks
+  if (
+    hostname === "localhost" ||
+    hostname.endsWith(".localhost") ||
+    hostname.endsWith(".local") ||
+    hostname.endsWith(".internal") ||
+    hostname.endsWith(".lan") ||
+    hostname.endsWith(".corp") ||
+    hostname.endsWith(".test") ||
+    hostname.endsWith(".example") ||
+    hostname.endsWith(".invalid")
+  ) {
+    return { ok: false, reason: "Access to local or internal hostnames is blocked" };
+  }
+
+  // Cloud Instance Metadata Service (IMDS)
+  if (
+    hostname === "169.254.169.254" ||
+    hostname.startsWith("169.254.") ||
+    hostname.includes("metadata.google.internal") ||
+    hostname === "instance-data"
+  ) {
+    return { ok: false, reason: "Access to cloud instance metadata service is blocked" };
+  }
+
+  // Obfuscated IP check (decimal, octal, hex)
+  if (/^\d+$/.test(hostname) || /^0x[0-9a-f]+$/i.test(hostname) || /^0[0-7]+$/.test(hostname)) {
+    return { ok: false, reason: "Obfuscated IP addresses are blocked" };
+  }
+
+  // IPv4 Private & Loopback ranges
+  if (/^127\./.test(hostname) || hostname === "0.0.0.0") {
+    return { ok: false, reason: "Loopback IP addresses are blocked" };
+  }
+  if (/^10\./.test(hostname)) {
+    return { ok: false, reason: "Class A private IP addresses are blocked" };
+  }
+  if (/^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(hostname)) {
+    return { ok: false, reason: "Class B private IP addresses are blocked" };
+  }
+  if (/^192\.168\./.test(hostname)) {
+    return { ok: false, reason: "Class C private IP addresses are blocked" };
+  }
+
+  // IPv6 Loopback & link-local
+  if (
+    hostname === "[::1]" ||
+    hostname === "::1" ||
+    hostname.startsWith("[fe80:") ||
+    hostname.startsWith("[fc00:") ||
+    hostname.startsWith("[fd00:")
+  ) {
+    return { ok: false, reason: "Private IPv6 addresses are blocked" };
+  }
+
+  // 8. Known malicious IP-logger and exploit domains
+  for (const badHost of MALICIOUS_TRACKING_HOSTS) {
+    if (hostname === badHost || hostname.endsWith(`.${badHost}`)) {
+      return { ok: false, reason: `Known malicious tracking or exploit domain '${badHost}' is blocked` };
+    }
+  }
+
+  // 9. Dangerous / executable file extension check (including double extensions)
+  const pathname = parsed.pathname.toLowerCase();
+  const filename = pathname.split("/").pop() || "";
+  const extParts = filename.split(".");
+  if (extParts.length > 1) {
+    for (let i = 1; i < extParts.length; i++) {
+      const part = extParts[i]!;
+      if (DANGEROUS_EXTENSIONS.has(part)) {
+        return { ok: false, reason: `Dangerous executable/script file type '.${part}' is forbidden` };
+      }
+    }
+  }
+
+  return { ok: true };
+}
+
+/**
+ * Convenience helper returning boolean for safe image checks.
+ */
+export function isSafeImageUrl(rawUrl: string): boolean {
+  return validateSafeImageUrl(rawUrl).ok;
+}

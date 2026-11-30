@@ -80,6 +80,11 @@ export interface EmailSendResult {
   mode: EmailDeliveryMode;
 }
 
+export interface StoreEmailSenderOptions {
+  from?: string;
+  replyTo?: string;
+}
+
 export interface CapturedEmail extends SendEmailOptions {
   sentAt: Date;
   id: string;
@@ -212,6 +217,45 @@ export class EmailService {
 
         if (!response || response.error) {
           const safeMessage = response?.error?.message || "Unknown error from email provider";
+
+          // If provider rejects custom sender domain because it is unverified, fall back to platform default sender while preserving replyTo
+          const isDomainUnverified =
+            fromAddress !== this.config.fromEmail &&
+            /domain|verify|not verified|from address|sender/i.test(safeMessage);
+
+          if (isDomainUnverified && this.resendClient) {
+            console.warn(
+              `[EmailService:Fallback] Custom sender '${fromAddress}' rejected by provider (${safeMessage}). Retrying with platform default sender '${this.config.fromEmail}' and replyTo '${replyToAddress}'.`
+            );
+            try {
+              const fallbackResponse = await this.resendClient.emails.send({
+                from: this.config.fromEmail,
+                to: [options.to],
+                subject: options.subject,
+                html: options.html,
+                text: options.text,
+                replyTo: replyToAddress,
+                attachments: options.attachments?.map((att) => ({
+                  filename: att.filename,
+                  content: att.content,
+                  content_type: att.contentType,
+                })),
+              });
+              if (fallbackResponse?.data?.id) {
+                console.log(
+                  `[EmailService:Sent] Fallback delivered via platform default sender | ID: ${fallbackResponse.data.id}`
+                );
+                return {
+                  success: true,
+                  messageId: fallbackResponse.data.id,
+                  mode: "resend",
+                };
+              }
+            } catch (fallbackErr) {
+              console.error("[EmailService:FallbackError] Fallback send attempt failed:", fallbackErr);
+            }
+          }
+
           const categorized = categorizeEmailError(safeMessage);
           console.error(
             `[EmailService:Error] Delivery failed | Template: ${options.templateName || "custom"} | To: ${maskedTo} | Reason: ${safeMessage} | Category: ${categorized.category}`
@@ -303,6 +347,8 @@ export class EmailService {
     storeName: string;
     storeSlug: string;
     customerName?: string;
+    from?: string;
+    replyTo?: string;
   }): Promise<EmailSendResult> {
     const resetUrl = buildStorefrontPasswordResetUrl(
       this.config.appUrl,
@@ -322,6 +368,8 @@ export class EmailService {
       subject: rendered.subject,
       html: rendered.html,
       text: rendered.text,
+      from: params.from,
+      replyTo: params.replyTo,
       templateName: "storefront_password_reset",
     });
   }
@@ -336,6 +384,8 @@ export class EmailService {
     inviterName: string;
     role: string;
     expiresAt: Date | string;
+    from?: string;
+    replyTo?: string;
   }): Promise<EmailSendResult> {
     const inviteUrl = buildStaffInvitationUrl(this.config.appUrl, params.token);
     const rendered: RenderedEmail = renderStaffInvitationEmail({
@@ -352,6 +402,8 @@ export class EmailService {
       subject: rendered.subject,
       html: rendered.html,
       text: rendered.text,
+      from: params.from,
+      replyTo: params.replyTo,
       templateName: "staff_invitation",
     });
   }
@@ -363,6 +415,8 @@ export class EmailService {
     to: string;
     storeName: string;
     role: string;
+    from?: string;
+    replyTo?: string;
   }): Promise<EmailSendResult> {
     const dashboardUrl = buildMerchantDashboardUrl(this.config.appUrl);
     const rendered: RenderedEmail = renderStaffInvitationAcceptedEmail({
@@ -377,6 +431,8 @@ export class EmailService {
       subject: rendered.subject,
       html: rendered.html,
       text: rendered.text,
+      from: params.from,
+      replyTo: params.replyTo,
       templateName: "staff_invitation_accepted",
     });
   }
@@ -387,6 +443,8 @@ export class EmailService {
   public async sendStaffInvitationRevoked(params: {
     to: string;
     storeName: string;
+    from?: string;
+    replyTo?: string;
   }): Promise<EmailSendResult> {
     const rendered: RenderedEmail = renderStaffInvitationRevokedEmail({
       to: params.to,
@@ -398,6 +456,8 @@ export class EmailService {
       subject: rendered.subject,
       html: rendered.html,
       text: rendered.text,
+      from: params.from,
+      replyTo: params.replyTo,
       templateName: "staff_invitation_revoked",
     });
   }
@@ -434,6 +494,8 @@ export class EmailService {
     storeName: string;
     storeSlug: string;
     customerName?: string;
+    from?: string;
+    replyTo?: string;
   }): Promise<EmailSendResult> {
     const verificationUrl = buildStorefrontEmailVerificationUrl(
       this.config.appUrl,
@@ -452,6 +514,8 @@ export class EmailService {
       subject: rendered.subject,
       html: rendered.html,
       text: rendered.text,
+      from: params.from,
+      replyTo: params.replyTo,
       templateName: "customer_email_verification",
     });
   }
@@ -461,6 +525,8 @@ export class EmailService {
     storeName: string;
     storeSlug: string;
     customerName?: string;
+    from?: string;
+    replyTo?: string;
   }): Promise<EmailSendResult> {
     const accountUrl = buildStorefrontAccountUrl(this.config.appUrl, params.storeSlug);
     const rendered: RenderedEmail = renderCustomerWelcomeEmail({
@@ -476,6 +542,8 @@ export class EmailService {
       subject: rendered.subject,
       html: rendered.html,
       text: rendered.text,
+      from: params.from,
+      replyTo: params.replyTo,
       templateName: "customer_welcome",
     });
   }
@@ -485,6 +553,7 @@ export class EmailService {
    */
   public async sendOrderConfirmation(
     props: OrderConfirmationProps,
+    options?: StoreEmailSenderOptions,
   ): Promise<EmailSendResult> {
     const rendered = renderOrderConfirmationEmail(props);
 
@@ -511,6 +580,8 @@ export class EmailService {
       subject: rendered.subject,
       html: rendered.html,
       text: rendered.text,
+      from: options?.from,
+      replyTo: options?.replyTo,
       templateName: "order_confirmation",
       attachments,
     });
@@ -521,6 +592,7 @@ export class EmailService {
    */
   public async sendOrderFulfillment(
     props: OrderFulfillmentProps,
+    options?: StoreEmailSenderOptions,
   ): Promise<EmailSendResult> {
     const rendered = renderOrderFulfillmentEmail(props);
     return this.sendEmail({
@@ -528,6 +600,8 @@ export class EmailService {
       subject: rendered.subject,
       html: rendered.html,
       text: rendered.text,
+      from: options?.from,
+      replyTo: options?.replyTo,
       templateName: "order_fulfillment",
     });
   }
@@ -537,6 +611,7 @@ export class EmailService {
    */
   public async sendOrderCancelled(
     props: OrderCancelledProps,
+    options?: StoreEmailSenderOptions,
   ): Promise<EmailSendResult> {
     const rendered = renderOrderCancelledEmail(props);
     return this.sendEmail({
@@ -544,6 +619,8 @@ export class EmailService {
       subject: rendered.subject,
       html: rendered.html,
       text: rendered.text,
+      from: options?.from,
+      replyTo: options?.replyTo,
       templateName: "order_cancelled",
     });
   }
@@ -553,6 +630,7 @@ export class EmailService {
    */
   public async sendRefundConfirmation(
     props: RefundConfirmationProps,
+    options?: StoreEmailSenderOptions,
   ): Promise<EmailSendResult> {
     const rendered = renderRefundConfirmationEmail(props);
     return this.sendEmail({
@@ -560,6 +638,8 @@ export class EmailService {
       subject: rendered.subject,
       html: rendered.html,
       text: rendered.text,
+      from: options?.from,
+      replyTo: options?.replyTo,
       templateName: "refund_confirmation",
     });
   }
@@ -569,6 +649,7 @@ export class EmailService {
    */
   public async sendReturnRequested(
     props: ReturnRequestedProps,
+    options?: StoreEmailSenderOptions,
   ): Promise<EmailSendResult> {
     const rendered = renderReturnRequestedEmail(props);
     return this.sendEmail({
@@ -576,6 +657,8 @@ export class EmailService {
       subject: rendered.subject,
       html: rendered.html,
       text: rendered.text,
+      from: options?.from,
+      replyTo: options?.replyTo,
       templateName: "return_requested",
     });
   }
@@ -585,6 +668,7 @@ export class EmailService {
    */
   public async sendReturnApproved(
     props: ReturnApprovedProps,
+    options?: StoreEmailSenderOptions,
   ): Promise<EmailSendResult> {
     const rendered = renderReturnApprovedEmail(props);
     return this.sendEmail({
@@ -592,6 +676,8 @@ export class EmailService {
       subject: rendered.subject,
       html: rendered.html,
       text: rendered.text,
+      from: options?.from,
+      replyTo: options?.replyTo,
       templateName: "return_approved",
     });
   }
@@ -601,6 +687,7 @@ export class EmailService {
    */
   public async sendReturnRejected(
     props: ReturnRejectedProps,
+    options?: StoreEmailSenderOptions,
   ): Promise<EmailSendResult> {
     const rendered = renderReturnRejectedEmail(props);
     return this.sendEmail({
@@ -608,6 +695,8 @@ export class EmailService {
       subject: rendered.subject,
       html: rendered.html,
       text: rendered.text,
+      from: options?.from,
+      replyTo: options?.replyTo,
       templateName: "return_rejected",
     });
   }
@@ -641,6 +730,7 @@ export class EmailService {
    */
   public async sendMerchantNewOrder(
     props: MerchantNewOrderProps,
+    options?: StoreEmailSenderOptions,
   ): Promise<EmailSendResult> {
     const rendered = renderMerchantNewOrderEmail(props);
     return this.sendEmail({
@@ -648,6 +738,8 @@ export class EmailService {
       subject: rendered.subject,
       html: rendered.html,
       text: rendered.text,
+      from: options?.from,
+      replyTo: options?.replyTo,
       templateName: "merchant_new_order",
     });
   }
@@ -657,6 +749,7 @@ export class EmailService {
    */
   public async sendMerchantLowStock(
     props: MerchantLowStockProps,
+    options?: StoreEmailSenderOptions,
   ): Promise<EmailSendResult> {
     const rendered = renderMerchantLowStockEmail(props);
     return this.sendEmail({
@@ -664,6 +757,8 @@ export class EmailService {
       subject: rendered.subject,
       html: rendered.html,
       text: rendered.text,
+      from: options?.from,
+      replyTo: options?.replyTo,
       templateName: "merchant_low_stock",
     });
   }
@@ -673,6 +768,7 @@ export class EmailService {
    */
   public async sendAbandonedCartRecovery(
     props: AbandonedCartRecoveryProps,
+    options?: StoreEmailSenderOptions,
   ): Promise<EmailSendResult> {
     const rendered = renderAbandonedCartRecoveryEmail(props);
     return this.sendEmail({
@@ -680,6 +776,8 @@ export class EmailService {
       subject: rendered.subject,
       html: rendered.html,
       text: rendered.text,
+      from: options?.from,
+      replyTo: options?.replyTo,
       templateName: "abandoned_cart_recovery",
     });
   }
@@ -689,6 +787,7 @@ export class EmailService {
    */
   public async sendGiftCardDelivery(
     props: GiftCardDeliveryProps,
+    options?: StoreEmailSenderOptions,
   ): Promise<EmailSendResult> {
     const rendered = renderGiftCardDeliveryEmail(props);
     return this.sendEmail({
@@ -696,6 +795,8 @@ export class EmailService {
       subject: rendered.subject,
       html: rendered.html,
       text: rendered.text,
+      from: options?.from,
+      replyTo: options?.replyTo,
       templateName: "gift_card_delivery",
     });
   }
