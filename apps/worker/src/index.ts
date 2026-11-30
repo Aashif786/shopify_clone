@@ -1,5 +1,32 @@
-import { pathToFileURL } from "node:url";
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { getServerConfig } from "@calcart/config";
+
+// Auto-load .env files in standalone worker execution if DATABASE_URL is not set
+if (!process.env.DATABASE_URL && typeof process.loadEnvFile === "function") {
+  const envCandidates = [
+    path.resolve(process.cwd(), ".env"),
+    path.resolve(process.cwd(), "../../.env"),
+    path.resolve(process.cwd(), "../web/.env.production"),
+    path.resolve(process.cwd(), "../web/.env.local"),
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../.env"),
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../apps/web/.env.production"),
+  ];
+  for (const candidate of envCandidates) {
+    if (existsSync(candidate)) {
+      try {
+        process.loadEnvFile(candidate);
+        if (process.env.DATABASE_URL) {
+          break;
+        }
+      } catch {
+        // Ignore read errors
+      }
+    }
+  }
+}
+
 import { createDatabase, initializeOutboundWebhookListener, type Database } from "@calcart/db";
 import {
   RazorpayClient,

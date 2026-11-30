@@ -63,13 +63,18 @@ export async function POST(req: Request, context: RouteContext) {
         );
 
         const emailService = getEmailService();
-        await emailService.sendStorefrontPasswordReset({
+        const sendResult = await emailService.sendStorefrontPasswordReset({
           to: validated.email,
           token,
           storeName: store.name,
           storeSlug,
           customerName: customer?.firstName || undefined,
         });
+        if (!sendResult.success) {
+          console.error(
+            `[Auth:StorefrontForgotPassword] Delivery failed: ${sendResult.error} (category: ${sendResult.errorCategory})`
+          );
+        }
       } catch (emailErr) {
         console.error("[Auth:StorefrontForgotPassword] Email delivery failed:", emailErr);
       }

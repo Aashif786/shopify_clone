@@ -70,7 +70,7 @@ export async function POST(req: Request, context: RouteContext) {
 
     try {
       const emailService = getEmailService();
-      await emailService.sendStaffInvitation({
+      const sendResult = await emailService.sendStaffInvitation({
         to: result.email,
         token: result.rawToken,
         storeName: store.name,
@@ -78,6 +78,11 @@ export async function POST(req: Request, context: RouteContext) {
         role: result.role,
         expiresAt: result.expiresAt,
       });
+      if (!sendResult.success) {
+        console.error(
+          `[Stores:InviteStaff] Invitation delivery failed: ${sendResult.error} (category: ${sendResult.errorCategory})`
+        );
+      }
     } catch (emailErr) {
       console.error("[Stores:InviteStaff] Invitation email delivery failed:", emailErr);
     }

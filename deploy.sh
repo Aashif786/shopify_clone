@@ -72,15 +72,27 @@ log "🚀 Building Next.js web application..."
 pnpm --filter @calcart/web build
 log "✅ Next.js production build complete"
 
-# ── Step 8: Restart PM2 Process ──────────────────────────────────────────────
-log "🔄 Restarting PM2 process ($APP_NAME)..."
-if pm2 describe "$APP_NAME" > /dev/null 2>&1; then
-  pm2 restart "$APP_NAME" --update-env
+# ── Step 8: Restart PM2 Processes (Web & Worker) ─────────────────────────────
+log "🔄 Restarting PM2 processes (calcart-web & calcart-worker)..."
+if [ -f "$APP_DIR/ecosystem.config.cjs" ]; then
+  if pm2 describe "calcart-web" > /dev/null 2>&1; then
+    pm2 restart "calcart-web" --update-env
+  else
+    pm2 start "$APP_DIR/ecosystem.config.cjs" --only "calcart-web"
+  fi
+
+  if pm2 describe "calcart-worker" > /dev/null 2>&1; then
+    pm2 restart "calcart-worker" --update-env
+  else
+    pm2 start "$APP_DIR/ecosystem.config.cjs" --only "calcart-worker"
+  fi
 else
-  pm2 start "$APP_DIR/ecosystem.config.cjs"
+  if pm2 describe "$APP_NAME" > /dev/null 2>&1; then
+    pm2 restart "$APP_NAME" --update-env
+  fi
 fi
 pm2 save --force
-log "✅ PM2 process ($APP_NAME) is online"
+log "✅ PM2 processes (calcart-web & calcart-worker) are online"
 
 # ── Step 9: Nginx Syntax Test & Reload ───────────────────────────────────────
 log "🌐 Verifying Nginx configuration and reloading..."
@@ -93,6 +105,8 @@ log "🔍 Verifying application health..."
 sleep 3
 LOCAL_HEALTH=$(curl -sf "http://127.0.0.1:$PORT/calcart/api/v1/health" || echo "FAILED")
 PUBLIC_STATUS=$(curl -k -s -o /dev/null -w "%{http_code}" "https://caldimproducts.com/calcart" --max-time 10 || echo "000")
+WORKER_ONLINE=$(pm2 jlist 2>/dev/null | grep -q '"name":"calcart-worker"' && echo "ONLINE" || echo "NOT_FOUND")
+log "⚙️  [WORKER] Background worker status: $WORKER_ONLINE"
 
 if echo "$LOCAL_HEALTH" | grep -q "healthy"; then
   log "✅ [HEALTH] Local API is healthy: $LOCAL_HEALTH"

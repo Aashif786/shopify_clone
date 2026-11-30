@@ -84,19 +84,25 @@ export async function POST(req: Request, context: RouteContext) {
       const token = await createEmailVerificationToken(ctx.db, authResult.user.id, store.id);
       try {
         const emailService = getEmailService();
-        await emailService.sendCustomerEmailVerification({
+        const vResult = await emailService.sendCustomerEmailVerification({
           to: authResult.user.email,
           token,
           storeName: store.name,
           storeSlug,
           customerName: body.firstName,
         });
-        await emailService.sendCustomerWelcome({
+        if (!vResult.success) {
+          console.error(`[Customer:Register] Verification email delivery failed: ${vResult.error} (category: ${vResult.errorCategory})`);
+        }
+        const wResult = await emailService.sendCustomerWelcome({
           to: authResult.user.email,
           storeName: store.name,
           storeSlug,
           customerName: body.firstName,
         });
+        if (!wResult.success) {
+          console.error(`[Customer:Register] Welcome email delivery failed: ${wResult.error} (category: ${wResult.errorCategory})`);
+        }
       } catch (emailErr) {
         console.error("[Customer:Register] Account email delivery failed:", emailErr);
       }

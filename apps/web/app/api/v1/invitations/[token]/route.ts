@@ -124,11 +124,16 @@ export async function POST(req: Request, context: RouteContext) {
 
     try {
       const emailService = getEmailService();
-      await emailService.sendStaffInvitationAccepted({
+      const sendResult = await emailService.sendStaffInvitationAccepted({
         to: details.email,
         storeName: details.storeName,
         role: member.role,
       });
+      if (!sendResult.success) {
+        console.error(
+          `[Invitations:Accept] Acceptance email delivery failed: ${sendResult.error} (category: ${sendResult.errorCategory})`
+        );
+      }
     } catch (emailErr) {
       console.error("[Invitations:Accept] Acceptance email delivery failed:", emailErr);
     }

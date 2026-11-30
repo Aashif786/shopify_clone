@@ -13,6 +13,7 @@ export default tseslint.config(
       "**/*.d.ts",
       "refs/**",
       "ecosystem.config.cjs",
+      "scripts/**",
       "*.cjs"
     ]
   },

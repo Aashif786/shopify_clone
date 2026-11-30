@@ -45,10 +45,15 @@ export async function POST(req: Request) {
     if (token) {
       try {
         const emailService = getEmailService();
-        await emailService.sendMerchantPasswordReset({
+        const sendResult = await emailService.sendMerchantPasswordReset({
           to: validated.email,
           token,
         });
+        if (!sendResult.success) {
+          console.error(
+            `[Auth:MerchantForgotPassword] Delivery failed: ${sendResult.error} (category: ${sendResult.errorCategory})`
+          );
+        }
       } catch (emailErr) {
         // Operational log: ensure delivery failures do not expose tokens or break the response
         console.error("[Auth:MerchantForgotPassword] Email delivery failed:", emailErr);

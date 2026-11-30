@@ -476,7 +476,7 @@ describe("Transactional Email Integration & Delivery System", () => {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            Cookie: `calcart_session=${owner.session.id}`,
+            Cookie: `calcart_session=${owner.session.token || owner.session.id}`,
           },
           body: JSON.stringify({
             email: "colleague@example.com",
@@ -532,7 +532,7 @@ describe("Transactional Email Integration & Delivery System", () => {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            Cookie: `calcart_session=${owner.session.id}`,
+            Cookie: `calcart_session=${owner.session.token || owner.session.id}`,
           },
           body: JSON.stringify({
             email: "temporary.staff@example.com",
@@ -552,7 +552,7 @@ describe("Transactional Email Integration & Delivery System", () => {
         {
           method: "DELETE",
           headers: {
-            Cookie: `calcart_session=${owner.session.id}`,
+            Cookie: `calcart_session=${owner.session.token || owner.session.id}`,
           },
         }
       );
