@@ -340,7 +340,7 @@ export function MerchantShell({
   const effectiveStores = stores !== undefined ? stores : (storeContext?.stores ?? []);
   const effectiveOnSelectStore = onSelectStore ?? storeContext?.selectStore;
   const effectiveUserName = userName ?? authContext?.user?.name;
-  const effectiveUserRole = userRole ?? effectiveCurrentStore?.role ?? "staff";
+  const effectiveUserRole = userRole ?? effectiveCurrentStore?.role ?? storeContext?.activeStore?.role ?? "staff";
   const effectiveOnLogout = onLogout ?? authContext?.logout;
 
   const visibleItems = useMemo(

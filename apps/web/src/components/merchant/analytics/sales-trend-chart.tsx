@@ -4,6 +4,62 @@ import React, { useState } from "react";
 import type { DailySalesTrendPoint } from "@calcart/orders";
 import { formatOrderPrice } from "../../../lib/merchant-order-helpers";
 
+/** Resolve a currency code to its native symbol for Y-axis labels. */
+function getCurrencySymbol(currency: string): string {
+  const symbols: Record<string, string> = {
+    USD: "$",
+    INR: "₹",
+    EUR: "€",
+    GBP: "£",
+    AUD: "A$",
+    CAD: "C$",
+    JPY: "¥",
+    CNY: "¥",
+    CHF: "Fr",
+    MXN: "MX$",
+    BRL: "R$",
+    SGD: "S$",
+    HKD: "HK$",
+    KRW: "₩",
+    SEK: "kr",
+    NOK: "kr",
+    DKK: "kr",
+    NZD: "NZ$",
+    ZAR: "R",
+    AED: "د.إ",
+    SAR: "﷼",
+    THB: "฿",
+    MYR: "RM",
+    IDR: "Rp",
+    PHP: "₱",
+    TRY: "₺",
+    PLN: "zł",
+    CZK: "Kč",
+    HUF: "Ft",
+    ILS: "₪",
+    CLP: "CL$",
+    ARS: "AR$",
+    COP: "CO$",
+    PEN: "S/",
+    VND: "₫",
+    PKR: "₨",
+    BDT: "৳",
+    UAH: "₴",
+    RON: "lei",
+    BGN: "лв",
+    HRK: "kn",
+    RSD: "дин",
+    NGN: "₦",
+    EGP: "E£",
+    MAD: "MAD",
+    KES: "KSh",
+    GHS: "GH₵",
+    TZS: "TSh",
+    ETB: "Br",
+  };
+  return symbols[currency.toUpperCase()] ?? currency;
+}
+
 interface SalesTrendChartProps {
   data: DailySalesTrendPoint[];
   currency?: string;
@@ -16,6 +72,7 @@ export function SalesTrendChart({
   height = 240,
 }: SalesTrendChartProps) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const currencySymbol = getCurrencySymbol(currency);
 
   if (!data || data.length === 0) {
     return (
@@ -105,7 +162,7 @@ export function SalesTrendChart({
                     className="text-muted-foreground text-[10px] font-mono select-none"
                     opacity="0.6"
                   >
-                    ${labelVal}
+                    {currencySymbol}{labelVal}
                   </text>
                 )}
               </g>

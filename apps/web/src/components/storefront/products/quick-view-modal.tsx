@@ -234,6 +234,9 @@ export function QuickViewContent({
   const hasCompareAt = compareAtPrice !== null && compareAtPrice > price;
   const priceConversion = convertPrice(price);
   const compareAtConversion = compareAtPrice !== null ? convertPrice(compareAtPrice) : null;
+  // Line total — only meaningful when an exact price is known and qty > 1
+  const linePrice = price * quantity;
+  const linePriceConversion = convertPrice(linePrice);
 
   const inventory = selectedVariant?.inventory;
   const isOutOfStock = resolution.status === "unavailable";
@@ -414,6 +417,15 @@ export function QuickViewContent({
                 +
               </button>
             </div>
+            {/* Subtotal row: only shown when qty > 1 and an exact price is known */}
+            {quantity > 1 && !showFrom && (
+              <p className="text-xs text-muted-foreground" data-testid="quick-view-subtotal">
+                {quantity} × {priceConversion.presentmentFormatted}{" "}
+                <span className="text-foreground font-semibold">
+                  = {linePriceConversion.presentmentFormatted}
+                </span>
+              </p>
+            )}
           </div>
         </div>
 
@@ -447,7 +459,13 @@ export function QuickViewContent({
             ) : resolution.status === "resolved" ? (
               <>
                 <ShoppingBag size={16} />
-                <span>Add to Cart ({priceConversion.presentmentFormatted})</span>
+                <span>
+                  Add to Cart (
+                  {quantity > 1
+                    ? linePriceConversion.presentmentFormatted
+                    : priceConversion.presentmentFormatted}
+                  )
+                </span>
               </>
             ) : (
               "Unavailable"

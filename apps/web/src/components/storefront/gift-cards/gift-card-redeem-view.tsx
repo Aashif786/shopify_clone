@@ -14,6 +14,7 @@ import {
   ArrowRight,
   LogIn,
   ShoppingBag,
+  Clock,
 } from "lucide-react";
 import { Button, Input, Card, Badge, Spinner } from "@calcart/ui";
 import { apiClient, ApiClientError } from "../../../lib/api-client";
@@ -233,7 +234,15 @@ export function GiftCardRedeemView({
                   size="sm"
                   data-testid="gift-card-status-badge"
                 >
-                  {cardDetails.status}
+                  {cardDetails.status === "ACTIVE"
+                    ? "Active"
+                    : cardDetails.status === "DEPLETED"
+                    ? "Used Up"
+                    : cardDetails.status === "EXPIRED"
+                    ? "Expired"
+                    : cardDetails.status === "DISABLED"
+                    ? "Disabled"
+                    : cardDetails.status}
                 </Badge>
               </div>
             </div>
@@ -264,7 +273,46 @@ export function GiftCardRedeemView({
               <span>CAL CART SECURE</span>
             </div>
           </div>
+        ) : customer && storeCreditBalance !== null ? (
+          /* Logged-in customer: show live store credit balance on the card */
+          <div className="relative overflow-hidden rounded-[var(--ds-radius-card,0)] p-8 sm:p-10 bg-gradient-to-br from-zinc-900 via-neutral-900 to-black text-white border border-white/10 aspect-[1.586/1] flex flex-col justify-between shadow-xl">
+            {/* Ambient sheen */}
+            <div className="absolute -right-20 -top-20 w-64 h-64 rounded-full blur-3xl pointer-events-none bg-primary/20" />
+            <div className="absolute -left-20 -bottom-20 w-64 h-64 bg-tone-warning/10 rounded-full blur-3xl pointer-events-none" />
+
+            <div className="relative z-10 flex items-start justify-between">
+              <div>
+                <span className="text-[11px] tracking-widest uppercase text-white/60 font-semibold">
+                  STORE ACCOUNT
+                </span>
+                <h3 className="at-title text-xl font-bold tracking-tight text-white mt-0.5">
+                  {storeName}
+                </h3>
+              </div>
+              <div className="w-10 h-10 rounded-[var(--ds-radius-btn,0)] bg-white/10 border border-white/20 flex items-center justify-center text-amber-300">
+                <Wallet className="w-5 h-5" />
+              </div>
+            </div>
+
+            <div className="relative z-10 my-auto py-3">
+              <span className="text-xs uppercase tracking-wider text-white/50 block">
+                YOUR STORE CREDIT
+              </span>
+              <div className="at-num text-4xl sm:text-5xl font-black tracking-tight text-white flex items-baseline gap-1 mt-1" data-testid="account-credit-balance-display">
+                <span>{formatStorePrice(storeCreditBalance, currency)}</span>
+              </div>
+              <p className="text-xs text-white/70 mt-2 leading-relaxed">
+                Available to spend automatically at checkout
+              </p>
+            </div>
+
+            <div className="relative z-10 pt-4 border-t border-white/10 flex items-center justify-between text-[11px] text-white/60">
+              <span>{customer.email}</span>
+              <span>CAL CART SECURE</span>
+            </div>
+          </div>
         ) : (
+          /* Guest or no balance: neutral placeholder */
           <div className="relative overflow-hidden rounded-[var(--ds-radius-card,0)] p-8 sm:p-10 bg-gradient-to-br from-zinc-900 via-neutral-900 to-black text-white border border-white/10 aspect-[1.586/1] flex flex-col justify-between shadow-xl">
             <div className="flex items-start justify-between">
               <div>
@@ -282,7 +330,7 @@ export function GiftCardRedeemView({
 
             <div className="my-auto py-4">
               <p className="text-sm text-white/70 leading-relaxed">
-                Enter your 16-character digital gift card code on the right to check your live balance or claim it into your account store credit.
+                Have a physical or digital gift card voucher? Enter your code on the right to check its balance or claim it.
               </p>
             </div>
 
@@ -335,15 +383,36 @@ export function GiftCardRedeemView({
               <span>Redeem &amp; Check Balance</span>
             </h2>
             <p className="text-xs sm:text-sm text-muted-foreground">
-              Check the remaining balance on any {storeName} gift card or deposit it directly into your customer store credit.
+              Have a new physical or digital gift card voucher? Enter its code below to check the balance or claim it into your store credit.
             </p>
           </div>
+
+          {/* Logged-in customer store credit summary banner */}
+          {customer && storeCreditBalance !== null && (
+            <div
+              className="p-4 rounded-[var(--ds-radius-card,0)] bg-primary/8 border border-primary/20 flex items-center gap-3 animate-in fade-in"
+              data-testid="account-credit-banner"
+            >
+              <div className="w-9 h-9 rounded-full bg-primary/15 flex items-center justify-center shrink-0">
+                <Wallet className="w-4 h-4 text-primary" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-semibold text-foreground">
+                  Your store credit balance:{" "}
+                  <span className="at-num text-primary">{formatStorePrice(storeCreditBalance, currency)}</span>
+                </p>
+                <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                  Signed in as {customer.email} · Applied automatically at checkout
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* Search/Lookup Form */}
           <form onSubmit={handleCheckBalance} className="space-y-4">
             <div className="space-y-1.5">
               <label htmlFor="gift-card-code-input" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block">
-                Gift Card Code
+                New Voucher Code
               </label>
               <div className="flex gap-2">
                 <div className="relative flex-1">
@@ -382,7 +451,7 @@ export function GiftCardRedeemView({
                 </Button>
               </div>
               <p className="text-[11px] text-muted-foreground">
-                Hyphens and spaces are optional. Codes are case-insensitive.
+                Enter the code from your physical or digital gift card voucher. Hyphens and spaces are optional. Codes are case-insensitive.
               </p>
             </div>
           </form>
@@ -564,17 +633,66 @@ export function GiftCardRedeemView({
                   </div>
                 </div>
               ) : (
-                <div className="p-4 rounded-[var(--ds-radius-card,0)] bg-muted/30 border border-[color:var(--at-hairline)] space-y-2">
-                  <h4 className="text-sm font-semibold text-foreground">
-                    This gift card cannot be redeemed
-                  </h4>
-                  <p className="text-xs text-muted-foreground">
-                    {cardDetails.status === "DEPLETED"
-                      ? "This gift card has already been fully redeemed and has a zero balance remaining."
-                      : cardDetails.status === "EXPIRED"
-                      ? "This gift card has expired and can no longer be used."
-                      : "This gift card is currently inactive or disabled. Please contact store support for assistance."}
-                  </p>
+                <div className="space-y-3">
+                  {cardDetails.status === "EXPIRED" ? (
+                    /* Friendly expired panel with expiry date */
+                    <div
+                      className="p-5 rounded-[var(--ds-radius-card,0)] bg-tone-warning/8 border border-tone-warning/25 space-y-3"
+                      data-testid="gift-card-expired-panel"
+                    >
+                      <div className="flex items-start gap-3">
+                        <div className="w-9 h-9 rounded-full bg-tone-warning/15 flex items-center justify-center shrink-0 mt-0.5">
+                          <Clock className="w-4 h-4 text-tone-warning" />
+                        </div>
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h4 className="text-sm font-bold text-foreground">This Gift Card Has Expired</h4>
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-tone-warning/15 text-tone-warning border border-tone-warning/20">
+                              EXPIRED
+                            </span>
+                          </div>
+                          {cardDetails.expiresAt ? (
+                            <p className="text-xs text-muted-foreground leading-relaxed">
+                              This voucher expired on{" "}
+                              <strong className="text-foreground">
+                                {new Date(cardDetails.expiresAt).toLocaleDateString(undefined, {
+                                  year: "numeric",
+                                  month: "long",
+                                  day: "numeric",
+                                })}
+                              </strong>{" "}
+                              and can no longer be redeemed or used at checkout.
+                            </p>
+                          ) : (
+                            <p className="text-xs text-muted-foreground leading-relaxed">
+                              This voucher has expired and can no longer be redeemed or used at checkout.
+                            </p>
+                          )}
+                          <p className="text-xs text-muted-foreground">
+                            If you believe this is an error, please contact {storeName} support with your card code.
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  ) : cardDetails.status === "DEPLETED" ? (
+                    <div className="p-4 rounded-[var(--ds-radius-card,0)] bg-muted/30 border border-[color:var(--at-hairline)] space-y-2">
+                      <h4 className="text-sm font-semibold text-foreground">
+                        Gift Card Fully Redeemed
+                      </h4>
+                      <p className="text-xs text-muted-foreground">
+                        This gift card has already been fully redeemed and has a zero balance remaining.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="p-4 rounded-[var(--ds-radius-card,0)] bg-muted/30 border border-[color:var(--at-hairline)] space-y-2">
+                      <h4 className="text-sm font-semibold text-foreground">
+                        This gift card cannot be redeemed
+                      </h4>
+                      <p className="text-xs text-muted-foreground">
+                        This gift card is currently inactive or disabled. Please contact store support for assistance.
+                      </p>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
