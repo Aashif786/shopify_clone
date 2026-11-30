@@ -7,7 +7,6 @@ import { Alert, Button } from "@calcart/ui";
 import { RefreshCw } from "lucide-react";
 import { ApiClientError, apiClient } from "../../../lib/api-client";
 import { useStore } from "../../../context/store-context";
-import { ProductWeightEditor } from "./product-weight-editor";
 import { ShippingSettingsCard } from "./shipping-settings-card";
 import { ShippingZonesEditor } from "./shipping-zones-editor";
 
@@ -122,11 +121,6 @@ export function ShippingView() {
             onChanged={loadZones}
           />
 
-          <ProductWeightEditor
-            storeId={storeId}
-            canEdit={canEdit}
-            defaultWeightGrams={settings.defaultWeightGrams}
-          />
         </>
       )}
     </div>
