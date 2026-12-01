@@ -23,6 +23,11 @@ import {
   extractGuestIdentifier,
   resolveStorefrontCustomer,
 } from "@/lib/storefront-auth-helpers";
+import {
+  CODE_ATTEMPT_RATE_LIMIT,
+  enforceRateLimit,
+  getClientIp,
+} from "@/lib/rate-limiter";
 
 const storeService = new StoreService();
 const cartService = new CartService();
@@ -37,6 +42,16 @@ export async function POST(req: Request, context: RouteContext) {
   try {
     const ctx = await resolveRequestContext(req);
     requestId = ctx.requestId;
+
+    const codeAttemptLimit = enforceRateLimit(
+      `discount:cart:ip:${getClientIp(req)}`,
+      CODE_ATTEMPT_RATE_LIMIT.limit,
+      CODE_ATTEMPT_RATE_LIMIT.windowMs,
+      requestId,
+    );
+    if (codeAttemptLimit) {
+      return codeAttemptLimit;
+    }
 
     const { storeSlug } = await Promise.resolve(context.params);
     if (!storeSlug) {

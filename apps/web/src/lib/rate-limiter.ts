@@ -25,6 +25,15 @@ export const PAYMENT_VERIFY_RATE_LIMIT: RateLimitOptions = {
   windowMs: 60_000,
 };
 
+/**
+ * Guess-resistant limit for endpoints that accept a secret-like code
+ * (gift cards, discount codes). Keyed per client IP by the caller.
+ */
+export const CODE_ATTEMPT_RATE_LIMIT: RateLimitOptions = {
+  limit: 10,
+  windowMs: 60_000,
+};
+
 export const REVIEW_REPORT_RATE_LIMIT: RateLimitOptions = {
   limit: 10,
   windowMs: 60_000,

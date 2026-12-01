@@ -22,6 +22,11 @@ import {
   extractGuestToken,
   resolveStorefrontCustomer,
 } from "@/lib/storefront-auth-helpers";
+import {
+  CODE_ATTEMPT_RATE_LIMIT,
+  enforceRateLimit,
+  getClientIp,
+} from "@/lib/rate-limiter";
 
 const storeService = new StoreService();
 const checkoutService = new CheckoutService();
@@ -70,6 +75,16 @@ export async function POST(req: Request, context: RouteContext) {
   try {
     const ctx = await resolveRequestContext(req);
     requestId = ctx.requestId;
+
+    const codeAttemptLimit = enforceRateLimit(
+      `discount:checkout:ip:${getClientIp(req)}`,
+      CODE_ATTEMPT_RATE_LIMIT.limit,
+      CODE_ATTEMPT_RATE_LIMIT.windowMs,
+      requestId,
+    );
+    if (codeAttemptLimit) {
+      return codeAttemptLimit;
+    }
 
     const { storeSlug, checkoutId } = await Promise.resolve(context.params);
     if (!storeSlug) {
