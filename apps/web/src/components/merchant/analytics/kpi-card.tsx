@@ -2,64 +2,9 @@
 
 import React from "react";
 import { TrendingUp, TrendingDown, Minus } from "lucide-react";
-import { formatOrderPrice } from "../../../lib/merchant-order-helpers";
+import { getCurrencyMetadata } from "@calcart/types";
+import { formatOrderPrice, getCurrencySymbol } from "../../../lib/merchant-order-helpers";
 import { NumberTicker } from "../../ui/number-ticker";
-
-/** Resolve a currency code to its native symbol. */
-function getCurrencySymbol(currency: string): string {
-  const symbols: Record<string, string> = {
-    USD: "$",
-    INR: "₹",
-    EUR: "€",
-    GBP: "£",
-    AUD: "A$",
-    CAD: "C$",
-    JPY: "¥",
-    CNY: "¥",
-    CHF: "Fr",
-    MXN: "MX$",
-    BRL: "R$",
-    SGD: "S$",
-    HKD: "HK$",
-    KRW: "₩",
-    SEK: "kr",
-    NOK: "kr",
-    DKK: "kr",
-    NZD: "NZ$",
-    ZAR: "R",
-    AED: "د.إ",
-    SAR: "﷼",
-    THB: "฿",
-    MYR: "RM",
-    IDR: "Rp",
-    PHP: "₱",
-    TRY: "₺",
-    PLN: "zł",
-    CZK: "Kč",
-    HUF: "Ft",
-    ILS: "₪",
-    CLP: "CL$",
-    ARS: "AR$",
-    COP: "CO$",
-    PEN: "S/",
-    VND: "₫",
-    PKR: "₨",
-    BDT: "৳",
-    UAH: "₴",
-    RON: "lei",
-    BGN: "лв",
-    HRK: "kn",
-    RSD: "дин",
-    NGN: "₦",
-    EGP: "E£",
-    MAD: "MAD",
-    KES: "KSh",
-    GHS: "GH₵",
-    TZS: "TSh",
-    ETB: "Br",
-  };
-  return symbols[currency.toUpperCase()] ?? currency;
-}
 
 interface KpiCardProps {
   title: string;
@@ -110,6 +55,8 @@ export function KpiCard({
 
   const deltaSign = isPositive ? "+" : "";
   const currencySymbol = getCurrencySymbol(currency);
+  const { decimals } = getCurrencyMetadata(currency);
+  const majorValue = value / Math.pow(10, decimals);
 
   return (
     <div className="kpi-card group relative bg-card rounded-xl border border-border/60 p-5 flex flex-col gap-3 hover:border-border transition-colors">
@@ -132,7 +79,7 @@ export function KpiCard({
             <span className="text-base font-semibold text-muted-foreground mr-0.5">
               {currencySymbol}
             </span>
-            <NumberTicker value={value / 100} decimalPlaces={2} />
+            <NumberTicker value={majorValue} decimalPlaces={decimals} />
           </div>
         ) : (
           <div className="text-2xl font-bold tracking-tight text-foreground font-mono leading-none" aria-label={`${title}: ${value.toLocaleString()}`}>

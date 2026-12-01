@@ -32,6 +32,19 @@ export interface GiftCardDTO {
   updatedAt: string;
 }
 
+export interface CustomerGiftCardDTO {
+  id: string;
+  maskedCode: string;
+  initialBalance: number;
+  currentBalance: number;
+  currency: string;
+  status: GiftCardStatus;
+  isUsable: boolean;
+  expiresAt: string | null;
+  recipientName: string | null;
+  createdAt: string;
+}
+
 export interface GiftCardTransactionDTO {
   id: string;
   storeId: string;

@@ -44,6 +44,37 @@ interface CustomerProfile {
   lastName?: string | null;
 }
 
+interface AccountGiftCard {
+  id: string;
+  maskedCode: string;
+  initialBalance: number;
+  currentBalance: number;
+  currency: string;
+  status: "ACTIVE" | "DEPLETED" | "EXPIRED" | "DISABLED" | string;
+  isUsable: boolean;
+  expiresAt: string | null;
+  recipientName?: string | null;
+  createdAt: string;
+}
+
+function getStatusBadgeMeta(status: string): {
+  variant: "success" | "neutral" | "danger";
+  label: string;
+} {
+  switch (status) {
+    case "ACTIVE":
+      return { variant: "success", label: "Active" };
+    case "DEPLETED":
+      return { variant: "neutral", label: "Used Up" };
+    case "EXPIRED":
+      return { variant: "danger", label: "Expired" };
+    case "DISABLED":
+      return { variant: "danger", label: "Disabled" };
+    default:
+      return { variant: "neutral", label: status };
+  }
+}
+
 export function GiftCardRedeemView({
   storeSlug,
   storeName,
@@ -60,8 +91,10 @@ export function GiftCardRedeemView({
   const [searchedCode, setSearchedCode] = useState<string>("");
 
   // Customer session info
+  const [isCheckingAccount, setIsCheckingAccount] = useState(true);
   const [customer, setCustomer] = useState<CustomerProfile | null>(null);
   const [storeCreditBalance, setStoreCreditBalance] = useState<number | null>(null);
+  const [accountGiftCards, setAccountGiftCards] = useState<AccountGiftCard[]>([]);
   const [copied, setCopied] = useState(false);
 
   // Redemption result
@@ -73,21 +106,28 @@ export function GiftCardRedeemView({
   // Check customer session on mount
   useEffect(() => {
     let isMounted = true;
+    setIsCheckingAccount(true);
     apiClient
       .get<{
         customer: CustomerProfile;
         storeCredit?: { balance: number; currency: string } | null;
+        giftCards?: AccountGiftCard[];
       }>(`/api/v1/storefront/${encodeURIComponent(storeSlug)}/account/profile`)
       .then((res) => {
-        if (isMounted) {
-          setCustomer(res.customer);
-          if (res.storeCredit) {
-            setStoreCreditBalance(res.storeCredit.balance);
-          }
+        if (!isMounted) return;
+        setCustomer(res.customer);
+        if (res.storeCredit) {
+          setStoreCreditBalance(res.storeCredit.balance);
         }
+        setAccountGiftCards(Array.isArray(res.giftCards) ? res.giftCards : []);
       })
       .catch(() => {
         // Guest user, not authenticated
+      })
+      .finally(() => {
+        if (isMounted) {
+          setIsCheckingAccount(false);
+        }
       });
     return () => {
       isMounted = false;
@@ -152,7 +192,7 @@ export function GiftCardRedeemView({
         newBalance: res.newStoreCreditBalance,
       });
       setStoreCreditBalance(res.newStoreCreditBalance);
-      // Update card details to reflect depleted state
+      // Update card details & account gift cards list to reflect depleted state
       setCardDetails((prev) =>
         prev
           ? {
@@ -162,6 +202,13 @@ export function GiftCardRedeemView({
               isUsable: false,
             }
           : null,
+      );
+      setAccountGiftCards((prev) =>
+        prev.map((gc) =>
+          gc.id === res.giftCard.id
+            ? { ...gc, currentBalance: 0, status: "DEPLETED", isUsable: false }
+            : gc,
+        ),
       );
     } catch (err: unknown) {
       if (err instanceof ApiClientError) {
@@ -223,27 +270,18 @@ export function GiftCardRedeemView({
                 </h3>
               </div>
               <div className="flex items-center gap-2">
-                <Badge
-                  variant={
-                    cardDetails.status === "ACTIVE"
-                      ? "success"
-                      : cardDetails.status === "DEPLETED"
-                      ? "neutral"
-                      : "danger"
-                  }
-                  size="sm"
-                  data-testid="gift-card-status-badge"
-                >
-                  {cardDetails.status === "ACTIVE"
-                    ? "Active"
-                    : cardDetails.status === "DEPLETED"
-                    ? "Used Up"
-                    : cardDetails.status === "EXPIRED"
-                    ? "Expired"
-                    : cardDetails.status === "DISABLED"
-                    ? "Disabled"
-                    : cardDetails.status}
-                </Badge>
+                {(() => {
+                  const badgeMeta = getStatusBadgeMeta(cardDetails.status);
+                  return (
+                    <Badge
+                      variant={badgeMeta.variant}
+                      size="sm"
+                      data-testid="gift-card-status-badge"
+                    >
+                      {badgeMeta.label}
+                    </Badge>
+                  );
+                })()}
               </div>
             </div>
 
@@ -312,7 +350,7 @@ export function GiftCardRedeemView({
             </div>
           </div>
         ) : (
-          /* Guest or no balance: neutral placeholder */
+          /* Guest or checking account: Gift Voucher Portal card */
           <div className="relative overflow-hidden rounded-[var(--ds-radius-card,0)] p-8 sm:p-10 bg-gradient-to-br from-zinc-900 via-neutral-900 to-black text-white border border-white/10 aspect-[1.586/1] flex flex-col justify-between shadow-xl">
             <div className="flex items-start justify-between">
               <div>
@@ -328,10 +366,28 @@ export function GiftCardRedeemView({
               </div>
             </div>
 
-            <div className="my-auto py-4">
-              <p className="text-sm text-white/70 leading-relaxed">
-                Have a physical or digital gift card voucher? Enter your code on the right to check its balance or claim it.
+            <div className="my-auto py-3 space-y-3">
+              <p className="text-sm text-white/75 leading-relaxed">
+                Have a new physical or digital gift card voucher? Enter its code on the right to check its balance or claim it.
               </p>
+              {isCheckingAccount ? (
+                <div
+                  className="h-8 w-44 rounded-[var(--ds-radius-btn,0)] bg-white/10 animate-pulse"
+                  data-testid="portal-account-skeleton"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Link
+                  href={`/stores/${encodeURIComponent(storeSlug)}/login?redirect=${encodeURIComponent(
+                    `/stores/${storeSlug}/gift-cards?tab=redeem`,
+                  )}`}
+                  className="at-press inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[var(--ds-radius-btn,0)] bg-white/10 hover:bg-white/15 border border-white/20 text-xs font-semibold text-white transition-colors"
+                  data-testid="portal-sign-in-button"
+                >
+                  <LogIn className="w-3.5 h-3.5" />
+                  <span>Sign In to View Your Balance</span>
+                </Link>
+              )}
             </div>
 
             <div className="pt-4 border-t border-white/10 flex items-center justify-between text-[11px] text-white/60">
@@ -387,24 +443,130 @@ export function GiftCardRedeemView({
             </p>
           </div>
 
-          {/* Logged-in customer store credit summary banner */}
-          {customer && storeCreditBalance !== null && (
+          {/* Account balance status (loading skeleton, signed-in credit + cards, or guest sign-in prompt) */}
+          {isCheckingAccount ? (
             <div
-              className="p-4 rounded-[var(--ds-radius-card,0)] bg-primary/8 border border-primary/20 flex items-center gap-3 animate-in fade-in"
-              data-testid="account-credit-banner"
+              className="p-4 rounded-[var(--ds-radius-card,0)] border border-[color:var(--at-hairline)] bg-muted/20 flex items-center gap-3 animate-pulse"
+              data-testid="account-credit-skeleton"
+              aria-hidden="true"
             >
-              <div className="w-9 h-9 rounded-full bg-primary/15 flex items-center justify-center shrink-0">
-                <Wallet className="w-4 h-4 text-primary" />
+              <div className="w-9 h-9 rounded-full bg-muted shrink-0" />
+              <div className="flex-1 space-y-2">
+                <div className="h-3.5 w-48 rounded bg-muted" />
+                <div className="h-3 w-64 rounded bg-muted" />
               </div>
-              <div className="flex-1 min-w-0">
+            </div>
+          ) : customer ? (
+            <div className="space-y-4">
+              {storeCreditBalance !== null && (
+                <div
+                  className="p-4 rounded-[var(--ds-radius-card,0)] bg-primary/8 border border-primary/20 flex items-center justify-between gap-3 flex-wrap"
+                  data-testid="account-credit-banner"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-full bg-primary/15 flex items-center justify-center shrink-0">
+                      <Wallet className="w-4 h-4 text-primary" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-foreground">
+                        Your store credit balance:{" "}
+                        <span className="at-num text-primary">
+                          {formatStorePrice(storeCreditBalance, currency)}
+                        </span>
+                      </p>
+                      <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                        Signed in as {customer.email} · Applied automatically at checkout
+                      </p>
+                    </div>
+                  </div>
+                  <Link
+                    href={`/stores/${encodeURIComponent(storeSlug)}/products`}
+                    className="at-press inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline shrink-0"
+                  >
+                    <span>Shop Now</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+              )}
+
+              {accountGiftCards.length > 0 && (
+                <div className="space-y-2.5" data-testid="account-gift-cards-list">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      Your Account Gift Cards
+                    </h3>
+                    <span className="at-num text-[11px] text-muted-foreground">
+                      {accountGiftCards.length}{" "}
+                      {accountGiftCards.length === 1 ? "card" : "cards"}
+                    </span>
+                  </div>
+                  <div className="divide-y divide-[color:var(--at-hairline)] border border-[color:var(--at-hairline)] rounded-[var(--ds-radius-card,0)] bg-muted/10">
+                    {accountGiftCards.map((gc) => {
+                      const badgeMeta = getStatusBadgeMeta(gc.status);
+                      return (
+                        <div
+                          key={gc.id}
+                          className="p-3.5 flex items-center justify-between gap-3 flex-wrap"
+                          data-testid={`account-gift-card-item-${gc.id}`}
+                        >
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-mono text-xs font-semibold text-foreground tracking-wider">
+                                {gc.maskedCode}
+                              </span>
+                              <Badge variant={badgeMeta.variant} size="sm">
+                                {badgeMeta.label}
+                              </Badge>
+                            </div>
+                            <p className="text-[11px] text-muted-foreground">
+                              {gc.expiresAt
+                                ? gc.status === "EXPIRED"
+                                  ? `Expired on ${new Date(gc.expiresAt).toLocaleDateString()}`
+                                  : `Expires ${new Date(gc.expiresAt).toLocaleDateString()}`
+                                : "No expiry"}
+                              {gc.recipientName ? ` · For ${gc.recipientName}` : ""}
+                            </p>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <span className="at-num text-sm font-bold text-foreground block">
+                              {formatStorePrice(gc.currentBalance, gc.currency)}
+                            </span>
+                            {gc.initialBalance > 0 && gc.currentBalance !== gc.initialBalance && (
+                              <span className="at-num text-[11px] text-muted-foreground block">
+                                of {formatStorePrice(gc.initialBalance, gc.currency)}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div
+              className="p-4 rounded-[var(--ds-radius-card,0)] border border-[color:var(--at-hairline)] bg-muted/20 flex items-center justify-between gap-3 flex-wrap"
+              data-testid="guest-account-balance-prompt"
+            >
+              <div className="space-y-0.5 min-w-0">
                 <p className="text-xs font-semibold text-foreground">
-                  Your store credit balance:{" "}
-                  <span className="at-num text-primary">{formatStorePrice(storeCreditBalance, currency)}</span>
+                  Already have store credit or saved gift cards?
                 </p>
-                <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
-                  Signed in as {customer.email} · Applied automatically at checkout
+                <p className="text-[11px] text-muted-foreground">
+                  Sign in to check your live account balance and card statuses without typing a code.
                 </p>
               </div>
+              <Link
+                href={`/stores/${encodeURIComponent(storeSlug)}/login?redirect=${encodeURIComponent(
+                  `/stores/${storeSlug}/gift-cards?tab=redeem`,
+                )}`}
+                className="at-press btn btn-outline text-xs font-bold gap-1.5 inline-flex items-center py-2 px-3.5 rounded-[var(--ds-radius-btn,0)] shrink-0"
+                data-testid="guest-sign-in-balance-button"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                <span>Sign In to View Your Balance</span>
+              </Link>
             </div>
           )}
 
@@ -412,7 +574,7 @@ export function GiftCardRedeemView({
           <form onSubmit={handleCheckBalance} className="space-y-4">
             <div className="space-y-1.5">
               <label htmlFor="gift-card-code-input" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block">
-                New Voucher Code
+                Gift Card Code
               </label>
               <div className="flex gap-2">
                 <div className="relative flex-1">
@@ -437,7 +599,7 @@ export function GiftCardRedeemView({
                   type="submit"
                   variant="primary"
                   disabled={isChecking || isRedeeming || !code.trim()}
-                  className="rounded-[var(--ds-radius-btn,0)] px-5 text-xs font-bold gap-2 shrink-0 cursor-pointer"
+                  className="at-press rounded-[var(--ds-radius-btn,0)] px-5 text-xs font-bold gap-2 shrink-0 cursor-pointer"
                   data-testid="check-balance-button"
                 >
                   {isChecking ? (
@@ -451,7 +613,7 @@ export function GiftCardRedeemView({
                 </Button>
               </div>
               <p className="text-[11px] text-muted-foreground">
-                Enter the code from your physical or digital gift card voucher. Hyphens and spaces are optional. Codes are case-insensitive.
+                Enter the code from a physical or digital gift card voucher to check its balance or claim it into store credit. Hyphens and spaces are optional.
               </p>
             </div>
           </form>
@@ -481,11 +643,11 @@ export function GiftCardRedeemView({
                     Gift Card Successfully Redeemed!
                   </h4>
                   <p className="text-xs text-muted-foreground leading-relaxed">
-                    <strong className="text-foreground">
+                    <strong className="at-num text-foreground">
                       {formatStorePrice(redeemSuccess.redeemedAmount, cardDetails?.currency || currency)}
                     </strong>{" "}
                     has been credited to your customer account store credit. Your new balance is{" "}
-                    <strong className="text-foreground">
+                    <strong className="at-num text-foreground">
                       {formatStorePrice(redeemSuccess.newBalance, cardDetails?.currency || currency)}
                     </strong>
                     .
@@ -498,7 +660,7 @@ export function GiftCardRedeemView({
                   variant="primary"
                   size="sm"
                   onClick={() => router.push(`/stores/${encodeURIComponent(storeSlug)}/account`)}
-                  className="gap-1.5 text-xs font-semibold"
+                  className="at-press gap-1.5 text-xs font-semibold"
                   data-testid="view-account-credit-button"
                 >
                   <Wallet className="w-3.5 h-3.5" />
@@ -508,7 +670,7 @@ export function GiftCardRedeemView({
                   variant="outline"
                   size="sm"
                   onClick={() => router.push(`/stores/${encodeURIComponent(storeSlug)}/products`)}
-                  className="gap-1.5 text-xs font-semibold"
+                  className="at-press gap-1.5 text-xs font-semibold"
                 >
                   <ShoppingBag className="w-3.5 h-3.5" />
                   <span>Start Shopping</span>
@@ -541,7 +703,11 @@ export function GiftCardRedeemView({
                         <div className="text-[11px] text-muted-foreground">
                           Signed in as: <strong className="text-foreground">{customer.email}</strong>
                           {storeCreditBalance !== null && (
-                            <span> &bull; Current Store Credit: {formatStorePrice(storeCreditBalance, currency)}</span>
+                            <span>
+                              {" "}
+                              &bull; Current Store Credit:{" "}
+                              <span className="at-num">{formatStorePrice(storeCreditBalance, currency)}</span>
+                            </span>
                           )}
                         </div>
                         <Button
@@ -549,7 +715,7 @@ export function GiftCardRedeemView({
                           variant="primary"
                           disabled={isRedeeming}
                           onClick={handleRedeemToStoreCredit}
-                          className="w-full sm:w-auto text-xs font-bold rounded-[var(--ds-radius-btn,0)] gap-2 cursor-pointer"
+                          className="at-press w-full sm:w-auto text-xs font-bold rounded-[var(--ds-radius-btn,0)] gap-2 cursor-pointer"
                           data-testid="redeem-to-account-button"
                         >
                           {isRedeeming ? (
@@ -560,7 +726,9 @@ export function GiftCardRedeemView({
                           ) : (
                             <>
                               <CheckCircle2 className="w-4 h-4" />
-                              <span>Redeem {formatStorePrice(cardDetails.currentBalance, cardDetails.currency)} to Account</span>
+                              <span className="at-num">
+                                Redeem {formatStorePrice(cardDetails.currentBalance, cardDetails.currency)} to Account
+                              </span>
                             </>
                           )}
                         </Button>
@@ -571,7 +739,7 @@ export function GiftCardRedeemView({
                           href={`/stores/${encodeURIComponent(storeSlug)}/login?redirect=${encodeURIComponent(
                             `/stores/${storeSlug}/gift-cards?tab=redeem`,
                           )}`}
-                          className="btn btn-outline text-xs font-bold gap-2 inline-flex items-center py-2 px-4 rounded-[var(--ds-radius-btn,0)]"
+                          className="at-press btn btn-outline text-xs font-bold gap-2 inline-flex items-center py-2 px-4 rounded-[var(--ds-radius-btn,0)]"
                           data-testid="sign-in-to-redeem-button"
                         >
                           <LogIn className="w-4 h-4" />
@@ -602,7 +770,7 @@ export function GiftCardRedeemView({
                         variant="outline"
                         size="sm"
                         onClick={handleCopyCode}
-                        className="gap-1.5 text-xs font-semibold cursor-pointer"
+                        className="at-press gap-1.5 text-xs font-semibold cursor-pointer"
                         data-testid="copy-code-button"
                       >
                         {copied ? (
@@ -623,7 +791,7 @@ export function GiftCardRedeemView({
                         variant="secondary"
                         size="sm"
                         onClick={() => router.push(`/stores/${encodeURIComponent(storeSlug)}/checkout`)}
-                        className="gap-1.5 text-xs font-semibold cursor-pointer"
+                        className="at-press gap-1.5 text-xs font-semibold cursor-pointer"
                         data-testid="go-to-checkout-button"
                       >
                         <span>Go to Checkout</span>

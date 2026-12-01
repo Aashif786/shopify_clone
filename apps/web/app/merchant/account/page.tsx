@@ -127,6 +127,7 @@ export default function MerchantAccountPage() {
       onSelectStore={selectStore}
       userName={user?.name || "Merchant"}
       userEmail={user?.email}
+      userRole={activeStore?.role}
       onLogout={logout}
       title="Account & Security Settings"
       subtitle="Manage your personal profile identity and authentication credentials"

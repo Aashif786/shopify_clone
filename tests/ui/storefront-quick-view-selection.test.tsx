@@ -143,6 +143,32 @@ describe("QuickView option selectors", () => {
     const html = render({ product, addItem: undefined });
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*data-testid="quick-view-add-to-cart-btn"/);
   });
+
+  it("displays live total calculation and formatted price in Add to Cart when price is resolved", () => {
+    const product = makeProduct();
+    const singleVariant = {
+      ...product.variants[0]!,
+      price: 2500,
+      compareAtPrice: 3200,
+    };
+    product.variants = [singleVariant];
+    const html = render({ product });
+    expect(html).toContain('data-testid="quick-view-subtotal"');
+    expect(html).toContain('data-testid="quick-view-total-price"');
+    expect(html).toContain("Total:");
+    expect(html).toContain("25.00");
+    expect(html).toContain('data-testid="quick-view-total-compare-price"');
+    expect(html).toContain("32.00");
+    expect(html).toContain("Add to Cart (");
+    expect(html).toContain("at-num");
+    expect(html).toContain("at-press");
+  });
+
+  it("does not display live total row when selection is incomplete and variant prices differ", () => {
+    const html = render();
+    expect(html).toContain("From");
+    expect(html).not.toContain('data-testid="quick-view-subtotal"');
+  });
 });
 
 describe("QuickView variant-specific image gallery", () => {

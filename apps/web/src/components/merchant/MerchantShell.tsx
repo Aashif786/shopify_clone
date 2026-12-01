@@ -340,12 +340,24 @@ export function MerchantShell({
   const effectiveStores = stores !== undefined ? stores : (storeContext?.stores ?? []);
   const effectiveOnSelectStore = onSelectStore ?? storeContext?.selectStore;
   const effectiveUserName = userName ?? authContext?.user?.name;
-  const effectiveUserRole = userRole ?? effectiveCurrentStore?.role ?? storeContext?.activeStore?.role ?? "staff";
+  const matchedStoreRole = effectiveCurrentStore?.id
+    ? effectiveStores.find((s) => s.id === effectiveCurrentStore.id)?.role
+    : undefined;
+  const effectiveCurrentStoreRole = effectiveCurrentStore?.role ?? matchedStoreRole;
+  const resolvedUserRole =
+    userRole ??
+    effectiveCurrentStoreRole ??
+    storeContext?.activeStore?.role;
+  const isRolePending = Boolean(storeContext?.isLoading && !resolvedUserRole);
+  const effectiveUserRole = resolvedUserRole ?? "staff";
   const effectiveOnLogout = onLogout ?? authContext?.logout;
 
   const visibleItems = useMemo(
-    () => MERCHANT_NAV_ITEMS.filter((item) => !item.minRole || hasRoleAtLeast(effectiveUserRole, item.minRole)),
-    [effectiveUserRole]
+    () =>
+      isRolePending
+        ? MERCHANT_NAV_ITEMS
+        : MERCHANT_NAV_ITEMS.filter((item) => !item.minRole || hasRoleAtLeast(effectiveUserRole, item.minRole)),
+    [effectiveUserRole, isRolePending]
   );
 
   const handleStoreSwitch = (newStoreId: string) => {
@@ -476,12 +488,12 @@ export function MerchantShell({
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-[11px] font-medium text-muted-foreground">
                 <span className="uppercase tracking-wider text-[10px] font-bold">Active Store</span>
-                {effectiveCurrentStore?.role && (
+                {effectiveCurrentStoreRole && (
                   <Badge
-                    variant={effectiveCurrentStore.role === "staff" ? "neutral" : "info"}
+                    variant={effectiveCurrentStoreRole === "staff" ? "neutral" : "info"}
                     size="sm"
                   >
-                    {effectiveCurrentStore.role.toUpperCase()}
+                    {effectiveCurrentStoreRole.toUpperCase()}
                   </Badge>
                 )}
               </div>
@@ -512,12 +524,12 @@ export function MerchantShell({
                 <span className="text-[10px] font-mono text-muted-foreground truncate">/{effectiveCurrentStore.slug}</span>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
-                {effectiveCurrentStore.role && (
+                {effectiveCurrentStoreRole && (
                   <Badge
-                    variant={effectiveCurrentStore.role === "staff" ? "neutral" : "info"}
+                    variant={effectiveCurrentStoreRole === "staff" ? "neutral" : "info"}
                     size="sm"
                   >
-                    {effectiveCurrentStore.role.toUpperCase()}
+                    {effectiveCurrentStoreRole.toUpperCase()}
                   </Badge>
                 )}
                 {effectiveCurrentStore.status === "DRAFT" && (
@@ -599,7 +611,7 @@ export function MerchantShell({
                 <span className="orbit-user-name text-xs font-semibold text-foreground truncate max-w-[110px]">
                   {effectiveUserName}
                 </span>
-                {effectiveUserRole && (
+                {!isRolePending && effectiveUserRole && (
                   <span className="text-[10px] font-mono uppercase text-muted-foreground">
                     {effectiveUserRole.toUpperCase()}
                   </span>

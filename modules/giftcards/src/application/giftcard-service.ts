@@ -38,6 +38,7 @@ import type {
   ApplyGiftCardToCheckoutInput,
   ApplyStoreCreditToCheckoutInput,
   CreateGiftCardInput,
+  CustomerGiftCardDTO,
   GiftCardDTO,
   GiftCardTransactionDTO,
   IssueStoreCreditInput,
@@ -355,6 +356,38 @@ export class GiftCardService {
   ): Promise<GiftCardDTO[]> {
     const rows = await this.repo.listGiftCards(client, storeId, options);
     return rows.map(toGiftCardDTO);
+  }
+
+  /**
+   * Returns masked gift card summaries owned by an authenticated customer.
+   */
+  async listCustomerGiftCards(
+    client: Client,
+    storeId: string,
+    customerId: string,
+  ): Promise<CustomerGiftCardDTO[]> {
+    const rows = await this.repo.findGiftCardsByCustomer(client, storeId, customerId);
+    const now = new Date();
+    return rows.map((row) => {
+      const expiresAtDate = row.expires_at ? new Date(row.expires_at) : null;
+      const isExpired = expiresAtDate ? now > expiresAtDate : false;
+      const currentBalance = toNumber(row.current_balance);
+      const status = isExpired ? "EXPIRED" : row.status;
+      const isUsable = row.status === "ACTIVE" && !isExpired && currentBalance > 0;
+
+      return {
+        id: row.id,
+        maskedCode: maskGiftCardCode(row.code),
+        initialBalance: toNumber(row.initial_balance),
+        currentBalance,
+        currency: row.currency,
+        status,
+        isUsable,
+        expiresAt: expiresAtDate ? expiresAtDate.toISOString() : null,
+        recipientName: row.recipient_name ?? null,
+        createdAt: new Date(row.created_at).toISOString(),
+      };
+    });
   }
 
   async listGiftCardTransactions(

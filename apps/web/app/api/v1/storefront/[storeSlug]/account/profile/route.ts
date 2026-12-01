@@ -1,6 +1,6 @@
 import { CustomerService } from "@calcart/customers";
 import { StoreService } from "@calcart/stores";
-import { GiftCardService } from "@calcart/giftcards";
+import { GiftCardService, type CustomerGiftCardDTO } from "@calcart/giftcards";
 import {
   ApiHttpError,
   apiSuccess,
@@ -72,8 +72,19 @@ export async function GET(req: Request, context: RouteContext) {
       console.warn("Failed to query store credit account:", scErr);
     }
 
+    let giftCards: CustomerGiftCardDTO[] = [];
+    try {
+      giftCards = await giftCardService.listCustomerGiftCards(
+        ctx.db,
+        store.id,
+        customer.id,
+      );
+    } catch (gcErr) {
+      console.warn("Failed to query customer gift cards:", gcErr);
+    }
+
     return apiSuccess(
-      { customer: customerWithAddresses, storeCredit },
+      { customer: customerWithAddresses, storeCredit, giftCards },
       { status: 200, requestId },
     );
   } catch (error) {

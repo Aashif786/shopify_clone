@@ -217,6 +217,9 @@ export function ProductForm({
 
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [generalError, setGeneralError] = useState<string | null>(null);
+  const [shippingWarning, setShippingWarning] = useState<string | null>(null);
+  const [savedProductOnPartialFailure, setSavedProductOnPartialFailure] = useState<ProductDetailDTO | null>(null);
+  const [initialWeightGrams, setInitialWeightGrams] = useState<number | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
   // Classification state
@@ -414,7 +417,7 @@ export function ProductForm({
             `/api/v1/stores/${storeId}/collections`,
             { storeId }
           ),
-          apiClient.get<{ settings: { defaultWeightGrams: number } }>(
+          apiClient.get<{ defaultWeightGrams?: number; settings?: { defaultWeightGrams?: number } }>(
             `/api/v1/stores/${storeId}/shipping/settings`,
             { storeId }
           ),
@@ -441,8 +444,13 @@ export function ProductForm({
           if (colsRes.status === "fulfilled" && colsRes.value?.items) {
             setStoreCollections(dedupeById(colsRes.value.items));
           }
-          if (shippingRes.status === "fulfilled" && shippingRes.value?.settings?.defaultWeightGrams !== undefined) {
-            setDefaultStoreWeightGrams(shippingRes.value.settings.defaultWeightGrams);
+          if (shippingRes.status === "fulfilled" && shippingRes.value) {
+            const defaultWeight =
+              shippingRes.value.defaultWeightGrams ??
+              shippingRes.value.settings?.defaultWeightGrams;
+            if (typeof defaultWeight === "number") {
+              setDefaultStoreWeightGrams(defaultWeight);
+            }
           }
           if (gstProfilesRes.status === "fulfilled" && gstProfilesRes.value?.items) {
             setGstProfiles(gstProfilesRes.value.items);
@@ -467,10 +475,16 @@ export function ProductForm({
           { storeId }
         )
         .then((res) => {
-          if (isWeightMounted && res?.profile?.weightGrams !== undefined && res.profile.weightGrams !== null) {
+          if (
+            isWeightMounted &&
+            res?.profile?.weightGrams !== undefined &&
+            res.profile.weightGrams !== null
+          ) {
+            const loadedGrams = res.profile.weightGrams;
+            setInitialWeightGrams(loadedGrams);
             setFormData((prev) => ({
               ...prev,
-              weightGrams: String(res.profile!.weightGrams),
+              weightGrams: prev.weightGrams === "" ? String(loadedGrams) : prev.weightGrams,
             }));
           }
         })
@@ -551,6 +565,9 @@ export function ProductForm({
     }
     if (generalError) {
       setGeneralError(null);
+    }
+    if (field === "weightGrams" && shippingWarning) {
+      setShippingWarning(null);
     }
   };
 
@@ -1134,6 +1151,7 @@ export function ProductForm({
     if (isSubmitting) return;
 
     setGeneralError(null);
+    setShippingWarning(null);
 
     if (!validateClientSide()) {
       return;
@@ -1142,6 +1160,9 @@ export function ProductForm({
     setIsSubmitting(true);
 
     try {
+      const targetProduct = initialProduct ?? savedProductOnPartialFailure;
+      const isUpdatingExisting = Boolean(targetProduct);
+
       const payload: {
         title: string;
         description?: string | null;
@@ -1204,7 +1225,7 @@ export function ProductForm({
         } else {
           payload.maxOrderQuantity = null;
         }
-      } else if (isEdit) {
+      } else if (isUpdatingExisting) {
         payload.maxOrderQuantity = null;
       }
 
@@ -1314,8 +1335,8 @@ export function ProductForm({
           payload.compareAtPrice = Math.round(compareNum * 100);
         }
 
-        if (isEdit) {
-          const defaultVar = initialProduct?.variants?.[0];
+        if (isUpdatingExisting && targetProduct) {
+          const defaultVar = targetProduct.variants?.[0];
           payload.variants = [
             {
               id: defaultVar?.id,
@@ -1336,9 +1357,9 @@ export function ProductForm({
       }
 
       let result: ProductDetailDTO;
-      if (isEdit && initialProduct) {
+      if (isUpdatingExisting && targetProduct) {
         result = await apiClient.patch<ProductDetailDTO>(
-          `/api/v1/stores/${storeId}/products/${initialProduct.id}`,
+          `/api/v1/stores/${storeId}/products/${targetProduct.id}`,
           payload,
           { storeId }
         );
@@ -1351,6 +1372,7 @@ export function ProductForm({
       }
 
       // Persist shipping weight profile if modified or specified
+      let shippingSaveError: string | null = null;
       if (result && result.id) {
         const trimmedWeight = formData.weightGrams.trim();
         if (trimmedWeight) {
@@ -1362,19 +1384,31 @@ export function ProductForm({
                 { weightGrams: parsedGrams },
                 { storeId }
               );
-            } catch {
-              // Non-blocking shipping profile error, will not fail overall product save
+              setInitialWeightGrams(parsedGrams);
+            } catch (err: unknown) {
+              shippingSaveError =
+                err instanceof ApiClientError
+                  ? err.message
+                  : err instanceof Error
+                  ? err.message
+                  : "Failed to save package weight.";
             }
           }
-        } else if (isEdit && initialProduct) {
-          // If editing and weight field was explicitly cleared
+        } else if (isUpdatingExisting && initialWeightGrams !== null) {
+          // If editing and an existing custom weight was explicitly cleared
           try {
             await apiClient.delete(
               `/api/v1/stores/${storeId}/products/${result.id}/shipping`,
               { storeId }
             );
-          } catch {
-            // Non-blocking
+            setInitialWeightGrams(null);
+          } catch (err: unknown) {
+            shippingSaveError =
+              err instanceof ApiClientError
+                ? err.message
+                : err instanceof Error
+                ? err.message
+                : "Failed to clear custom package weight.";
           }
         }
 
@@ -1397,7 +1431,7 @@ export function ProductForm({
           } catch {
             // Non-blocking
           }
-        } else if (isEdit && initialProduct) {
+        } else if (isUpdatingExisting) {
           try {
             await apiClient.delete(
               `/api/v1/stores/${storeId}/products/${result.id}/tax`,
@@ -1409,6 +1443,22 @@ export function ProductForm({
         }
       }
 
+      if (shippingSaveError) {
+        if (!isEdit) {
+          setSavedProductOnPartialFailure(result);
+        }
+        setFieldErrors((prev) => ({
+          ...prev,
+          weightGrams: shippingSaveError!,
+        }));
+        setShippingWarning(
+          `Product "${result.title}" was saved, but its package weight could not be updated: ${shippingSaveError}`
+        );
+        return;
+      }
+
+      setSavedProductOnPartialFailure(null);
+      setShippingWarning(null);
       if (onSuccess) {
         onSuccess(result);
       }
@@ -1471,6 +1521,27 @@ export function ProductForm({
           title={isEdit ? "Product Update Error" : "Product Creation Error"}
         >
           {generalError}
+        </Alert>
+      )}
+
+      {shippingWarning && (
+        <Alert
+          variant="warning"
+          title="Package Weight Not Saved"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <span>{shippingWarning}</span>
+            {savedProductOnPartialFailure && onSuccess && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => onSuccess(savedProductOnPartialFailure)}
+              >
+                Continue without weight
+              </Button>
+            )}
+          </div>
         </Alert>
       )}
 
@@ -1904,18 +1975,18 @@ export function ProductForm({
           {/* Shipping & Parcel Weight Card */}
           <Card className="rounded-xl border border-border/60 bg-card shadow-xs" data-testid="product-shipping-card">
             <CardHeader className="p-5 pb-4 border-b border-border/60">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-3">
                 <div>
                   <CardTitle className="text-base font-semibold text-foreground flex items-center gap-2">
                     <Truck className="w-4 h-4 text-primary" />
-                    <span>Shipping & Weight</span>
+                    <span>Shipping &amp; Weight</span>
                   </CardTitle>
                   <CardDescription className="text-xs text-muted-foreground mt-0.5">
                     Set physical parcel weight used to calculate weight-banded shipping rates at checkout
                   </CardDescription>
                 </div>
                 {defaultStoreWeightGrams !== null && (
-                  <Badge variant="neutral" className="text-[11px] font-mono">
+                  <Badge variant="neutral" className="text-[11px] font-mono tabular-nums shrink-0">
                     Store default: {formatGrams(defaultStoreWeightGrams)}
                   </Badge>
                 )}
@@ -1934,6 +2005,7 @@ export function ProductForm({
                       id="product-weight-input"
                       data-testid="product-weight-input"
                       type="number"
+                      inputMode="numeric"
                       min="0"
                       max="100000000"
                       step="1"
@@ -1946,7 +2018,7 @@ export function ProductForm({
                       }
                       error={Boolean(fieldErrors.weightGrams)}
                       disabled={isSubmitting}
-                      className="h-9 font-mono text-sm pr-12"
+                      className="h-9 font-mono tabular-nums text-sm pr-14"
                     />
                     <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-xs text-muted-foreground font-mono">
                       grams
@@ -1957,28 +2029,39 @@ export function ProductForm({
                 <div className="p-3.5 bg-muted/30 rounded-lg border border-border/50 text-xs text-muted-foreground space-y-1.5 self-center">
                   <div className="flex items-center gap-1.5 text-foreground font-semibold">
                     <Scale className="w-3.5 h-3.5 text-primary" />
-                    <span>Rate Calculation & Sync</span>
+                    <span>Effective Shipping Weight</span>
                   </div>
                   <p className="m-0 leading-relaxed text-[11px]">
-                    {formData.weightGrams.trim() ? (
-                      <>
-                        This product will be billed as{" "}
-                        <strong className="text-foreground font-mono">
-                          {formatGrams(Number(formData.weightGrams.trim()) || 0)}
-                        </strong>{" "}
-                        per unit in customer shipping quotes.
-                      </>
-                    ) : defaultStoreWeightGrams !== null ? (
-                      <>
-                        No custom weight specified. Will inherit the store default parcel weight of{" "}
-                        <strong className="text-foreground font-mono">
-                          {formatGrams(defaultStoreWeightGrams)}
-                        </strong>
-                        .
-                      </>
-                    ) : (
-                      "Accurate weights guarantee proper tier assignment in configured weight-banded shipping zones."
-                    )}
+                    {(() => {
+                      const trimmed = formData.weightGrams.trim();
+                      if (trimmed) {
+                        const parsedPreviewWeight = parseGrams(trimmed);
+                        if (parsedPreviewWeight !== null) {
+                          return (
+                            <>
+                              Quoted at{" "}
+                              <strong className="text-foreground font-mono tabular-nums">
+                                {formatGrams(parsedPreviewWeight)}
+                              </strong>{" "}
+                              per unit when matching weight-banded shipping rates.
+                            </>
+                          );
+                        }
+                        return "Enter a non-negative whole number in grams to preview the effective unit shipping weight.";
+                      }
+                      if (defaultStoreWeightGrams !== null) {
+                        return (
+                          <>
+                            Inherits the store default parcel weight of{" "}
+                            <strong className="text-foreground font-mono tabular-nums">
+                              {formatGrams(defaultStoreWeightGrams)}
+                            </strong>{" "}
+                            per unit.
+                          </>
+                        );
+                      }
+                      return "Accurate unit weights ensure orders match the intended weight-banded shipping rate at checkout.";
+                    })()}
                   </p>
                 </div>
               </div>
@@ -3452,10 +3535,10 @@ export function ProductForm({
           <Card className="rounded-xl border border-border/60 bg-card shadow-xs">
             <CardHeader className="p-5 pb-4 border-b border-border/60">
               <CardTitle className="text-base font-semibold text-foreground">
-                {isEdit ? "Save Changes" : "Save Product"}
+                {isEdit || savedProductOnPartialFailure ? "Save Changes" : "Save Product"}
               </CardTitle>
               <CardDescription className="text-xs text-muted-foreground mt-0.5">
-                {isEdit
+                {isEdit || savedProductOnPartialFailure
                   ? "Update product and variant changes in catalog"
                   : "Commit product changes to catalog"}
               </CardDescription>
@@ -3470,10 +3553,10 @@ export function ProductForm({
                 className="w-full justify-center"
               >
                 {isSubmitting
-                  ? isEdit
+                  ? isEdit || savedProductOnPartialFailure
                     ? "Saving Changes..."
                     : "Creating Product..."
-                  : isEdit
+                  : isEdit || savedProductOnPartialFailure
                   ? "Save Changes"
                   : "Save Product"}
               </Button>

@@ -260,9 +260,11 @@ export default function MerchantDomainsPage() {
   return (
     <MerchantShell
       title="Store Domains"
+      activePath="/merchant/domains"
       currentStore={currentStoreOption}
       stores={storeOptions}
       onSelectStore={(storeId) => selectStore(storeId)}
+      userRole={activeStore?.role}
     >
       <div className="max-w-6xl mx-auto space-y-6 pb-12">
         {/* Header Title & Description */}

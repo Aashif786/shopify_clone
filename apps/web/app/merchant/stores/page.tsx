@@ -20,6 +20,7 @@ export default function MerchantStoresPage() {
       onSelectStore={selectStore}
       userName={user?.name || "Merchant"}
       userEmail={user?.email}
+      userRole={activeStore?.role}
       onLogout={logout}
       title="Store Switcher & Organizations"
       subtitle="Switch active merchant stores and inspect multi-tenant organization context"

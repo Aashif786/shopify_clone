@@ -243,6 +243,23 @@ export class GiftCardRepository {
     return res.rows;
   }
 
+  /**
+   * Lists gift cards strictly bound to a verified customer_id within a store.
+   */
+  async findGiftCardsByCustomer(
+    client: Client,
+    storeId: string,
+    customerId: string,
+  ): Promise<GiftCardRow[]> {
+    const query = `
+      SELECT * FROM gift_cards
+      WHERE store_id = $1 AND customer_id = $2
+      ORDER BY created_at DESC
+    `;
+    const res = await client.query<GiftCardRow>(query, [storeId, customerId]);
+    return res.rows;
+  }
+
   // -------------------------------------------------------------------------
   // Gift Card Ledger Transactions
   // -------------------------------------------------------------------------

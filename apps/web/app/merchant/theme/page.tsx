@@ -154,8 +154,24 @@ export default function MerchantStoreThemePage() {
     <MerchantShell
       title="Store Theme"
       activePath="/merchant/theme"
-      currentStore={activeStore ? { id: activeStore.id, name: activeStore.name, slug: activeStore.slug, role: activeStore.role } : undefined}
-      stores={stores.map((s) => ({ id: s.id, name: s.name, slug: s.slug, role: s.role }))}
+      currentStore={
+        activeStore
+          ? {
+              id: activeStore.id,
+              name: activeStore.name,
+              slug: activeStore.slug,
+              role: activeStore.role,
+              status: activeStore.status,
+            }
+          : undefined
+      }
+      stores={stores.map((s) => ({
+        id: s.id,
+        name: s.name,
+        slug: s.slug,
+        role: s.role,
+        status: s.status,
+      }))}
       onSelectStore={selectStore}
       userRole={activeStore?.role}
     >

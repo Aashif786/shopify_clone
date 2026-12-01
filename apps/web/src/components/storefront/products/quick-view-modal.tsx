@@ -234,9 +234,11 @@ export function QuickViewContent({
   const hasCompareAt = compareAtPrice !== null && compareAtPrice > price;
   const priceConversion = convertPrice(price);
   const compareAtConversion = compareAtPrice !== null ? convertPrice(compareAtPrice) : null;
-  // Line total — only meaningful when an exact price is known and qty > 1
+  // Line total scales dynamically with quantity >= 1
   const linePrice = price * quantity;
   const linePriceConversion = convertPrice(linePrice);
+  const lineCompareAtConversion =
+    hasCompareAt && compareAtPrice !== null ? convertPrice(compareAtPrice * quantity) : null;
 
   const inventory = selectedVariant?.inventory;
   const isOutOfStock = resolution.status === "unavailable";
@@ -400,11 +402,12 @@ export function QuickViewContent({
                 onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                 disabled={quantity <= 1}
                 aria-label="Decrease quantity"
-                className="flex h-8 w-8 items-center justify-center text-xs font-medium transition-colors hover:bg-muted disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-primary [border-radius:var(--ds-radius-input,0px)]"
+                className="at-press flex h-8 w-8 items-center justify-center text-xs font-medium transition-colors hover:bg-muted disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-primary [border-radius:var(--ds-radius-input,0px)]"
+                data-testid="quick-view-qty-decrease"
               >
                 -
               </button>
-              <span className="at-num w-10 text-center text-xs font-medium" aria-live="polite">
+              <span className="at-num w-10 text-center text-xs font-medium" aria-live="polite" data-testid="quick-view-qty-value">
                 {quantity}
               </span>
               <button
@@ -412,19 +415,41 @@ export function QuickViewContent({
                 onClick={() => setQuantity((q) => Math.min(Math.max(1, Math.min(99, maxQuantity)), q + 1))}
                 disabled={quantity >= Math.min(99, maxQuantity)}
                 aria-label="Increase quantity"
-                className="flex h-8 w-8 items-center justify-center text-xs font-medium transition-colors hover:bg-muted disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-primary [border-radius:var(--ds-radius-input,0px)]"
+                className="at-press flex h-8 w-8 items-center justify-center text-xs font-medium transition-colors hover:bg-muted disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-primary [border-radius:var(--ds-radius-input,0px)]"
+                data-testid="quick-view-qty-increase"
               >
                 +
               </button>
             </div>
-            {/* Subtotal row: only shown when qty > 1 and an exact price is known */}
-            {quantity > 1 && !showFrom && (
-              <p className="text-xs text-muted-foreground" data-testid="quick-view-subtotal">
-                {quantity} × {priceConversion.presentmentFormatted}{" "}
-                <span className="text-foreground font-semibold">
-                  = {linePriceConversion.presentmentFormatted}
-                </span>
-              </p>
+            {/* Live total calculation whenever price is resolved or uniform */}
+            {!showFrom && (
+              <div
+                className="flex flex-wrap items-baseline justify-between gap-2 pt-1 text-xs"
+                data-testid="quick-view-subtotal"
+              >
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-muted-foreground">Total:</span>
+                  <span className="at-num font-semibold text-foreground" data-testid="quick-view-total-price">
+                    {linePriceConversion.presentmentFormatted}
+                  </span>
+                  {lineCompareAtConversion && (
+                    <span
+                      className="at-num text-muted-foreground line-through"
+                      data-testid="quick-view-total-compare-price"
+                    >
+                      {lineCompareAtConversion.presentmentFormatted}
+                    </span>
+                  )}
+                </div>
+                {quantity > 1 && (
+                  <span className="at-num text-muted-foreground" data-testid="quick-view-subtotal-breakdown">
+                    {quantity} × {priceConversion.presentmentFormatted} ={" "}
+                    <span className="font-semibold text-foreground">
+                      {linePriceConversion.presentmentFormatted}
+                    </span>
+                  </span>
+                )}
+              </div>
             )}
           </div>
         </div>
@@ -444,7 +469,7 @@ export function QuickViewContent({
             type="button"
             onClick={handleAddToCart}
             disabled={isAdding || !canAdd}
-            className="ds-btn ds-btn-primary w-full"
+            className="ds-btn ds-btn-primary at-press w-full"
             data-testid="quick-view-add-to-cart-btn"
           >
             {isAdding ? (
@@ -459,12 +484,8 @@ export function QuickViewContent({
             ) : resolution.status === "resolved" ? (
               <>
                 <ShoppingBag size={16} />
-                <span>
-                  Add to Cart (
-                  {quantity > 1
-                    ? linePriceConversion.presentmentFormatted
-                    : priceConversion.presentmentFormatted}
-                  )
+                <span className="at-num">
+                  Add to Cart ({linePriceConversion.presentmentFormatted})
                 </span>
               </>
             ) : (

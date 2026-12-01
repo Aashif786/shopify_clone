@@ -10,7 +10,21 @@ import type {
   SalesOverviewDto,
 } from "@calcart/orders";
 import { Alert, Button, EmptyState, Spinner } from "@calcart/ui";
-import { Plus, RefreshCw, BarChart3, DollarSign, TrendingUp, ShoppingCart, Tag, RotateCcw, Receipt } from "lucide-react";
+import {
+  Plus,
+  RefreshCw,
+  BarChart3,
+  DollarSign,
+  IndianRupee,
+  Euro,
+  PoundSterling,
+  JapaneseYen,
+  TrendingUp,
+  ShoppingCart,
+  Tag,
+  RotateCcw,
+  Receipt,
+} from "lucide-react";
 import { MerchantShell } from "../../../src/components/merchant/MerchantShell";
 import { CustomerAnalyticsCard } from "../../../src/components/merchant/analytics/customer-analytics-card";
 import { DateRangeSelector } from "../../../src/components/merchant/analytics/date-range-selector";
@@ -22,6 +36,33 @@ import { TopProductsTable } from "../../../src/components/merchant/analytics/top
 import { useAuth } from "../../../src/context/auth-context";
 import { useStore } from "../../../src/context/store-context";
 import { apiClient } from "../../../src/lib/api-client";
+import { getCurrencySymbol } from "../../../src/lib/merchant-order-helpers";
+
+function renderCurrencyIcon(currencyCode: string): React.ReactNode {
+  const code = (currencyCode || "USD").trim().toUpperCase();
+  switch (code) {
+    case "INR":
+      return <IndianRupee size={15} aria-hidden="true" />;
+    case "EUR":
+      return <Euro size={15} aria-hidden="true" />;
+    case "GBP":
+      return <PoundSterling size={15} aria-hidden="true" />;
+    case "JPY":
+    case "CNY":
+      return <JapaneseYen size={15} aria-hidden="true" />;
+    case "USD":
+      return <DollarSign size={15} aria-hidden="true" />;
+    default:
+      return (
+        <span
+          className="font-mono text-[11px] font-semibold leading-none"
+          aria-hidden="true"
+        >
+          {getCurrencySymbol(code)}
+        </span>
+      );
+  }
+}
 
 export default function MerchantAnalyticsPage() {
   const { user, logout } = useAuth();
@@ -178,7 +219,7 @@ export default function MerchantAnalyticsPage() {
                 deltaPct={salesOverview.comparison.netSalesDeltaPct}
                 currency={currency}
                 helperText="Gross sales minus discounts & refunds"
-                icon={<DollarSign size={15} />}
+                icon={renderCurrencyIcon(currency)}
               />
 
               <KpiCard
@@ -238,7 +279,7 @@ export default function MerchantAnalyticsPage() {
             {orderAnalytics && (
               <SalesTrendChart
                 data={orderAnalytics.dailyTrend}
-                currency={currency}
+                currency={orderAnalytics.currency || currency}
               />
             )}
 
@@ -248,7 +289,7 @@ export default function MerchantAnalyticsPage() {
                 ordersByStatus={orderAnalytics.ordersByStatus}
                 ordersByPayment={orderAnalytics.ordersByPaymentStatus}
                 ordersByFulfillment={orderAnalytics.ordersByFulfillmentStatus}
-                currency={currency}
+                currency={orderAnalytics.currency || currency}
               />
             )}
 

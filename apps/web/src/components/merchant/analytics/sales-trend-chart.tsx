@@ -2,63 +2,11 @@
 
 import React, { useState } from "react";
 import type { DailySalesTrendPoint } from "@calcart/orders";
-import { formatOrderPrice } from "../../../lib/merchant-order-helpers";
-
-/** Resolve a currency code to its native symbol for Y-axis labels. */
-function getCurrencySymbol(currency: string): string {
-  const symbols: Record<string, string> = {
-    USD: "$",
-    INR: "₹",
-    EUR: "€",
-    GBP: "£",
-    AUD: "A$",
-    CAD: "C$",
-    JPY: "¥",
-    CNY: "¥",
-    CHF: "Fr",
-    MXN: "MX$",
-    BRL: "R$",
-    SGD: "S$",
-    HKD: "HK$",
-    KRW: "₩",
-    SEK: "kr",
-    NOK: "kr",
-    DKK: "kr",
-    NZD: "NZ$",
-    ZAR: "R",
-    AED: "د.إ",
-    SAR: "﷼",
-    THB: "฿",
-    MYR: "RM",
-    IDR: "Rp",
-    PHP: "₱",
-    TRY: "₺",
-    PLN: "zł",
-    CZK: "Kč",
-    HUF: "Ft",
-    ILS: "₪",
-    CLP: "CL$",
-    ARS: "AR$",
-    COP: "CO$",
-    PEN: "S/",
-    VND: "₫",
-    PKR: "₨",
-    BDT: "৳",
-    UAH: "₴",
-    RON: "lei",
-    BGN: "лв",
-    HRK: "kn",
-    RSD: "дин",
-    NGN: "₦",
-    EGP: "E£",
-    MAD: "MAD",
-    KES: "KSh",
-    GHS: "GH₵",
-    TZS: "TSh",
-    ETB: "Br",
-  };
-  return symbols[currency.toUpperCase()] ?? currency;
-}
+import { getCurrencyMetadata } from "@calcart/types";
+import {
+  formatChartCurrencyTick,
+  formatOrderPrice,
+} from "../../../lib/merchant-order-helpers";
 
 interface SalesTrendChartProps {
   data: DailySalesTrendPoint[];
@@ -72,7 +20,6 @@ export function SalesTrendChart({
   height = 240,
 }: SalesTrendChartProps) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
-  const currencySymbol = getCurrencySymbol(currency);
 
   if (!data || data.length === 0) {
     return (
@@ -85,17 +32,19 @@ export function SalesTrendChart({
     );
   }
 
+  const { decimals } = getCurrencyMetadata(currency);
+  const minScale = decimals === 0 ? 4 : Math.pow(10, decimals);
   const maxSales = Math.max(
     ...data.map((d) => Math.max(d.grossSales, d.netSales)),
-    100 // minimum scale 1 dollar / 100 cents
+    minScale
   );
 
   const chartWidth = 800;
   const chartHeight = height;
   const paddingBottom = 40;
-  const paddingTop = 20;
+  const paddingTop = 24;
   const paddingLeft = 10;
-  const paddingRight = 10;
+  const paddingRight = 16;
 
   const innerWidth = chartWidth - paddingLeft - paddingRight;
   const innerHeight = chartHeight - paddingTop - paddingBottom;
@@ -141,7 +90,6 @@ export function SalesTrendChart({
           {/* Horizontal grid lines */}
           {[0, 0.25, 0.5, 0.75, 1].map((pct, idx) => {
             const y = paddingTop + innerHeight * (1 - pct);
-            const labelVal = Math.round((maxSales * pct) / 100);
             return (
               <g key={idx}>
                 <line
@@ -162,7 +110,7 @@ export function SalesTrendChart({
                     className="text-muted-foreground text-[10px] font-mono select-none"
                     opacity="0.6"
                   >
-                    {currencySymbol}{labelVal}
+                    {formatChartCurrencyTick(maxSales * pct, currency)}
                   </text>
                 )}
               </g>

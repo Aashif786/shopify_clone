@@ -1,3 +1,4 @@
+import { getCurrencyMetadata } from "@calcart/types";
 import type {
   MerchantOrderStatusTarget,
   OrderAddressDTO,
@@ -104,7 +105,75 @@ export const INITIAL_ORDER_FILTERS: OrderListFilters = {
 };
 
 /**
- * Format order monetary amount in cents (minor units) to localized currency string.
+ * Resolve an ISO 4217 currency code to its display symbol using `@calcart/types`
+ * metadata with an `Intl.NumberFormat` narrowSymbol fallback.
+ */
+export function getCurrencySymbol(currency: string = "USD"): string {
+  const code = (currency || "USD").trim().toUpperCase() || "USD";
+  const metadata = getCurrencyMetadata(code);
+  if (metadata.symbol && metadata.symbol !== code) {
+    return metadata.symbol;
+  }
+
+  try {
+    const parts = new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: code,
+      currencyDisplay: "narrowSymbol",
+    }).formatToParts(0);
+    const symbolPart = parts.find((part) => part.type === "currency")?.value;
+    if (symbolPart) {
+      return symbolPart;
+    }
+  } catch {
+    // Fallback to currency code for unrecognized codes
+  }
+
+  return metadata.symbol || code;
+}
+
+/**
+ * Format minor currency units into a compact, localized chart axis tick label
+ * respecting currency decimal precision (e.g., 0 decimals for JPY, 2 for USD/INR).
+ */
+export function formatChartCurrencyTick(
+  minorUnits: number,
+  currency: string = "USD",
+): string {
+  const code = (currency || "USD").trim().toUpperCase() || "USD";
+  const symbol = getCurrencySymbol(code);
+  const { decimals } = getCurrencyMetadata(code);
+
+  if (!Number.isFinite(minorUnits)) {
+    return `${symbol}0`;
+  }
+
+  const amount = minorUnits / Math.pow(10, decimals);
+  const absAmount = Math.abs(amount);
+  const sign = amount < 0 ? "-" : "";
+
+  let formattedNumber: string;
+  if (absAmount >= 10000) {
+    formattedNumber = new Intl.NumberFormat("en-US", {
+      notation: "compact",
+      maximumFractionDigits: 1,
+    }).format(absAmount);
+  } else if (absAmount > 0 && absAmount < 1 && decimals > 0) {
+    formattedNumber = new Intl.NumberFormat("en-US", {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: decimals,
+    }).format(absAmount);
+  } else {
+    formattedNumber = new Intl.NumberFormat("en-US", {
+      maximumFractionDigits: 0,
+    }).format(Math.round(absAmount));
+  }
+
+  return `${sign}${symbol}${formattedNumber}`;
+}
+
+/**
+ * Format order monetary amount in minor units to localized currency string.
  */
 export function formatOrderPrice(
   cents: number | null | undefined,
@@ -113,16 +182,18 @@ export function formatOrderPrice(
   if (cents === null || cents === undefined || isNaN(cents)) {
     return "—";
   }
-  const amount = cents / 100;
+  const code = (currency || "USD").trim().toUpperCase() || "USD";
+  const { decimals } = getCurrencyMetadata(code);
+  const amount = cents / Math.pow(10, decimals);
   try {
     return new Intl.NumberFormat("en-US", {
       style: "currency",
-      currency: currency.toUpperCase(),
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
+      currency: code,
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
     }).format(amount);
   } catch {
-    return `${currency.toUpperCase()} ${amount.toFixed(2)}`;
+    return `${code} ${amount.toFixed(decimals)}`;
   }
 }
 
