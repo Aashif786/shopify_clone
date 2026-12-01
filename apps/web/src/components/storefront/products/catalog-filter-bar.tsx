@@ -20,6 +20,8 @@ import {
 import { apiClient } from "../../../lib/api-client";
 import type { SearchSuggestionsResultDTO, SearchSuggestionItemDTO } from "@calcart/products";
 import { StorefrontImage } from "../storefront-image";
+import { useCurrency } from "../../../context/currency-context";
+import { formatFilterPriceBound } from "../../../lib/currency";
 import { formatStorePrice } from "./product-card";
 
 export interface CatalogFilterBarProps {
@@ -97,7 +99,7 @@ function clearRecentSearches(storeSlug?: string): void {
 
 export function CatalogFilterBar({
   storeSlug,
-  storeCurrency = "USD",
+  storeCurrency,
   search,
   onSearchChange,
   minPrice,
@@ -133,6 +135,10 @@ export function CatalogFilterBar({
   layoutMode = "grid-4",
   onLayoutModeChange,
 }: CatalogFilterBarProps) {
+  const { baseCurrency } = useCurrency();
+  const resolvedCurrency = (storeCurrency || baseCurrency || "USD")
+    .trim()
+    .toUpperCase() || "USD";
   // Local state for debounced search input
   const [localSearch, setLocalSearch] = useState(search);
   const [isFocused, setIsFocused] = useState(false);
@@ -354,7 +360,7 @@ export function CatalogFilterBar({
                             <div className="flex items-center gap-2 pt-0.5">
                               {item.price !== null && item.price !== undefined && (
                                 <span className="text-[11px] font-bold text-foreground">
-                                  {formatStorePrice(item.price, item.currency || storeCurrency)}
+                                  {formatStorePrice(item.price, item.currency || resolvedCurrency)}
                                 </span>
                               )}
                               {item.inStock !== undefined && (
@@ -575,8 +581,9 @@ export function CatalogFilterBar({
           )}
 
           {(minPrice || maxPrice) && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[var(--ds-radius-badge,9999px)] bg-transparent text-foreground border border-foreground text-xs font-medium">
-              ${minPrice || "0"} – ${maxPrice || "Any"}
+            <span className="at-num inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[var(--ds-radius-badge,9999px)] bg-transparent text-foreground border border-foreground text-xs font-medium">
+              {formatFilterPriceBound(minPrice || "0", resolvedCurrency)} –{" "}
+              {maxPrice ? formatFilterPriceBound(maxPrice, resolvedCurrency) : "Any"}
               <button
                 type="button"
                 onClick={() => {

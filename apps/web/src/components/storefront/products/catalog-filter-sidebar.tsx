@@ -13,11 +13,44 @@ import {
   Palette,
   Ruler,
   DollarSign,
+  IndianRupee,
+  Euro,
+  PoundSterling,
+  JapaneseYen,
 } from "lucide-react";
 import type { CatalogFilterFacetsDTO } from "@calcart/products";
+import { useCurrency } from "../../../context/currency-context";
+import { getCurrencySymbol, getPriceFilterPresets } from "../../../lib/currency";
+
+type CatalogFacetsWithCurrency = CatalogFilterFacetsDTO & { currency?: string };
+
+function renderPriceRangeIcon(currencyCode: string): React.ReactNode {
+  switch (currencyCode) {
+    case "INR":
+      return <IndianRupee size={14} className="text-muted-foreground" aria-hidden="true" />;
+    case "EUR":
+      return <Euro size={14} className="text-muted-foreground" aria-hidden="true" />;
+    case "GBP":
+      return <PoundSterling size={14} className="text-muted-foreground" aria-hidden="true" />;
+    case "JPY":
+    case "CNY":
+      return <JapaneseYen size={14} className="text-muted-foreground" aria-hidden="true" />;
+    case "USD":
+      return <DollarSign size={14} className="text-muted-foreground" aria-hidden="true" />;
+    default:
+      return (
+        <span
+          className="at-num text-xs font-bold leading-none text-muted-foreground"
+          aria-hidden="true"
+        >
+          {getCurrencySymbol(currencyCode)}
+        </span>
+      );
+  }
+}
 
 export interface CatalogFilterSidebarProps {
-  facets: CatalogFilterFacetsDTO | null;
+  facets: CatalogFacetsWithCurrency | null;
   currency?: string;
   totalResults: number;
   // State
@@ -96,6 +129,7 @@ function resolveColorHex(colorName: string): string {
 
 export function CatalogFilterSidebar({
   facets,
+  currency,
   totalResults,
   minPrice,
   onMinPriceChange,
@@ -160,13 +194,14 @@ export function CatalogFilterSidebar({
     (selectedType ? 1 : 0) +
     (selectedCategory ? 1 : 0);
 
-  // Price presets in dollars
-  const pricePresets = [
-    { label: "Under $25", min: "", max: "25" },
-    { label: "$25 - $50", min: "25", max: "50" },
-    { label: "$50 - $100", min: "50", max: "100" },
-    { label: "$100+", min: "100", max: "" },
-  ];
+  const { baseCurrency } = useCurrency();
+  const resolvedCurrency = (currency || facets?.currency || baseCurrency || "USD")
+    .trim()
+    .toUpperCase() || "USD";
+  const currencySymbol = getCurrencySymbol(resolvedCurrency);
+
+  // Price presets adapted dynamically to the store's default currency and catalog bounds
+  const pricePresets = getPriceFilterPresets(resolvedCurrency, facets?.priceRange);
 
   // Derive size, color, material options from facets
   const sizeOption = facets?.options?.find(
@@ -219,7 +254,7 @@ export function CatalogFilterSidebar({
           className="w-full flex items-center justify-between text-xs font-bold uppercase tracking-wider text-foreground pb-3 cursor-pointer"
         >
           <span className="flex items-center gap-1.5">
-            <DollarSign size={14} className="text-muted-foreground" />
+            {renderPriceRangeIcon(resolvedCurrency)}
             <span>Price Range</span>
           </span>
           {openSections.price ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
@@ -230,27 +265,43 @@ export function CatalogFilterSidebar({
             {/* Min / Max Inputs */}
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <span className="text-[10px] text-muted-foreground block mb-1">Min ($)</span>
+                <label
+                  htmlFor="catalog-filter-min-price"
+                  className="text-[10px] text-muted-foreground block mb-1"
+                >
+                  Min ({currencySymbol})
+                </label>
                 <input
+                  id="catalog-filter-min-price"
                   type="number"
                   min="0"
                   step="any"
                   placeholder="0"
+                  aria-label={`Minimum price in ${resolvedCurrency}`}
                   value={minPrice}
                   onChange={(e) => onMinPriceChange(e.target.value)}
-                  className="input w-full px-3 py-2 rounded-[var(--ds-radius-input,0)] bg-transparent border border-[color:var(--at-hairline)] text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary transition-all"
+                  className="input at-num w-full px-3 py-2 rounded-[var(--ds-radius-input,0)] bg-transparent border border-[color:var(--at-hairline)] text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary transition-all"
+                  data-testid="filter-min-price-input"
                 />
               </div>
               <div>
-                <span className="text-[10px] text-muted-foreground block mb-1">Max ($)</span>
+                <label
+                  htmlFor="catalog-filter-max-price"
+                  className="text-[10px] text-muted-foreground block mb-1"
+                >
+                  Max ({currencySymbol})
+                </label>
                 <input
+                  id="catalog-filter-max-price"
                   type="number"
                   min="0"
                   step="any"
                   placeholder="Any"
+                  aria-label={`Maximum price in ${resolvedCurrency}`}
                   value={maxPrice}
                   onChange={(e) => onMaxPriceChange(e.target.value)}
-                  className="input w-full px-3 py-2 rounded-[var(--ds-radius-input,0)] bg-transparent border border-[color:var(--at-hairline)] text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary transition-all"
+                  className="input at-num w-full px-3 py-2 rounded-[var(--ds-radius-input,0)] bg-transparent border border-[color:var(--at-hairline)] text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary transition-all"
+                  data-testid="filter-max-price-input"
                 />
               </div>
             </div>
@@ -272,7 +323,7 @@ export function CatalogFilterSidebar({
                         onMaxPriceChange(preset.max);
                       }
                     }}
-                    className={`px-3 py-2 lg:px-2.5 lg:py-1 rounded-[var(--ds-radius-btn,0)] text-xs lg:text-[11px] font-medium transition-all cursor-pointer ${
+                    className={`at-press at-num px-3 py-2 lg:px-2.5 lg:py-1 rounded-[var(--ds-radius-btn,0)] text-xs lg:text-[11px] font-medium transition-all cursor-pointer ${
                       isActive
                         ? "bg-foreground text-background font-bold "
                         : "bg-transparent hover:bg-muted text-muted-foreground hover:text-foreground border border-border/40"

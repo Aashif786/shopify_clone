@@ -14,16 +14,22 @@ const storeService = new StoreService();
  * paint of every storefront route already uses the merchant's palette. On any failure the
  * client falls back to fetching the same public data itself.
  */
-async function loadPublishedIdentity(storeSlug: string): Promise<StorefrontIdentity | undefined> {
+async function loadPublishedStoreState(storeSlug: string): Promise<{
+  identity?: StorefrontIdentity;
+  currency?: string;
+}> {
   try {
     const published = await storeService.getPublishedLandingPageBySlug(getDb(), storeSlug);
     return {
-      storeName: published.store.name,
-      theme: published.config?.theme,
-      isLoaded: true,
+      identity: {
+        storeName: published.store.name,
+        theme: published.config?.theme,
+        isLoaded: true,
+      },
+      currency: published.store.currency,
     };
   } catch {
-    return undefined;
+    return {};
   }
 }
 
@@ -34,11 +40,12 @@ interface LayoutProps {
 
 export default async function StorefrontLayout({ children, params }: LayoutProps) {
   const { storeSlug } = await params;
-  const initialIdentity = await loadPublishedIdentity(storeSlug);
+  const { identity: initialIdentity, currency: initialCurrency } =
+    await loadPublishedStoreState(storeSlug);
   return (
     <div className={`${designThemeFontClassName} contents`}>
       <StorefrontMotionProvider>
-        <CurrencyProvider storeSlug={storeSlug}>
+        <CurrencyProvider storeSlug={storeSlug} initialBaseCurrency={initialCurrency}>
           <StorefrontProviders storeSlug={storeSlug} initialIdentity={initialIdentity}>
             {children}
           </StorefrontProviders>

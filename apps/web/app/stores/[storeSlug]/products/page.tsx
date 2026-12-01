@@ -14,6 +14,10 @@ import { RecentlyViewedShelf } from "../../../../src/components/storefront/produ
 import { QuickViewModal } from "../../../../src/components/storefront/products/quick-view-modal";
 import type { ListingContext } from "../../../../src/lib/storefront-variant-selection";
 import { apiClient, ApiClientError } from "../../../../src/lib/api-client";
+import { useCurrency } from "../../../../src/context/currency-context";
+import { majorToMinorUnits } from "../../../../src/lib/currency";
+
+type CatalogFilterFacetsWithCurrency = CatalogFilterFacetsDTO & { currency?: string };
 
 interface StorefrontProductsPageProps {
   params: Promise<{ storeSlug: string }>;
@@ -36,12 +40,13 @@ export default function StorefrontProductsPage({
 }: StorefrontProductsPageProps) {
   const { storeSlug } = use(params);
   const { theme, storeName: identityName } = useStorefrontIdentity(storeSlug, "");
+  const { baseCurrency } = useCurrency();
 
   const [store, setStore] = useState<StorefrontCatalogResponse["store"] | null>(
     null,
   );
   const [products, setProducts] = useState<ProductSummaryDTO[]>([]);
-  const [facets, setFacets] = useState<CatalogFilterFacetsDTO | null>(null);
+  const [facets, setFacets] = useState<CatalogFilterFacetsWithCurrency | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<ApiClientError | Error | null>(null);
   const [hasMore, setHasMore] = useState(false);
@@ -77,7 +82,7 @@ export default function StorefrontProductsPage({
     async function loadMetadata() {
       try {
         const [facetsRes, typesRes, catsRes, tagsRes] = await Promise.allSettled([
-          apiClient.get<CatalogFilterFacetsDTO>(
+          apiClient.get<CatalogFilterFacetsWithCurrency>(
             `/api/v1/storefront/${encodeURIComponent(storeSlug)}/products/filters`,
           ),
           apiClient.get<{ items: Array<{ id: string; name: string; slug: string }> }>(
@@ -195,6 +200,8 @@ export default function StorefrontProductsPage({
     isInitialized,
   ]);
 
+  const storeCurrency = store?.currency || facets?.currency || baseCurrency;
+
   const fetchCatalog = useCallback(
     async (cursor?: string) => {
       if (!cursor) {
@@ -212,18 +219,14 @@ export default function StorefrontProductsPage({
         if (cursor) queryParams.cursor = cursor;
         if (search.trim()) queryParams.search = search.trim();
 
-        if (minPrice.trim()) {
-          const parsedMin = Math.round(Number.parseFloat(minPrice) * 100);
-          if (Number.isFinite(parsedMin) && parsedMin >= 0) {
-            queryParams.minPrice = parsedMin;
-          }
+        const parsedMin = majorToMinorUnits(minPrice, storeCurrency);
+        if (parsedMin !== undefined) {
+          queryParams.minPrice = parsedMin;
         }
 
-        if (maxPrice.trim()) {
-          const parsedMax = Math.round(Number.parseFloat(maxPrice) * 100);
-          if (Number.isFinite(parsedMax) && parsedMax >= 0) {
-            queryParams.maxPrice = parsedMax;
-          }
+        const parsedMax = majorToMinorUnits(maxPrice, storeCurrency);
+        if (parsedMax !== undefined) {
+          queryParams.maxPrice = parsedMax;
         }
 
         if (inStockOnly) queryParams.inStock = "true";
@@ -284,6 +287,7 @@ export default function StorefrontProductsPage({
       selectedType,
       selectedCategory,
       selectedTags,
+      storeCurrency,
     ],
   );
 
@@ -444,6 +448,7 @@ export default function StorefrontProductsPage({
             <section aria-label="Catalog filters and search" className="space-y-3 py-6">
               <CatalogFilterBar
                 storeSlug={storeSlug}
+                storeCurrency={storeCurrency}
                 search={search}
                 onSearchChange={setSearch}
                 minPrice={minPrice}
@@ -483,6 +488,7 @@ export default function StorefrontProductsPage({
               <ActiveFilterChips
                 search={search}
                 onClearSearch={() => setSearch("")}
+                currency={storeCurrency}
                 minPrice={minPrice}
                 maxPrice={maxPrice}
                 onClearPrice={() => {
@@ -517,7 +523,7 @@ export default function StorefrontProductsPage({
               {/* Desktop Sidebar & Mobile Drawer */}
               <CatalogFilterSidebar
                 facets={facets}
-                currency={store?.currency}
+                currency={storeCurrency}
                 totalResults={products.length}
                 minPrice={minPrice}
                 onMinPriceChange={setMinPrice}
@@ -548,6 +554,7 @@ export default function StorefrontProductsPage({
                 <ProductGrid
                   products={products}
                   storeSlug={storeSlug}
+                  storeCurrency={storeCurrency}
                   isLoading={isLoading}
                   error={error}
                   onRetry={() => void fetchCatalog()}

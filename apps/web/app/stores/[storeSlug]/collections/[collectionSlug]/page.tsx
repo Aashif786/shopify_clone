@@ -10,6 +10,8 @@ import { StorefrontImage } from "../../../../../src/components/storefront/storef
 import { ProductGrid } from "../../../../../src/components/storefront/products/product-grid";
 import { CatalogFilterBar } from "../../../../../src/components/storefront/products/catalog-filter-bar";
 import { apiClient, ApiClientError } from "../../../../../src/lib/api-client";
+import { useCurrency } from "../../../../../src/context/currency-context";
+import { majorToMinorUnits } from "../../../../../src/lib/currency";
 
 interface StoreCollectionDetailPageProps {
   params: Promise<{ storeSlug: string; collectionSlug: string }>;
@@ -42,6 +44,7 @@ export default function StoreCollectionDetailPage({
 }: StoreCollectionDetailPageProps) {
   const { storeSlug, collectionSlug } = use(params);
   const { theme, storeName: identityName } = useStorefrontIdentity(storeSlug, "");
+  const { baseCurrency } = useCurrency();
 
   const [store, setStore] = useState<{
     id: string;
@@ -103,6 +106,8 @@ export default function StoreCollectionDetailPage({
     window.history.replaceState(null, "", newUrl);
   }, [search, minPrice, maxPrice, inStockOnly, sortBy, isInitialized]);
 
+  const storeCurrency = store?.currency || baseCurrency;
+
   const fetchCollectionAndProducts = useCallback(
     async (cursor?: string) => {
       if (!cursor) {
@@ -113,6 +118,7 @@ export default function StoreCollectionDetailPage({
       }
 
       try {
+        let activeCurrency = storeCurrency;
         // Fetch collection details if not loaded
         if (!cursor) {
           const colData = await apiClient.get<StorefrontCollectionResponse>(
@@ -120,6 +126,7 @@ export default function StoreCollectionDetailPage({
           );
           setCollection(colData.collection);
           setStore(colData.store);
+          activeCurrency = colData.store.currency || activeCurrency;
         }
 
         // Fetch products scoped to collection
@@ -133,17 +140,13 @@ export default function StoreCollectionDetailPage({
         if (search.trim()) {
           queryParams.search = search.trim();
         }
-        if (minPrice.trim()) {
-          const parsedMin = Math.round(parseFloat(minPrice) * 100);
-          if (!Number.isNaN(parsedMin) && parsedMin >= 0) {
-            queryParams.minPrice = parsedMin;
-          }
+        const parsedMin = majorToMinorUnits(minPrice, activeCurrency);
+        if (parsedMin !== undefined) {
+          queryParams.minPrice = parsedMin;
         }
-        if (maxPrice.trim()) {
-          const parsedMax = Math.round(parseFloat(maxPrice) * 100);
-          if (!Number.isNaN(parsedMax) && parsedMax >= 0) {
-            queryParams.maxPrice = parsedMax;
-          }
+        const parsedMax = majorToMinorUnits(maxPrice, activeCurrency);
+        if (parsedMax !== undefined) {
+          queryParams.maxPrice = parsedMax;
         }
         if (inStockOnly) {
           queryParams.inStock = "true";
@@ -179,7 +182,7 @@ export default function StoreCollectionDetailPage({
         setIsLoadingMore(false);
       }
     },
-    [storeSlug, collectionSlug, search, minPrice, maxPrice, inStockOnly, sortBy],
+    [storeSlug, collectionSlug, search, minPrice, maxPrice, inStockOnly, sortBy, storeCurrency],
   );
 
   useEffect(() => {
@@ -298,6 +301,8 @@ export default function StoreCollectionDetailPage({
           <div className="border-t border-[color:var(--at-hairline)] pb-10 pt-6">
           {/* Discovery Filter and Search Bar */}
           <CatalogFilterBar
+            storeSlug={storeSlug}
+            storeCurrency={storeCurrency}
             search={search}
             onSearchChange={setSearch}
             minPrice={minPrice}
@@ -317,7 +322,7 @@ export default function StoreCollectionDetailPage({
           <ProductGrid
             products={products}
             storeSlug={storeSlug}
-            storeCurrency={store?.currency}
+            storeCurrency={storeCurrency}
             isLoading={isLoading}
             error={error}
             onRetry={() => fetchCollectionAndProducts()}

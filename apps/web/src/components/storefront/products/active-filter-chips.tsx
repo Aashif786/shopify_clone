@@ -2,10 +2,13 @@
 
 import React from "react";
 import { X, RotateCcw } from "lucide-react";
+import { useCurrency } from "../../../context/currency-context";
+import { formatFilterPriceBound } from "../../../lib/currency";
 
 export interface ActiveFilterChipsProps {
   search: string;
   onClearSearch: () => void;
+  currency?: string;
   minPrice: string;
   maxPrice: string;
   onClearPrice: () => void;
@@ -34,6 +37,7 @@ export interface ActiveFilterChipsProps {
 export function ActiveFilterChips({
   search,
   onClearSearch,
+  currency,
   minPrice,
   maxPrice,
   onClearPrice,
@@ -58,6 +62,8 @@ export function ActiveFilterChips({
   onClearAll,
   totalResults,
 }: ActiveFilterChipsProps) {
+  const { baseCurrency } = useCurrency();
+  const resolvedCurrency = (currency || baseCurrency || "USD").trim().toUpperCase() || "USD";
   const hasAnyFilter = Boolean(
     search.trim() ||
       minPrice ||
@@ -99,8 +105,9 @@ export function ActiveFilterChips({
       {/* Price Range Chip */}
       {(minPrice || maxPrice) && (
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-[var(--ds-radius-badge,9999px)] bg-background border border-[color:var(--at-hairline)] text-foreground font-medium shadow-2xs">
-          <span>
-            Price: {minPrice ? `$${minPrice}` : "$0"} - {maxPrice ? `$${maxPrice}` : "Any"}
+          <span className="at-num">
+            Price: {formatFilterPriceBound(minPrice || "0", resolvedCurrency)} -{" "}
+            {maxPrice ? formatFilterPriceBound(maxPrice, resolvedCurrency) : "Any"}
           </span>
           <button
             type="button"
