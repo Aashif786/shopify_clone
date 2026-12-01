@@ -187,7 +187,9 @@ describe("Milestone C5 Browser-Level Smoke Tests: Storefront User Experience", (
     expect(html).toContain("Cobalt Blue");
     expect(html).toContain("$100.00");
     expect(html).toContain("Subtotal");
-    expect(html).toContain("/stores/artisan-store/checkout");
+    expect(html).toContain(
+      "/stores/artisan-store/login?redirect=%2Fstores%2Fartisan-store%2Fcheckout",
+    );
   });
 
   it("1.4 Storefront Checkout Flow: renders 4-step stepper, forms, summary, and payment section", () => {

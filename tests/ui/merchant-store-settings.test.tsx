@@ -92,6 +92,7 @@ describe("Merchant Store Settings: Domain & Validation Helpers", () => {
         locale: "en-US",
         timezone: "UTC",
         contactEmail: "support@apexgear.com",
+        supportEmail: "support@apexgear.com",
         contactPhone: "+1 555-0199",
         description: "Premium climbing and mountaineering equipment.",
       });

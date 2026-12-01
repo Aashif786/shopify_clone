@@ -60,7 +60,12 @@ export function ProductCard({
   layoutMode = "grid",
   onQuickView,
 }: ProductCardProps) {
-  const router = useRouter();
+  let router: ReturnType<typeof useRouter> | null = null;
+  try {
+    router = useRouter();
+  } catch {
+    // Fallback when rendered outside Next App Router (e.g. unit/SSR tests)
+  }
   const productHref = buildProductHref(storeSlug, product);
   const listingContext = getListingContext(product);
   const displayCurrency = product.currency || storeCurrency || "USD";
@@ -147,7 +152,11 @@ export function ProductCard({
     if (cardAction.kind === "choose") {
       // Navigate to the product detail page so the customer can select options.
       // Using router-level navigation preserves Next.js client-side routing.
-      router.push(productHref);
+      if (router) {
+        router.push(productHref);
+      } else if (typeof window !== "undefined") {
+        window.location.href = productHref;
+      }
       return;
     }
 

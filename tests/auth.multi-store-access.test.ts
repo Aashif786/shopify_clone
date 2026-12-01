@@ -60,7 +60,7 @@ describe("Multi-Store Access Control & Tenant Boundaries", { timeout: 45_000 }, 
 
     // User A can access Store A
     const reqA = new Request(`http://localhost:3000/api/v1/stores/${storeA.id}/products`, {
-      headers: { authorization: `Bearer ${userA.session.id}` },
+      headers: { authorization: `Bearer ${userA.session.token}` },
     });
     const ctxA = await resolveRequestContext(reqA, { db });
     const memberA = await requireStoreOrNotFound(ctxA, storeA.id, "staff");
@@ -68,7 +68,7 @@ describe("Multi-Store Access Control & Tenant Boundaries", { timeout: 45_000 }, 
 
     // User A attempting to access Store B is rejected with 404 (prevent store existence disclosure)
     const reqCross = new Request(`http://localhost:3000/api/v1/stores/${storeB.id}/products`, {
-      headers: { authorization: `Bearer ${userA.session.id}` },
+      headers: { authorization: `Bearer ${userA.session.token}` },
     });
     const ctxCross = await resolveRequestContext(reqCross, { db });
     await expect(requireStoreOrNotFound(ctxCross, storeB.id, "staff")).rejects.toThrowError(
@@ -200,7 +200,7 @@ describe("Multi-Store Access Control & Tenant Boundaries", { timeout: 45_000 }, 
 
     // Request from store admin
     const reqAdmin = new Request("http://localhost:3000/api/v1/platform/protected", {
-      headers: { authorization: `Bearer ${storeAdmin.session.id}` },
+      headers: { authorization: `Bearer ${storeAdmin.session.token}` },
     });
     const ctxAdmin = await resolveRequestContext(reqAdmin, { db });
 
@@ -227,7 +227,7 @@ describe("Multi-Store Access Control & Tenant Boundaries", { timeout: 45_000 }, 
     });
 
     const reqSuper = new Request("http://localhost:3000/api/v1/platform/protected", {
-      headers: { authorization: `Bearer ${superLogin.session.id}` },
+      headers: { authorization: `Bearer ${superLogin.session.token}` },
     });
     const ctxSuper = await resolveRequestContext(reqSuper, { db });
 
@@ -254,7 +254,7 @@ describe("Multi-Store Access Control & Tenant Boundaries", { timeout: 45_000 }, 
       `http://localhost:3000/api/v1/stores/${victimStore.id}/settings`,
       {
         headers: {
-          authorization: `Bearer ${userAttacker.session.id}`,
+          authorization: `Bearer ${userAttacker.session.token}`,
           cookie: `calcart_active_store_id=${victimStore.id}`,
           "x-store-id": victimStore.id,
         },
@@ -290,7 +290,7 @@ describe("Multi-Store Access Control & Tenant Boundaries", { timeout: 45_000 }, 
 
     // Request 1: Staff has active membership
     const req1 = new Request(`http://localhost:3000/api/v1/stores/${store.id}/products`, {
-      headers: { authorization: `Bearer ${staff.session.id}` },
+      headers: { authorization: `Bearer ${staff.session.token}` },
     });
     const ctx1 = await resolveRequestContext(req1, { db });
     const active = await requireStore(ctx1, store.id, "staff");
@@ -301,7 +301,7 @@ describe("Multi-Store Access Control & Tenant Boundaries", { timeout: 45_000 }, 
 
     // Request 2: Immediate subsequent request is rejected
     const req2 = new Request(`http://localhost:3000/api/v1/stores/${store.id}/products`, {
-      headers: { authorization: `Bearer ${staff.session.id}` },
+      headers: { authorization: `Bearer ${staff.session.token}` },
     });
     const ctx2 = await resolveRequestContext(req2, { db });
     await expect(requireStore(ctx2, store.id, "staff")).rejects.toThrowError(ApiHttpError);

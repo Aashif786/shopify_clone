@@ -115,7 +115,7 @@ describe("Merchant Analytics & Reporting Integration Tests", { timeout: 45_000 }
           `http://localhost:3000/api/v1/stores/${storeB.storeId}/analytics/${ep.name}`,
           {
             headers: {
-              Authorization: `Bearer ${storeA.user.session.id}`,
+              Authorization: `Bearer ${storeA.user.session.token}`,
             },
           },
         );
@@ -131,7 +131,7 @@ describe("Merchant Analytics & Reporting Integration Tests", { timeout: 45_000 }
           `http://localhost:3000/api/v1/stores/${storeA.storeId}/analytics/${ep.name}?period=7d`,
           {
             headers: {
-              Authorization: `Bearer ${storeA.user.session.id}`,
+              Authorization: `Bearer ${storeA.user.session.token}`,
             },
           },
         );
@@ -901,7 +901,7 @@ describe("Merchant Analytics & Reporting Integration Tests", { timeout: 45_000 }
         `http://localhost:3000/api/v1/stores/${store.storeId}/analytics/overview?period=custom&startDate=2026-10-20T00:00:00Z&endDate=2026-10-10T00:00:00Z`,
         {
           headers: {
-            Authorization: `Bearer ${store.user.session.id}`,
+            Authorization: `Bearer ${store.user.session.token}`,
           },
         },
       );
@@ -920,7 +920,7 @@ describe("Merchant Analytics & Reporting Integration Tests", { timeout: 45_000 }
         `http://localhost:3000/api/v1/stores/${store.storeId}/analytics/overview?period=custom&startDate=not-a-date&endDate=also-not-a-date`,
         {
           headers: {
-            Authorization: `Bearer ${store.user.session.id}`,
+            Authorization: `Bearer ${store.user.session.token}`,
           },
         },
       );
@@ -937,7 +937,7 @@ describe("Merchant Analytics & Reporting Integration Tests", { timeout: 45_000 }
         `http://localhost:3000/api/v1/stores/${store.storeId}/analytics/overview?period=custom&startDate=2024-01-01T00:00:00Z&endDate=2026-01-01T00:00:00Z`,
         {
           headers: {
-            Authorization: `Bearer ${store.user.session.id}`,
+            Authorization: `Bearer ${store.user.session.token}`,
           },
         },
       );

@@ -111,7 +111,7 @@ describe("E2E Authentication, Onboarding & Multi-Tenant Account Flows", { timeou
       await resetPasswordWithToken(db, resetToken!, "new-master-password-2");
 
       // Verify old session revoked
-      await expect(validateSession(db, signup.session.id)).rejects.toThrow();
+      await expect(validateSession(db, signup.session.token!)).rejects.toThrow();
 
       // Login with new password
       const newLogin = await login(db, {

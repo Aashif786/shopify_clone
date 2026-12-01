@@ -300,7 +300,7 @@ describe("Storefront registration and customer ownership", { timeout: 30_000 }, 
     });
     const checkoutResponse = await getCheckoutRoute(
       new Request(`http://localhost/api/v1/storefront/${storeSlug}/checkout/${checkoutId}`, {
-        headers: { cookie: `sc_${storeSlug}_session=${claimantLogin.session.id}` },
+        headers: { cookie: `sc_${storeSlug}_session=${claimantLogin.session.token}` },
       }),
       { params: Promise.resolve({ storeSlug, checkoutId }) },
     );

@@ -62,7 +62,12 @@ export function StorefrontShell({
 }: StorefrontShellProps) {
   const storeHomeHref = storeSlug ? `/stores/${storeSlug}` : "/";
   const pathname = usePathname();
-  const router = useRouter();
+  let router: ReturnType<typeof useRouter> | null = null;
+  try {
+    router = useRouter();
+  } catch {
+    // Fallback when rendered outside Next App Router (e.g. unit/SSR tests)
+  }
   const identity = useLayoutStorefrontIdentity(storeSlug);
   // Pages pass a placeholder while their own data loads; the layout-level identity has the real name.
   const storeName =
@@ -87,7 +92,12 @@ export function StorefrontShell({
     } else if (cartContext?.openDrawer) {
       cartContext.openDrawer();
     } else if (storeSlug) {
-      router.push(`/stores/${encodeURIComponent(storeSlug)}/cart`);
+      const cartUrl = `/stores/${encodeURIComponent(storeSlug)}/cart`;
+      if (router) {
+        router.push(cartUrl);
+      } else if (typeof window !== "undefined") {
+        window.location.href = cartUrl;
+      }
     }
   };
 

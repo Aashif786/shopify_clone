@@ -85,7 +85,7 @@ describe("API Tenant & Authorization Guards", { timeout: 30_000 }, () => {
 
     const req = new Request(`http://localhost:3000/api/v1/stores/${storeId}`, {
       headers: {
-        Authorization: `Bearer ${user.session.id}`,
+        Authorization: `Bearer ${user.session.token}`,
       },
     });
 
@@ -102,7 +102,7 @@ describe("API Tenant & Authorization Guards", { timeout: 30_000 }, () => {
 
     const req = new Request(`http://localhost:3000/api/v1/stores/${storeId}/settings`, {
       headers: {
-        Authorization: `Bearer ${user.session.id}`,
+        Authorization: `Bearer ${user.session.token}`,
       },
     });
 
@@ -119,7 +119,7 @@ describe("API Tenant & Authorization Guards", { timeout: 30_000 }, () => {
     // User A attempts to access Store B
     const req = new Request(`http://localhost:3000/api/v1/stores/${storeB.storeId}/orders`, {
       headers: {
-        Authorization: `Bearer ${storeA.user.session.id}`,
+        Authorization: `Bearer ${storeA.user.session.token}`,
       },
     });
 
@@ -135,7 +135,7 @@ describe("API Tenant & Authorization Guards", { timeout: 30_000 }, () => {
 
     const req = new Request(`http://localhost:3000/api/v1/stores/${storeB.storeId}/products`, {
       headers: {
-        Authorization: `Bearer ${storeA.user.session.id}`,
+        Authorization: `Bearer ${storeA.user.session.token}`,
       },
     });
 

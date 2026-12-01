@@ -106,7 +106,7 @@ describe("Session handling and cookies", { timeout: 30_000 }, () => {
       expect(session.revokedAt).toBeNull();
       expect(session.expiresAt.getTime()).toBeGreaterThan(Date.now());
 
-      const validated = await validateSession(db, session.id);
+      const validated = await validateSession(db, session.token!);
       expect(validated.session.id).toBe(session.id);
       expect(validated.user.id).toBe(userId);
       expect(validated.user.email).toBe("merchant@example.com");
@@ -128,7 +128,7 @@ describe("Session handling and cookies", { timeout: 30_000 }, () => {
       // Create session with negative TTL (already expired)
       const session = await createSession(db, userId, -1_000);
 
-      await expect(validateSession(db, session.id)).rejects.toThrowError(
+      await expect(validateSession(db, session.token!)).rejects.toThrowError(
         SessionExpiredError
       );
     });
@@ -140,7 +140,7 @@ describe("Session handling and cookies", { timeout: 30_000 }, () => {
       const session = await createSession(db, userId);
       await revokeSession(db, session.id);
 
-      await expect(validateSession(db, session.id)).rejects.toThrowError(
+      await expect(validateSession(db, session.token!)).rejects.toThrowError(
         SessionRevokedError
       );
     });
@@ -151,7 +151,7 @@ describe("Session handling and cookies", { timeout: 30_000 }, () => {
 
       const session = await createSession(db, userId);
 
-      await expect(validateSession(db, session.id)).rejects.toThrowError(
+      await expect(validateSession(db, session.token!)).rejects.toThrowError(
         AccountDisabledError
       );
     });
@@ -165,10 +165,10 @@ describe("Session handling and cookies", { timeout: 30_000 }, () => {
 
       await revokeAllUserSessions(db, userId);
 
-      await expect(validateSession(db, session1.id)).rejects.toThrowError(
+      await expect(validateSession(db, session1.token!)).rejects.toThrowError(
         SessionRevokedError
       );
-      await expect(validateSession(db, session2.id)).rejects.toThrowError(
+      await expect(validateSession(db, session2.token!)).rejects.toThrowError(
         SessionRevokedError
       );
     });

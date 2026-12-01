@@ -52,7 +52,7 @@ describe("Authentication Service", { timeout: 30_000 }, () => {
       expect(result.user.status).toBe("ACTIVE");
       expect(result.session.id).toBeDefined();
 
-      const context = await resolveAuthContext(db, result.session.id);
+      const context = await resolveAuthContext(db, result.session.token!);
       expect(context.user.id).toBe(result.user.id);
       expect(context.session.id).toBe(result.session.id);
     });
@@ -181,7 +181,7 @@ describe("Authentication Service", { timeout: 30_000 }, () => {
 
       await logout(db, session.id);
 
-      await expect(validateSession(db, session.id)).rejects.toThrowError(
+      await expect(validateSession(db, session.token!)).rejects.toThrowError(
         SessionRevokedError
       );
     });
@@ -203,7 +203,7 @@ describe("Authentication Service", { timeout: 30_000 }, () => {
       );
 
       // Old session must be revoked
-      await expect(validateSession(db, oldSession.id)).rejects.toThrowError(
+      await expect(validateSession(db, oldSession.token!)).rejects.toThrowError(
         SessionRevokedError
       );
 
@@ -242,7 +242,7 @@ describe("Authentication Service", { timeout: 30_000 }, () => {
       await resetPasswordWithToken(db, token!, "brand-new-password-9999");
 
       // Old session must be invalidated
-      await expect(validateSession(db, oldSession.id)).rejects.toThrowError(
+      await expect(validateSession(db, oldSession.token!)).rejects.toThrowError(
         SessionRevokedError
       );
 

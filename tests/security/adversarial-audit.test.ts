@@ -423,7 +423,7 @@ describe("Adversarial Security Audit Regression Tests", { timeout: 30_000 }, () 
       });
 
       // Valid session
-      const validSession = await validateSession(db, regResult.session.id);
+      const validSession = await validateSession(db, regResult.session.token!);
       expect(validSession).not.toBeNull();
       expect(validSession.user.id).toBe(regResult.user.id);
 
@@ -431,7 +431,7 @@ describe("Adversarial Security Audit Regression Tests", { timeout: 30_000 }, () 
       await logout(db, regResult.session.id);
 
       // Subsequent session validation must fail
-      await expect(validateSession(db, regResult.session.id)).rejects.toThrow(SessionRevokedError);
+      await expect(validateSession(db, regResult.session.token!)).rejects.toThrow(SessionRevokedError);
     });
   });
 });
