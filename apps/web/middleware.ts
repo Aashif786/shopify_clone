@@ -1,6 +1,10 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { parseHostname } from "@calcart/tenant";
-import { applySecurityHeaders } from "./src/lib/security-headers";
+import {
+  applySecurityHeaders,
+  buildContentSecurityPolicy,
+  generateCspNonce,
+} from "./src/lib/security-headers";
 
 export const config = {
   matcher: [
@@ -51,7 +55,7 @@ export function setCustomDomainCacheEntry(
   customDomainCache.set(domain, entry);
 }
 
-export async function middleware(req: NextRequest) {
+async function routeRequest(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
 
   // 1. Never rewrite API routes or uploads - pass them through directly with security headers
@@ -82,12 +86,12 @@ export async function middleware(req: NextRequest) {
   // 3. If apex platform (e.g. calcart.com, localhost) or reserved subdomain (www, app, admin, api):
   // Do NOT rewrite to a store - let the platform routes handle it normally
   if (parsed.isPlatform || parsed.isReserved) {
-    return applySecurityHeaders(NextResponse.next());
+    return applySecurityHeaders(NextResponse.next({ request: { headers: req.headers } }));
   }
 
   // If merchant dashboard path is accessed, pass through
   if (pathname.startsWith("/merchant")) {
-    return applySecurityHeaders(NextResponse.next());
+    return applySecurityHeaders(NextResponse.next({ request: { headers: req.headers } }));
   }
 
   let storeSlug: string | null = null;
@@ -136,7 +140,7 @@ export async function middleware(req: NextRequest) {
 
   // If domain does not resolve to an active store, pass through
   if (!storeSlug) {
-    return applySecurityHeaders(NextResponse.next());
+    return applySecurityHeaders(NextResponse.next({ request: { headers: req.headers } }));
   }
 
   // 4. Cross-store boundary protection:
@@ -187,4 +191,27 @@ export async function middleware(req: NextRequest) {
       },
     }),
   );
+}
+
+/**
+ * Entry point. Page requests get a per-request CSP nonce: it is forwarded to the app in
+ * the `x-nonce` and `Content-Security-Policy` request headers (Next.js reads the latter to
+ * nonce its own scripts) and the matching policy replaces the response CSP.
+ * API and upload responses carry no HTML, so they keep the nonce-free policy.
+ */
+export async function middleware(req: NextRequest) {
+  const { pathname } = req.nextUrl;
+  if (pathname.startsWith("/api/") || pathname.startsWith("/uploads/")) {
+    return routeRequest(req);
+  }
+
+  const nonce = generateCspNonce();
+  const csp = buildContentSecurityPolicy({ nonce });
+  const headers = new Headers(req.headers);
+  headers.set("x-nonce", nonce);
+  headers.set("Content-Security-Policy", csp);
+
+  const response = await routeRequest(new NextRequest(req, { headers }));
+  response.headers.set("Content-Security-Policy", csp);
+  return response;
 }

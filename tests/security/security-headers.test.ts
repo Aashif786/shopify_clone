@@ -3,6 +3,7 @@ import { NextRequest } from "../../apps/web/node_modules/next/server.js";
 import { middleware } from "../../apps/web/middleware";
 import {
   buildContentSecurityPolicy,
+  generateCspNonce,
   getSecurityHeaders,
 } from "../../apps/web/src/lib/security-headers";
 
@@ -25,21 +26,37 @@ describe("GAP-09: Content Security Policy & HTTP Security Headers", () => {
 
     it("whitelists Razorpay checkout and script allowances in dev, restricting unsafe-eval in prod", () => {
       const devCsp = buildContentSecurityPolicy({ isDevelopment: true });
-      expect(devCsp).toContain("script-src 'self' 'unsafe-inline' 'unsafe-eval' https://checkout.razorpay.com;");
+      expect(devCsp).toContain("script-src 'self' 'unsafe-inline' 'unsafe-eval' https://checkout.razorpay.com https://static.cloudflareinsights.com;");
 
       const prodCsp = buildContentSecurityPolicy({ isDevelopment: false });
-      expect(prodCsp).toContain("script-src 'self' 'unsafe-inline' https://checkout.razorpay.com;");
+      expect(prodCsp).toContain("script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://static.cloudflareinsights.com;");
       expect(prodCsp).not.toContain("'unsafe-eval'");
+    });
+
+    it("replaces 'unsafe-inline' with a nonce and strict-dynamic when a nonce is supplied", () => {
+      const csp = buildContentSecurityPolicy({ isDevelopment: false, nonce: "abc123" });
+      const scriptSrc = csp.split("; ").find((d) => d.startsWith("script-src")) ?? "";
+      expect(scriptSrc).toContain("'nonce-abc123'");
+      expect(scriptSrc).toContain("'strict-dynamic'");
+      expect(scriptSrc).not.toContain("'unsafe-inline'");
+      expect(scriptSrc).toContain("https://checkout.razorpay.com");
+    });
+
+    it("generates a fresh, base64 nonce on every call", () => {
+      const a = generateCspNonce();
+      const b = generateCspNonce();
+      expect(a).not.toBe(b);
+      expect(a).toMatch(/^[A-Za-z0-9+/]{22}==$/);
     });
 
     it("whitelists Razorpay API endpoints and lumberjack telemetry in connect-src", () => {
       const csp = buildContentSecurityPolicy({ isDevelopment: false });
-      expect(csp).toContain("connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com https://lumberjack-cx.razorpay.com;");
+      expect(csp).toContain("connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com https://lumberjack-cx.razorpay.com https://cloudflareinsights.com https://*.cloudflareinsights.com;");
     });
 
     it("includes development WebSockets for Next.js HMR when in dev mode", () => {
       const devCsp = buildContentSecurityPolicy({ isDevelopment: true });
-      expect(devCsp).toContain("connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com https://lumberjack-cx.razorpay.com ws: wss:;");
+      expect(devCsp).toContain("connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com https://lumberjack-cx.razorpay.com https://cloudflareinsights.com https://*.cloudflareinsights.com ws: wss:;");
 
       const prodCsp = buildContentSecurityPolicy({ isDevelopment: false });
       expect(prodCsp).not.toContain("ws:");
@@ -48,7 +65,7 @@ describe("GAP-09: Content Security Policy & HTTP Security Headers", () => {
 
     it("whitelists Razorpay iframe and video embeds in frame-src", () => {
       const csp = buildContentSecurityPolicy();
-      expect(csp).toContain("frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com https://www.youtube.com https://player.vimeo.com;");
+      expect(csp).toContain("frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com https://static.cloudflareinsights.com https://www.youtube.com https://player.vimeo.com;");
     });
 
     it("whitelists catalog and Razorpay image sources in img-src", () => {

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { headers } from "next/headers";
 import "./globals.css";
 import { Geist, IBM_Plex_Mono, Manrope } from "next/font/google";
 import { cn } from "@/lib/utils";
@@ -36,16 +37,17 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: ReactNode;
 }) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html lang="en" suppressHydrationWarning className={cn("font-sans", geist.variable, manrope.variable, ibmPlexMono.variable)}>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: `(() => { try { const t = localStorage.getItem("calcart-theme") === "light" ? "light" : "dark"; document.documentElement.classList.add(t); } catch (_) { document.documentElement.classList.add("dark"); } })()` }} />
-        <script dangerouslySetInnerHTML={{ __html: `(() => {
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: `(() => { try { const t = localStorage.getItem("calcart-theme") === "light" ? "light" : "dark"; document.documentElement.classList.add(t); } catch (_) { document.documentElement.classList.add("dark"); } })()` }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: `(() => {
           // Automatic recovery for stale chunks after production deployments
           function reloadOnChunkFailure(message) {
             if (/Loading chunk [\\d]+ failed|ChunkLoadError|Failed to fetch dynamically imported module/i.test(message)) {

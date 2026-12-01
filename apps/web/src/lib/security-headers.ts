@@ -3,6 +3,21 @@ import { getImageOrigins } from "./image-origins";
 
 export interface SecurityHeaderOptions {
   isDevelopment?: boolean;
+  /**
+   * Per-request CSP nonce. When present, `script-src` drops 'unsafe-inline' and trusts
+   * only nonced scripts (plus anything they load, via 'strict-dynamic'). The host
+   * allowlist stays as a fallback for browsers that do not support 'strict-dynamic'.
+   */
+  nonce?: string;
+}
+
+/** Generates an unguessable, base64 nonce for a single response. */
+export function generateCspNonce(): string {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
 }
 
 /**
@@ -16,7 +31,7 @@ export function buildContentSecurityPolicy(options: SecurityHeaderOptions = {}):
 
   const scriptSrc = [
     "'self'",
-    "'unsafe-inline'",
+    ...(options.nonce ? [`'nonce-${options.nonce}'`, "'strict-dynamic'"] : ["'unsafe-inline'"]),
     ...(isDev ? ["'unsafe-eval'"] : []),
     "https://checkout.razorpay.com",
     "https://static.cloudflareinsights.com",
