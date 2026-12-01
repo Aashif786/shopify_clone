@@ -22,9 +22,9 @@ interface DispatchResponse {
 }
 
 const CARRIER_PRESETS = [
-  { code: "delhivery", name: "Delhivery Express", tag: "Auto AWB" },
-  { code: "bluedart", name: "Blue Dart Express", tag: "Auto AWB" },
-  { code: "shiprocket", name: "Shiprocket Logistics", tag: "Auto AWB" },
+  { code: "delhivery", name: "Delhivery Express", tag: "Preset" },
+  { code: "bluedart", name: "Blue Dart Express", tag: "Preset" },
+  { code: "shiprocket", name: "Shiprocket Logistics", tag: "Preset" },
   { code: "manual", name: "Custom Courier", tag: "Manual Entry" },
 ];
 
@@ -83,6 +83,11 @@ export function OrderDispatchDialog({
     const finalCarrier = carrier.trim() || CARRIER_PRESETS.find(p => p.code === selectedPreset)?.name || "";
     if (finalCarrier.length === 0) {
       setSubmitError("Enter the carrier that is taking this order.");
+      return;
+    }
+
+    if (selectedPreset !== "manual" && trackingNumber.trim().length === 0) {
+      setSubmitError("Enter the AWB issued by the courier. The platform cannot generate one.");
       return;
     }
 
@@ -212,24 +217,17 @@ export function OrderDispatchDialog({
           label="Waybill / Tracking Number"
           helperText={
             selectedPreset !== "manual"
-              ? "Leave blank to automatically generate authoritative AWB upon dispatch."
+              ? "Required. Enter the AWB issued by the courier; the tracking link is built from it."
               : "Optional tracking code provided to the customer."
           }
           htmlFor="dispatch-tracking"
+          required={selectedPreset !== "manual"}
         >
           <Input
             id="dispatch-tracking"
             value={trackingNumber}
             onChange={(e) => setTrackingNumber(e.target.value)}
-            placeholder={
-              selectedPreset === "delhivery"
-                ? "Auto-generated (e.g. DLHV189283719283)"
-                : selectedPreset === "bluedart"
-                ? "Auto-generated (e.g. BLDT982147910)"
-                : selectedPreset === "shiprocket"
-                ? "Auto-generated (e.g. SR89218921901)"
-                : "e.g. TRK-9821479102"
-            }
+            placeholder="AWB from the courier, e.g. 1234567890"
             disabled={isSubmitting}
             autoComplete="off"
           />

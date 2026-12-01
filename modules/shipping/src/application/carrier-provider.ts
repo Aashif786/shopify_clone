@@ -95,114 +95,76 @@ export class ManualCarrierProvider implements CarrierProvider {
 }
 
 /**
- * Courier provider for Delhivery Express shipments.
- * Automatically generates a standardized 12-digit Delhivery AWB number,
- * authoritative tracking URL, and initial manifestation status if not supplied.
+ * A named courier preset (Delhivery, Blue Dart, Shiprocket).
+ *
+ * This is a convenience, not an integration: the platform holds no courier credentials and
+ * makes no courier API call, so it cannot obtain a real waybill. The merchant must enter the
+ * AWB issued by the courier (from the courier's own portal or booking). The preset only fills
+ * in the carrier name and builds a public tracking link from that real number.
+ * Fabricating an AWB would give the customer a tracking link that resolves to nothing.
  */
-export class DelhiveryCarrierProvider implements CarrierProvider {
-  readonly code = "delhivery";
+class CourierPresetProvider implements CarrierProvider {
+  constructor(
+    readonly code: string,
+    private readonly defaultName: string,
+    private readonly trackingUrlFor: (trackingNumber: string) => string,
+  ) {}
 
   async dispatch(input: CarrierDispatchInput): Promise<CarrierDispatchResult> {
-    const rawName = input.carrierName?.trim() || "Delhivery Express";
-    const carrierName = requiredText(rawName, "carrierName", CARRIER_NAME_MAX);
+    const carrierName = requiredText(
+      input.carrierName?.trim() || this.defaultName,
+      "carrierName",
+      CARRIER_NAME_MAX,
+    );
+    const trackingNumber = requiredText(
+      input.trackingNumber,
+      "trackingNumber (the AWB issued by the courier)",
+      TRACKING_NUMBER_MAX,
+    );
     const trackingUrl = optionalText(input.trackingUrl, "trackingUrl", TRACKING_URL_MAX);
     if (trackingUrl && !/^https?:\/\//i.test(trackingUrl)) {
       throw new InvalidCarrierDispatchError("trackingUrl must start with http:// or https://");
     }
 
-    let trackingNumber = optionalText(input.trackingNumber, "trackingNumber", TRACKING_NUMBER_MAX);
-    if (!trackingNumber) {
-      const ts = Date.now().toString().slice(-6);
-      const rand = Math.floor(100000 + Math.random() * 900000);
-      trackingNumber = `DLHV${ts}${rand}`;
-    }
-
-    const resolvedUrl = trackingUrl || `https://www.delhivery.com/track/package/${trackingNumber}`;
-    const carrierStatus =
-      optionalText(input.carrierStatus, "carrierStatus", CARRIER_STATUS_MAX) ||
-      "Manifest Generated - Awaiting Pickup";
-
     return {
       providerCode: this.code,
       carrierName,
       trackingNumber,
-      trackingUrl: resolvedUrl,
-      carrierStatus,
+      trackingUrl: trackingUrl ?? this.trackingUrlFor(trackingNumber),
+      carrierStatus:
+        optionalText(input.carrierStatus, "carrierStatus", CARRIER_STATUS_MAX) ||
+        "Handed to carrier",
     };
   }
 }
 
-/**
- * Courier provider for Blue Dart Express shipments.
- * Automatically generates a standardized 9-digit Blue Dart waybill number,
- * authoritative tracking URL, and transit status if not supplied.
- */
-export class BlueDartCarrierProvider implements CarrierProvider {
-  readonly code = "bluedart";
-
-  async dispatch(input: CarrierDispatchInput): Promise<CarrierDispatchResult> {
-    const rawName = input.carrierName?.trim() || "Blue Dart Express";
-    const carrierName = requiredText(rawName, "carrierName", CARRIER_NAME_MAX);
-    const trackingUrl = optionalText(input.trackingUrl, "trackingUrl", TRACKING_URL_MAX);
-    if (trackingUrl && !/^https?:\/\//i.test(trackingUrl)) {
-      throw new InvalidCarrierDispatchError("trackingUrl must start with http:// or https://");
-    }
-
-    let trackingNumber = optionalText(input.trackingNumber, "trackingNumber", TRACKING_NUMBER_MAX);
-    if (!trackingNumber) {
-      const num = Math.floor(100000000 + Math.random() * 900000000);
-      trackingNumber = `BLDT${num}`;
-    }
-
-    const resolvedUrl = trackingUrl || `https://www.bluedart.com/tracking?track=${trackingNumber}`;
-    const carrierStatus =
-      optionalText(input.carrierStatus, "carrierStatus", CARRIER_STATUS_MAX) ||
-      "In Transit - Manifest Uploaded";
-
-    return {
-      providerCode: this.code,
-      carrierName,
-      trackingNumber,
-      trackingUrl: resolvedUrl,
-      carrierStatus,
-    };
+export class DelhiveryCarrierProvider extends CourierPresetProvider {
+  constructor() {
+    super(
+      "delhivery",
+      "Delhivery Express",
+      (awb) => `https://www.delhivery.com/track/package/${encodeURIComponent(awb)}`,
+    );
   }
 }
 
-/**
- * Courier provider for Shiprocket Logistics multi-carrier network.
- * Automatically generates an 11-digit Shiprocket AWB number,
- * tracking URL, and pickup status if not supplied.
- */
-export class ShiprocketCarrierProvider implements CarrierProvider {
-  readonly code = "shiprocket";
+export class BlueDartCarrierProvider extends CourierPresetProvider {
+  constructor() {
+    super(
+      "bluedart",
+      "Blue Dart Express",
+      (awb) => `https://www.bluedart.com/tracking?track=${encodeURIComponent(awb)}`,
+    );
+  }
+}
 
-  async dispatch(input: CarrierDispatchInput): Promise<CarrierDispatchResult> {
-    const rawName = input.carrierName?.trim() || "Shiprocket Logistics";
-    const carrierName = requiredText(rawName, "carrierName", CARRIER_NAME_MAX);
-    const trackingUrl = optionalText(input.trackingUrl, "trackingUrl", TRACKING_URL_MAX);
-    if (trackingUrl && !/^https?:\/\//i.test(trackingUrl)) {
-      throw new InvalidCarrierDispatchError("trackingUrl must start with http:// or https://");
-    }
-
-    let trackingNumber = optionalText(input.trackingNumber, "trackingNumber", TRACKING_NUMBER_MAX);
-    if (!trackingNumber) {
-      const num = Math.floor(1000000000 + Math.random() * 9000000000);
-      trackingNumber = `SR${num}`;
-    }
-
-    const resolvedUrl = trackingUrl || `https://shiprocket.co/tracking/${trackingNumber}`;
-    const carrierStatus =
-      optionalText(input.carrierStatus, "carrierStatus", CARRIER_STATUS_MAX) ||
-      "AWB Assigned - Ready for Handover";
-
-    return {
-      providerCode: this.code,
-      carrierName,
-      trackingNumber,
-      trackingUrl: resolvedUrl,
-      carrierStatus,
-    };
+export class ShiprocketCarrierProvider extends CourierPresetProvider {
+  constructor() {
+    super(
+      "shiprocket",
+      "Shiprocket Logistics",
+      (awb) => `https://shiprocket.co/tracking/${encodeURIComponent(awb)}`,
+    );
   }
 }
 
