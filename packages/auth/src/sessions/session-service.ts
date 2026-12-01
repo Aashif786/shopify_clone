@@ -103,7 +103,6 @@ export async function validateSession(
   }
 
   const tokenHash = hashToken(sessionToken);
-  const isUuid = UUID_REGEX.test(sessionToken);
 
   const result = await db.query<SessionRow>(
     `SELECT
@@ -120,9 +119,8 @@ export async function validateSession(
        u.updated_at AS user_updated_at
      FROM sessions s
      JOIN users u ON u.id = s.user_id
-     WHERE (s.token_hash = $1)
-        OR ($2::boolean = TRUE AND s.token_hash IS NULL AND s.id = $3::uuid)`,
-    [tokenHash, isUuid, isUuid ? sessionToken : null]
+     WHERE s.token_hash = $1`,
+    [tokenHash]
   );
 
   const row = result.rows[0];
@@ -173,6 +171,8 @@ export async function revokeSession(
   const tokenHash = hashToken(sessionIdOrToken);
   const isUuid = UUID_REGEX.test(sessionIdOrToken);
 
+  // Revocation (unlike authentication) still accepts the row id: logout and admin
+  // revoke hold the id, and knowing an id can only end a session, never use one.
   await db.query(
     `UPDATE sessions
      SET revoked_at = NOW()

@@ -137,7 +137,7 @@ describe("P1 Security & Auth Hardening Tests", () => {
       await expect(validateSession(mockDb, "")).rejects.toThrow(InvalidCredentialsError);
     });
 
-    it("validateSession falls back to UUID only when token_hash IS NULL (legacy)", async () => {
+    it("validateSession no longer accepts a raw session id as a credential", async () => {
       const legacyUuid = "018f0000-0000-7000-8000-000000000002";
       let executedSql = "";
       let sqlParams: unknown[] = [];
@@ -146,34 +146,15 @@ describe("P1 Security & Auth Hardening Tests", () => {
         query: vi.fn().mockImplementation(async (sql: string, params?: unknown[]) => {
           executedSql = sql;
           sqlParams = params ?? [];
-          return {
-            rowCount: 1,
-            rows: [
-              {
-                session_id: legacyUuid,
-                user_id: "018f0000-0000-7000-8000-000000000001",
-                session_created_at: new Date(),
-                session_expires_at: new Date(Date.now() + 60000),
-                session_revoked_at: null,
-                email: "legacy@example.com",
-                name: "Legacy User",
-                status: "ACTIVE",
-                is_platform_admin: false,
-                user_created_at: new Date(),
-                user_updated_at: new Date(),
-              },
-            ],
-          };
+          return { rowCount: 0, rows: [] };
         }),
       };
 
-      const result = await validateSession(mockDb, legacyUuid);
-      expect(result.session.id).toBe(legacyUuid);
-      expect(result.user.email).toBe("legacy@example.com");
+      await expect(validateSession(mockDb, legacyUuid)).rejects.toThrow(InvalidCredentialsError);
       expect(executedSql).toContain("s.token_hash = $1");
-      expect(executedSql).toContain("s.token_hash IS NULL AND s.id = $3::uuid");
-      expect(sqlParams[1]).toBe(true); // isUuid
-      expect(sqlParams[2]).toBe(legacyUuid);
+      expect(executedSql).not.toContain("token_hash IS NULL");
+      expect(executedSql).not.toContain("s.id =");
+      expect(sqlParams).toHaveLength(1);
     });
 
     it("revokeSession revokes by token hash or UUID", async () => {

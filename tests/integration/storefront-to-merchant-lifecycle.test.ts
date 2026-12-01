@@ -97,8 +97,8 @@ describe("Storefront to Merchant Lifecycle End-to-End Integration", { timeout: 6
       [generateUuidV7(), storeId, merchantUserId],
     );
     await db.query(
-      `INSERT INTO sessions (id, user_id, expires_at)
-       VALUES ($1, $2, NOW() + INTERVAL '1 day')`,
+      `INSERT INTO sessions (id, user_id, expires_at, token_hash)
+       VALUES ($1, $2, NOW() + INTERVAL '1 day', encode(sha256(convert_to($1::uuid::text, 'UTF8')), 'hex'))`,
       [sessionId, merchantUserId],
     );
 
