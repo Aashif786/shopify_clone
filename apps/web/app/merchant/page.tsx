@@ -1,40 +1,43 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  Package,
-  ShoppingBag,
-  Percent,
-  Boxes,
-  Users,
-  Plus,
-  ArrowUpRight,
-  Settings,
-  CreditCard,
-  ShieldCheck,
-} from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { EmptyState, Spinner } from "@calcart/ui";
-import type { SalesOverviewDto } from "@calcart/orders";
+import type {
+  AnalyticsQueryDto,
+  CustomerAnalyticsDto,
+  ListOrdersResultDto,
+  OrderAnalyticsDto,
+  ProductAnalyticsDto,
+  SalesOverviewDto,
+} from "@calcart/orders";
+import type { MerchantRazorpayConfigDTO } from "@calcart/payments";
 import { MerchantShell } from "../../src/components/merchant/MerchantShell";
+import {
+  MerchantOverviewDashboard,
+  type OverviewOperationalCounts,
+} from "../../src/components/merchant/overview/merchant-overview-dashboard";
 import { useAuth } from "../../src/context/auth-context";
 import { useStore } from "../../src/context/store-context";
 import { apiClient } from "../../src/lib/api-client";
-import { Page, PageHeader, Panel, SplitGrid, StatStrip } from "../../src/components/merchant/ui";
 
-function formatMoney(cents: number, currency: string) {
-  try {
-    return new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: 0 }).format(cents / 100);
-  } catch {
-    return `${currency} ${(cents / 100).toLocaleString()}`;
-  }
-}
+const INITIAL_OPS_COUNTS: OverviewOperationalCounts = {
+  productCount: null,
+  discountCount: null,
+  pendingReturnsCount: null,
+  pendingReviewsCount: null,
+  publishedReviewsCount: null,
+  recentOrders: [],
+  gatewayConfig: null,
+};
 
-function formatDelta(delta?: number) {
-  if (delta === undefined || delta === null || Number.isNaN(delta)) return "vs. prior 30 days";
-  return `${delta >= 0 ? "+" : ""}${delta.toFixed(1)}% vs. prior 30 days`;
+function buildAnalyticsQueryString(q: AnalyticsQueryDto): string {
+  const qs = new URLSearchParams();
+  if (q.period) qs.set("period", q.period);
+  if (q.startDate) qs.set("startDate", q.startDate);
+  if (q.endDate) qs.set("endDate", q.endDate);
+  return qs.toString();
 }
 
 export default function MerchantDashboardPage() {
@@ -60,91 +63,215 @@ export default function MerchantDashboardPage() {
     if (stores.length === 0 && !storeError) {
       router.push("/merchant/onboarding");
     }
-  }, [isAuthLoading, user, isStoreLoading, hasLoaded, stores.length, storeError, router]);
+  }, [
+    isAuthLoading,
+    user,
+    isStoreLoading,
+    hasLoaded,
+    stores.length,
+    storeError,
+    router,
+  ]);
 
-  const [metrics, setMetrics] = useState<{
-    productCount: number | null;
-    discountCount: number | null;
-    netSales: number | null;
-    orderCount: number | null;
-    priorNetSales?: number;
-    salesDelta?: number;
-    priorOrderCount?: number;
-    orderDelta?: number;
-  }>({
-    productCount: null,
-    discountCount: null,
-    netSales: null,
-    orderCount: null,
-  });
+  const [query, setQuery] = useState<AnalyticsQueryDto>({ period: "30d" });
+  const [refreshNonce, setRefreshNonce] = useState(0);
 
+  const [salesOverview, setSalesOverview] = useState<SalesOverviewDto | null>(null);
+  const [orderAnalytics, setOrderAnalytics] = useState<OrderAnalyticsDto | null>(null);
+  const [productAnalytics, setProductAnalytics] =
+    useState<ProductAnalyticsDto | null>(null);
+  const [customerAnalytics, setCustomerAnalytics] =
+    useState<CustomerAnalyticsDto | null>(null);
+  const [operationalCounts, setOperationalCounts] =
+    useState<OverviewOperationalCounts>(INITIAL_OPS_COUNTS);
+
+  const [isAnalyticsLoading, setIsAnalyticsLoading] = useState<boolean>(false);
+  const [isOpsLoading, setIsOpsLoading] = useState<boolean>(false);
+  const [analyticsError, setAnalyticsError] = useState<string | null>(null);
+
+  const storeId = activeStore?.id ?? null;
+
+  // Reset store-scoped snapshots when switching active stores to prevent cross-tenant flash
   useEffect(() => {
-    if (!activeStore) {
-      setMetrics({
-        productCount: null,
-        discountCount: null,
-        netSales: null,
-        orderCount: null,
-      });
+    setSalesOverview(null);
+    setOrderAnalytics(null);
+    setProductAnalytics(null);
+    setCustomerAnalytics(null);
+    setOperationalCounts(INITIAL_OPS_COUNTS);
+    setAnalyticsError(null);
+  }, [storeId]);
+
+  // Load period-scoped analytics charts and KPIs
+  useEffect(() => {
+    if (!storeId) {
       return;
     }
 
     let isMounted = true;
-    setMetrics({
-      productCount: null,
-      discountCount: null,
-      netSales: null,
-      orderCount: null,
-    });
+    const activeStoreId = storeId;
+    const qs = buildAnalyticsQueryString(query);
 
-    async function loadMetrics() {
-      try {
-        const [productsRes, discountsRes, analyticsRes] = await Promise.allSettled([
-          apiClient.get<{ total?: number; items: unknown[] }>(
-            `/api/v1/stores/${activeStore!.id}/products?limit=1`,
-            { storeId: activeStore!.id }
-          ),
-          apiClient.get<{ total?: number; items: unknown[] }>(
-            `/api/v1/stores/${activeStore!.id}/discounts?limit=1`,
-            { storeId: activeStore!.id }
-          ),
+    setIsAnalyticsLoading(true);
+    setAnalyticsError(null);
+
+    async function loadAnalytics() {
+      const [overviewRes, ordersRes, productsRes, customersRes] =
+        await Promise.allSettled([
           apiClient.get<SalesOverviewDto>(
-            `/api/v1/stores/${activeStore!.id}/analytics/overview?period=30d`,
-            { storeId: activeStore!.id }
+            `/api/v1/stores/${encodeURIComponent(activeStoreId)}/analytics/overview?${qs}`,
+            { storeId: activeStoreId },
+          ),
+          apiClient.get<OrderAnalyticsDto>(
+            `/api/v1/stores/${encodeURIComponent(activeStoreId)}/analytics/orders?${qs}`,
+            { storeId: activeStoreId },
+          ),
+          apiClient.get<ProductAnalyticsDto>(
+            `/api/v1/stores/${encodeURIComponent(activeStoreId)}/analytics/products?${qs}`,
+            { storeId: activeStoreId },
+          ),
+          apiClient.get<CustomerAnalyticsDto>(
+            `/api/v1/stores/${encodeURIComponent(activeStoreId)}/analytics/customers?${qs}`,
+            { storeId: activeStoreId },
           ),
         ]);
 
-        if (!isMounted) return;
+      if (!isMounted) return;
 
-        const analytics = analyticsRes.status === "fulfilled" ? analyticsRes.value : null;
+      const overviewVal =
+        overviewRes.status === "fulfilled" ? overviewRes.value : null;
+      const ordersVal = ordersRes.status === "fulfilled" ? ordersRes.value : null;
+      const productsVal =
+        productsRes.status === "fulfilled" ? productsRes.value : null;
+      const customersVal =
+        customersRes.status === "fulfilled" ? customersRes.value : null;
 
-        setMetrics({
-          productCount:
-            productsRes.status === "fulfilled"
-              ? (productsRes.value.total ?? productsRes.value.items?.length ?? 0)
-              : null,
-          discountCount:
-            discountsRes.status === "fulfilled"
-              ? (discountsRes.value.total ?? discountsRes.value.items?.length ?? 0)
-              : null,
-          netSales: analytics ? analytics.current.netSales : null,
-          orderCount: analytics ? analytics.current.orderCount : null,
-          priorNetSales: analytics?.prior?.netSales,
-          salesDelta: analytics?.comparison?.netSalesDeltaPct,
-          priorOrderCount: analytics?.prior?.orderCount,
-          orderDelta: analytics?.comparison?.orderCountDeltaPct,
-        });
-      } catch {
-        // Fallback gracefully without breaking dashboard
+      setSalesOverview(overviewVal);
+      setOrderAnalytics(ordersVal);
+      setProductAnalytics(productsVal);
+      setCustomerAnalytics(customersVal);
+
+      if (!overviewVal && !ordersVal && !productsVal && !customersVal) {
+        setAnalyticsError(
+          "Unable to load analytics metrics for this store right now.",
+        );
       }
+
+      setIsAnalyticsLoading(false);
     }
 
-    loadMetrics();
+    loadAnalytics().catch(() => {
+      if (!isMounted) return;
+      setAnalyticsError("Unable to load analytics metrics for this store.");
+      setIsAnalyticsLoading(false);
+    });
 
     return () => {
       isMounted = false;
     };
-  }, [activeStore]);
+  }, [storeId, query, refreshNonce]);
+
+  // Load live operational counts, recent orders, and payment gateway configuration
+  useEffect(() => {
+    if (!storeId) {
+      return;
+    }
+
+    let isMounted = true;
+    const activeStoreId = storeId;
+    setIsOpsLoading(true);
+
+    async function loadOperationalData() {
+      const [
+        productsRes,
+        discountsRes,
+        ordersRes,
+        returnsRes,
+        reviewsRes,
+        gatewayRes,
+      ] = await Promise.allSettled([
+        apiClient.get<{ total?: number; items: unknown[] }>(
+          `/api/v1/stores/${encodeURIComponent(activeStoreId)}/products?limit=1`,
+          { storeId: activeStoreId },
+        ),
+        apiClient.get<{ total?: number; items: unknown[] }>(
+          `/api/v1/stores/${encodeURIComponent(activeStoreId)}/discounts?limit=1`,
+          { storeId: activeStoreId },
+        ),
+        apiClient.get<ListOrdersResultDto>(
+          `/api/v1/stores/${encodeURIComponent(activeStoreId)}/orders?limit=6`,
+          { storeId: activeStoreId },
+        ),
+        apiClient.get<{ returns?: unknown[]; total?: number }>(
+          `/api/v1/stores/${encodeURIComponent(activeStoreId)}/returns?limit=1&status=REQUESTED`,
+          { storeId: activeStoreId },
+        ),
+        apiClient.get<{
+          stats?: { total?: number; pending?: number; published?: number };
+        }>(
+          `/api/v1/stores/${encodeURIComponent(activeStoreId)}/reviews?limit=1`,
+          { storeId: activeStoreId },
+        ),
+        apiClient.get<MerchantRazorpayConfigDTO>(
+          `/api/v1/stores/${encodeURIComponent(activeStoreId)}/payments/gateways/razorpay`,
+          { storeId: activeStoreId },
+        ),
+      ]);
+
+      if (!isMounted) return;
+
+      setOperationalCounts({
+        productCount:
+          productsRes.status === "fulfilled"
+            ? (productsRes.value.total ?? productsRes.value.items?.length ?? 0)
+            : null,
+        discountCount:
+          discountsRes.status === "fulfilled"
+            ? (discountsRes.value.total ?? discountsRes.value.items?.length ?? 0)
+            : null,
+        recentOrders:
+          ordersRes.status === "fulfilled" ? ordersRes.value.items ?? [] : [],
+        pendingReturnsCount:
+          returnsRes.status === "fulfilled"
+            ? (returnsRes.value.total ?? returnsRes.value.returns?.length ?? 0)
+            : null,
+        pendingReviewsCount:
+          reviewsRes.status === "fulfilled"
+            ? (reviewsRes.value.stats?.pending ?? 0)
+            : null,
+        publishedReviewsCount:
+          reviewsRes.status === "fulfilled"
+            ? (reviewsRes.value.stats?.published ?? 0)
+            : null,
+        gatewayConfig:
+          gatewayRes.status === "fulfilled"
+            ? {
+                status: gatewayRes.value.status,
+                isEnabled: gatewayRes.value.isEnabled,
+                isConfigured: gatewayRes.value.isConfigured,
+                keyId: gatewayRes.value.keyId ?? null,
+              }
+            : null,
+      });
+      setIsOpsLoading(false);
+    }
+
+    loadOperationalData().catch(() => {
+      if (!isMounted) return;
+      setIsOpsLoading(false);
+    });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [storeId, refreshNonce]);
+
+  const handleRangeChange = useCallback((nextQuery: AnalyticsQueryDto) => {
+    setQuery(nextQuery);
+  }, []);
+
+  const handleRefresh = useCallback(() => {
+    setRefreshNonce((prev) => prev + 1);
+  }, []);
 
   const isLoading = isAuthLoading || isStoreLoading;
 
@@ -177,124 +304,20 @@ export default function MerchantDashboardPage() {
           />
         </div>
       ) : (
-        <Page>
-          <PageHeader
-            title={
-              <span className="inline-flex items-center gap-2 flex-wrap">
-                {activeStore.name}
-                <Badge variant="outline" className="text-[10px] uppercase font-semibold">
-                  {activeStore.currency || "USD"}
-                </Badge>
-                {activeStore.status && (
-                  <Badge
-                    variant={activeStore.status === "ACTIVE" ? "default" : "secondary"}
-                    className="text-[10px] uppercase font-semibold"
-                  >
-                    {activeStore.status}
-                  </Badge>
-                )}
-              </span>
-            }
-            description={
-              <>
-                Handle <code className="font-mono text-foreground">{activeStore.slug}</code> &bull; Role{" "}
-                <span className="font-semibold uppercase text-foreground">{activeStore.role || "OWNER"}</span>
-              </>
-            }
-            actions={
-              <>
-                <Link href="/merchant/products/new" className="btn btn--primary btn--md">
-                  <Plus size={14} />
-                  <span>Add product</span>
-                </Link>
-                <Link href="/merchant/discounts/new" className="btn btn--secondary btn--md">
-                  <Percent size={13} />
-                  <span>New discount</span>
-                </Link>
-              </>
-            }
-          />
-
-          <StatStrip
-            items={[
-              {
-                label: "Net revenue (30d)",
-                value: formatMoney(metrics.netSales ?? 0, activeStore.currency || "USD"),
-                hint: formatDelta(metrics.salesDelta),
-              },
-              {
-                label: "Orders (30d)",
-                value: (metrics.orderCount ?? 0).toLocaleString(),
-                hint: formatDelta(metrics.orderDelta),
-              },
-              { label: "Products", value: (metrics.productCount ?? 0).toLocaleString(), hint: "Active and draft" },
-              { label: "Discounts", value: (metrics.discountCount ?? 0).toLocaleString(), hint: "Configured codes" },
-            ]}
-          />
-
-          <SplitGrid>
-            <Panel title="Operations" flush>
-              <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0">
-                {[
-                  { href: "/merchant/products", label: "Product catalog", desc: "Titles, variants, prices, status", Icon: Package },
-                  { href: "/merchant/inventory", label: "Inventory and stock", desc: "Levels, reservations, adjustments", Icon: Boxes },
-                  { href: "/merchant/orders", label: "Orders and fulfillment", desc: "Fulfill, track, refund", Icon: ShoppingBag },
-                  { href: "/merchant/customers", label: "Customers", desc: "Profiles, addresses, history", Icon: Users },
-                ].map(({ href, label, desc, Icon }) => (
-                  <Link
-                    key={href}
-                    href={href}
-                    className="group flex items-start gap-3 p-3 border-border hover:bg-muted/40 transition-colors sm:[&:nth-child(odd)]:border-r sm:[&:nth-child(n+3)]:border-t"
-                  >
-                    <Icon size={16} className="mt-0.5 text-primary shrink-0" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[12.5px] font-semibold text-foreground">{label}</span>
-                      <span className="block text-[11px] text-muted-foreground">{desc}</span>
-                    </span>
-                    <ArrowUpRight size={13} className="text-muted-foreground group-hover:text-primary" />
-                  </Link>
-                ))}
-              </div>
-            </Panel>
-
-            <Panel title="Store configuration">
-              <div className="space-y-2 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="flex items-center gap-2 text-muted-foreground">
-                    <ShieldCheck size={14} className="text-emerald-500" />
-                    Tenant security
-                  </span>
-                  <Badge variant="outline" className="text-[10px] text-emerald-500 font-semibold border-emerald-500/30">
-                    Isolated
-                  </Badge>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="flex items-center gap-2 text-muted-foreground">
-                    <CreditCard size={14} className="text-primary" />
-                    Payment gateway
-                  </span>
-                  <span className="font-semibold text-foreground text-[11px]">Configured in Settings</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Staff access role</span>
-                  <Badge variant="secondary" className="font-semibold text-[10px]">
-                    {(activeStore.role || "OWNER").toUpperCase()}
-                  </Badge>
-                </div>
-                <div className="pt-2 grid grid-cols-2 gap-2">
-                  <Link href="/merchant/settings" className="btn btn--secondary btn--sm">
-                    <Settings size={13} />
-                    Settings
-                  </Link>
-                  <Link href="/merchant/team" className="btn btn--secondary btn--sm">
-                    <Users size={13} />
-                    Team
-                  </Link>
-                </div>
-              </div>
-            </Panel>
-          </SplitGrid>
-        </Page>
+        <MerchantOverviewDashboard
+          store={activeStore}
+          query={query}
+          onRangeChange={handleRangeChange}
+          onRefresh={handleRefresh}
+          salesOverview={salesOverview}
+          orderAnalytics={orderAnalytics}
+          productAnalytics={productAnalytics}
+          customerAnalytics={customerAnalytics}
+          operationalCounts={operationalCounts}
+          isAnalyticsLoading={isAnalyticsLoading}
+          isOpsLoading={isOpsLoading}
+          analyticsError={analyticsError}
+        />
       )}
     </MerchantShell>
   );
