@@ -376,7 +376,7 @@ export function MerchantShell({
         if (router) {
           router.push(`/merchant/${section}`);
         } else if (typeof window !== "undefined") {
-          window.location.href = `/merchant/${section}`;
+          window.location.href = `/calcart/merchant/${section}`;
         }
         return;
       }
@@ -729,15 +729,15 @@ export function MerchantShell({
 
             {/* Direct Storefront Preview Link */}
             {effectiveCurrentStore && (
-              <a
+              <Link
                 className="orbit-storefront-link"
-                href={`/stores/${encodeURIComponent(effectiveCurrentStore.slug)}/products`}
+                href={`/stores/${encodeURIComponent(effectiveCurrentStore.slug)}`}
                 target="_blank"
                 rel="noopener noreferrer"
               >
                 <span>View store</span>
                 <ArrowUpRight size={13} aria-hidden="true" />
-              </a>
+              </Link>
             )}
 
             {/* Contextual actions injected by specific pages */}

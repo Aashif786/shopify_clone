@@ -12,6 +12,12 @@ import { ApiHttpError } from "@/lib/api/errors";
 
 const storeService = new StoreService();
 
+export const dynamic = "force-dynamic";
+
+const NO_STORE_HEADERS = {
+  "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+};
+
 interface RouteContext {
   params: Promise<{ storeId: string }>;
 }
@@ -33,7 +39,7 @@ export async function GET(req: Request, context: RouteContext) {
       auth.user.id,
     );
 
-    return apiSuccess(domainsData, { requestId });
+    return apiSuccess(domainsData, { requestId, headers: NO_STORE_HEADERS });
   } catch (error) {
     return handleApiError(error, requestId);
   }

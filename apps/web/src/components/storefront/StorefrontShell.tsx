@@ -96,7 +96,7 @@ export function StorefrontShell({
       if (router) {
         router.push(cartUrl);
       } else if (typeof window !== "undefined") {
-        window.location.href = cartUrl;
+        window.location.href = `/calcart${cartUrl}`;
       }
     }
   };

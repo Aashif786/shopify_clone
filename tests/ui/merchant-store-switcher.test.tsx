@@ -153,4 +153,29 @@ describe("Merchant Store Switcher UI Component", () => {
     expect(ownerHtml).toContain('href="/merchant/team"');
     expect(ownerHtml).toContain('href="/merchant/stores"');
   });
+
+  it("renders View store link pointing to the active store's current slug cleanly for Next basePath", () => {
+    const updatedStore: StoreOption = {
+      id: "store_1",
+      name: "Artisan Crafts Updated",
+      slug: "artisan-v2",
+      role: "owner",
+      status: "ACTIVE",
+    };
+
+    const html = renderToStaticMarkup(
+      <MerchantShell
+        currentStore={updatedStore}
+        stores={[updatedStore]}
+        userRole="owner"
+        userName="Alice Owner"
+      >
+        <div>Content</div>
+      </MerchantShell>
+    );
+
+    expect(html).toContain('href="/stores/artisan-v2"');
+    expect(html).toContain("View store");
+    expect(html).not.toContain("/calcart/stores/");
+  });
 });

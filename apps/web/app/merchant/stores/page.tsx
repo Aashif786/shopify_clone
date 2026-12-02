@@ -145,15 +145,15 @@ export default function MerchantStoresPage() {
                               <Settings className="w-3.5 h-3.5" />
                               <span>Settings</span>
                             </Link>
-                            <a
-                              href={`/stores/${encodeURIComponent(store.slug)}/products`}
+                            <Link
+                              href={`/stores/${encodeURIComponent(store.slug)}`}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="btn btn-outline btn-sm h-8 text-xs font-semibold inline-flex items-center gap-1.5"
                             >
                               <span>View Storefront</span>
                               <ExternalLink className="w-3.5 h-3.5" />
-                            </a>
+                            </Link>
                           </div>
                         )}
                       </div>

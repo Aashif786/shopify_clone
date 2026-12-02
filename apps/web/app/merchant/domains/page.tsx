@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import type {
   StoreDomainDTO,
   StoreDomainsResponseDTO,
@@ -416,7 +417,17 @@ export default function MerchantDomainsPage() {
 
                   <div className="text-xs text-muted-foreground sm:text-right">
                     <p>Subdomain slug: <code className="text-foreground font-semibold">{domainsData?.assignedSubdomain}</code></p>
-                    <p className="text-[11px]">Direct App Router routing: <code className="text-muted-foreground">/stores/{domainsData?.assignedSubdomain}</code></p>
+                    <p className="text-[11px]">
+                      Direct App Router routing:{" "}
+                      <Link
+                        href={`/stores/${encodeURIComponent(domainsData?.assignedSubdomain || activeStore.slug)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-primary hover:underline font-mono"
+                      >
+                        /stores/{domainsData?.assignedSubdomain}
+                      </Link>
+                    </p>
                   </div>
                 </div>
               </CardContent>

@@ -724,7 +724,7 @@ export default function MerchantLandingPageStudio() {
                 calcart
               </span>
               <Link
-                href={`/calcart/stores/${encodeURIComponent(activeStore.slug)}`}
+                href={`/stores/${encodeURIComponent(activeStore.slug)}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border bg-card/60 hover:bg-muted text-[11px] font-mono text-muted-foreground hover:text-foreground transition-colors shrink-0 shadow-2xs"

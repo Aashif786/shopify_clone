@@ -61,19 +61,48 @@ export function setCustomDomainCacheEntry(
   customDomainCache.set(domain, entry);
 }
 
-async function routeRequest(req: NextRequest) {
+function buildForwardedHeaders(
+  req: NextRequest,
+  extraHeaders?: Record<string, string>,
+): Headers {
+  const headers = new Headers(req.headers);
+  if (extraHeaders) {
+    for (const [key, value] of Object.entries(extraHeaders)) {
+      headers.set(key, value);
+    }
+  }
+  return headers;
+}
+
+function cloneNextUrl(req: NextRequest, pathname: string, search: string = "") {
+  const url = req.nextUrl.clone();
+  url.pathname = pathname;
+  url.search = search;
+  return url;
+}
+
+async function routeRequest(
+  req: NextRequest,
+  extraHeaders?: Record<string, string>,
+) {
   const { pathname, search } = req.nextUrl;
+  const baseHeaders = buildForwardedHeaders(req, extraHeaders);
 
   // 1. Never rewrite API routes or uploads - pass them through directly with security headers
   if (pathname.startsWith("/api/") || pathname.startsWith("/uploads/")) {
-    return applySecurityHeaders(NextResponse.next());
+    return applySecurityHeaders(
+      NextResponse.next({ request: { headers: baseHeaders } }),
+    );
   }
 
-  // 1b. Handle /calcart/stores rewrites to /stores
-  if (pathname.startsWith("/calcart/stores")) {
+  // 1b. Handle /calcart/stores rewrites to /stores ONLY when app has no Next.js basePath.
+  // When basePath="/calcart" is active, Next.js has already stripped "/calcart" from pathname.
+  if (!req.nextUrl.basePath && pathname.startsWith("/calcart/stores")) {
     const targetPath = pathname.replace(/^\/calcart\/stores/, "/stores");
-    const rewriteUrl = new URL(`${targetPath}${search}`, req.url);
-    return applySecurityHeaders(NextResponse.rewrite(rewriteUrl));
+    const rewriteUrl = cloneNextUrl(req, targetPath, search);
+    return applySecurityHeaders(
+      NextResponse.rewrite(rewriteUrl, { request: { headers: baseHeaders } }),
+    );
   }
 
   // 2. Extract and parse host header
@@ -92,12 +121,16 @@ async function routeRequest(req: NextRequest) {
   // 3. If apex platform (e.g. calcart.com, localhost) or reserved subdomain (www, app, admin, api):
   // Do NOT rewrite to a store - let the platform routes handle it normally
   if (parsed.isPlatform || parsed.isReserved) {
-    return applySecurityHeaders(NextResponse.next({ request: { headers: req.headers } }));
+    return applySecurityHeaders(
+      NextResponse.next({ request: { headers: baseHeaders } }),
+    );
   }
 
   // If merchant dashboard path is accessed, pass through
   if (pathname.startsWith("/merchant")) {
-    return applySecurityHeaders(NextResponse.next({ request: { headers: req.headers } }));
+    return applySecurityHeaders(
+      NextResponse.next({ request: { headers: baseHeaders } }),
+    );
   }
 
   let storeSlug: string | null = null;
@@ -114,9 +147,10 @@ async function routeRequest(req: NextRequest) {
       storeSlug = cached.storeSlug;
     } else {
       try {
-        const resolveUrl = new URL(
-          `/api/v1/domains/resolve?hostname=${encodeURIComponent(parsed.customDomain)}`,
-          req.url,
+        const resolveUrl = cloneNextUrl(
+          req,
+          "/api/v1/domains/resolve",
+          `?hostname=${encodeURIComponent(parsed.customDomain)}`,
         );
         const res = await fetch(resolveUrl, {
           headers: { "x-internal-resolve": "1" },
@@ -146,7 +180,9 @@ async function routeRequest(req: NextRequest) {
 
   // If domain does not resolve to an active store, pass through
   if (!storeSlug) {
-    return applySecurityHeaders(NextResponse.next({ request: { headers: req.headers } }));
+    return applySecurityHeaders(
+      NextResponse.next({ request: { headers: baseHeaders } }),
+    );
   }
 
   // 4. Cross-store boundary protection:
@@ -155,11 +191,13 @@ async function routeRequest(req: NextRequest) {
   if (pathname.startsWith("/stores/")) {
     const storePathPrefix = `/stores/${storeSlug}`;
     if (pathname !== storePathPrefix && !pathname.startsWith(`${storePathPrefix}/`)) {
-      return applySecurityHeaders(NextResponse.redirect(new URL("/", req.url)));
+      return applySecurityHeaders(
+        NextResponse.redirect(cloneNextUrl(req, "/")),
+      );
     }
 
     // If pathname is already "/stores/[storeSlug]/...", pass through with trusted headers
-    const requestHeaders = new Headers(req.headers);
+    const requestHeaders = buildForwardedHeaders(req, extraHeaders);
     requestHeaders.set("x-store-slug", storeSlug);
     requestHeaders.set("x-store-subdomain", storeSlug);
     requestHeaders.set("x-matched-host", parsed.normalizedHost);
@@ -180,9 +218,9 @@ async function routeRequest(req: NextRequest) {
   // "https://shop.brand.com/products" -> internal rewrite to "/stores/souled-store/products"
   // "https://shop.brand.com/" -> internal rewrite to "/stores/souled-store"
   const rewritePath = pathname === "/" ? `/stores/${storeSlug}` : `/stores/${storeSlug}${pathname}`;
-  const rewriteUrl = new URL(`${rewritePath}${search}`, req.url);
+  const rewriteUrl = cloneNextUrl(req, rewritePath, search);
 
-  const requestHeaders = new Headers(req.headers);
+  const requestHeaders = buildForwardedHeaders(req, extraHeaders);
   requestHeaders.set("x-store-slug", storeSlug);
   requestHeaders.set("x-store-subdomain", storeSlug);
   requestHeaders.set("x-matched-host", parsed.normalizedHost);
@@ -213,11 +251,11 @@ export async function middleware(req: NextRequest) {
 
   const nonce = generateCspNonce();
   const csp = buildContentSecurityPolicy({ nonce });
-  const headers = new Headers(req.headers);
-  headers.set("x-nonce", nonce);
-  headers.set("Content-Security-Policy", csp);
 
-  const response = await routeRequest(new NextRequest(req, { headers }));
+  const response = await routeRequest(req, {
+    "x-nonce": nonce,
+    "Content-Security-Policy": csp,
+  });
   response.headers.set("Content-Security-Policy", csp);
   return response;
 }

@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { StoreDetailDTO } from "@calcart/stores";
 import {
   Alert,
@@ -19,12 +21,14 @@ import { useStore } from "../../../src/context/store-context";
 import { ApiClientError, apiClient } from "../../../src/lib/api-client";
 
 export default function MerchantSettingsPage() {
+  const router = useRouter();
   const { user, logout } = useAuth();
   const {
     activeStore,
     stores,
     selectStore,
     refreshStores,
+    updateStoreSummary,
     isLoading: isStoreLoading,
   } = useStore();
 
@@ -65,12 +69,28 @@ export default function MerchantSettingsPage() {
 
   const handleSaveSuccess = async (updated: StoreDetailDTO) => {
     setStoreDetail(updated);
+    updateStoreSummary({
+      id: updated.id,
+      name: updated.name,
+      slug: updated.slug,
+      currency: updated.currency,
+      status: updated.status,
+    });
     await refreshStores(updated.id);
+    router.refresh();
   };
 
   const handleStatusChange = async (updated: StoreDetailDTO) => {
     setStoreDetail(updated);
+    updateStoreSummary({
+      id: updated.id,
+      name: updated.name,
+      slug: updated.slug,
+      currency: updated.currency,
+      status: updated.status,
+    });
     await refreshStores(updated.id);
+    router.refresh();
   };
 
   const userRole = activeStore?.role || "owner";
@@ -90,7 +110,7 @@ export default function MerchantSettingsPage() {
     >
       <div className="space-y-6 w-full">
         {/* Loading state */}
-        {(isStoreLoading || (activeStore && isLoadingDetail && !storeDetail)) && (
+        {((isStoreLoading && !storeDetail) || (activeStore && isLoadingDetail && !storeDetail)) && (
           <div className="flex flex-col items-center justify-center min-h-[300px] gap-3 bg-card rounded-xl border border-border/60 p-8">
             <Spinner size="lg" label="Loading store settings..." />
             <span className="text-xs font-medium text-muted-foreground animate-pulse">
@@ -105,10 +125,10 @@ export default function MerchantSettingsPage() {
             title="No Store Selected"
             description="You need to select an active store or create a new one before configuring store settings."
             action={
-              <a href="/merchant/stores/new" className="btn btn-primary inline-flex items-center gap-1.5">
+              <Link href="/merchant/stores/new" className="btn btn-primary inline-flex items-center gap-1.5">
                 <Plus className="h-4 w-4" />
                 Create New Store
-              </a>
+              </Link>
             }
           />
         )}

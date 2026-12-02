@@ -7,9 +7,14 @@ describe("Next.js Multi-Tenant Domain Middleware", () => {
     vi.restoreAllMocks();
   });
 
-  function createRequest(url: string, headers: Record<string, string> = {}) {
+  function createRequest(
+    url: string,
+    headers: Record<string, string> = {},
+    nextConfig?: { basePath?: string },
+  ) {
     return new NextRequest(new URL(url), {
       headers: new Headers(headers),
+      nextConfig,
     });
   }
 
@@ -141,5 +146,53 @@ describe("Next.js Multi-Tenant Domain Middleware", () => {
     const res = await middleware(req);
     expect(res.status).toBe(307);
     expect(res.headers.get("location")).toBe("https://shop.souledstore.com/");
+  });
+
+  it("preserves basePath '/calcart' on direct storefront requests without stripping it", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 404,
+      json: async () => ({ error: "Not found" }),
+    }) as unknown as typeof fetch;
+
+    const req = createRequest(
+      "https://caldimproducts.com/calcart/stores/artisan-store",
+      { host: "caldimproducts.com" },
+      { basePath: "/calcart" },
+    );
+    const res = await middleware(req);
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("x-middleware-rewrite")).toBeNull();
+    expect(res.headers.get("location")).toBeNull();
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        href: "https://caldimproducts.com/calcart/api/v1/domains/resolve?hostname=caldimproducts.com",
+      }),
+      expect.anything(),
+    );
+  });
+
+  it("preserves basePath '/calcart' when rewriting a custom domain storefront route", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        data: {
+          storeSlug: "artisan-store",
+          storeId: "store-999",
+          domain: "shop.artisanco.com",
+        },
+      }),
+    }) as unknown as typeof fetch;
+
+    const req = createRequest(
+      "https://shop.artisanco.com/calcart/products",
+      { host: "shop.artisanco.com" },
+      { basePath: "/calcart" },
+    );
+    const res = await middleware(req);
+    expect(res.headers.get("x-middleware-rewrite")).toBe(
+      "https://shop.artisanco.com/calcart/stores/artisan-store/products",
+    );
   });
 });

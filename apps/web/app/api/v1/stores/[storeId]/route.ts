@@ -11,6 +11,12 @@ import {
 
 const storeService = new StoreService();
 
+export const dynamic = "force-dynamic";
+
+const NO_STORE_HEADERS = {
+  "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+};
+
 interface RouteContext {
   params: Promise<{ storeId: string }>;
 }
@@ -31,7 +37,7 @@ export async function GET(req: Request, context: RouteContext) {
       auth.user.id,
     );
 
-    return apiSuccess(store, { requestId });
+    return apiSuccess(store, { requestId, headers: NO_STORE_HEADERS });
   } catch (error) {
     return handleApiError(error, requestId);
   }
@@ -55,7 +61,7 @@ export async function PATCH(req: Request, context: RouteContext) {
       validated,
     );
 
-    return apiSuccess(updated, { requestId });
+    return apiSuccess(updated, { requestId, headers: NO_STORE_HEADERS });
   } catch (error) {
     return handleApiError(error, requestId);
   }

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import type { StoreDetailDTO } from "@calcart/stores";
 import {
   Alert,
@@ -221,25 +222,25 @@ export function StoreForm({ onSuccess, onCancel }: StoreFormProps) {
             </div>
             <div>
               <code className="text-sm font-semibold text-primary font-mono">
-                /stores/{encodeURIComponent(createdStore.slug)}/products
+                /stores/{encodeURIComponent(createdStore.slug)}
               </code>
             </div>
           </div>
         </CardContent>
         <CardFooter className="border-t border-border/50 bg-muted/20 py-4 px-6 flex items-center gap-3 flex-wrap">
-          <a href="/merchant" className="btn btn-primary btn-md inline-flex items-center gap-1.5 text-xs">
+          <Link href="/merchant" className="btn btn-primary btn-md inline-flex items-center gap-1.5 text-xs">
             Go to Dashboard
             <ArrowRight className="h-3.5 w-3.5" />
-          </a>
-          <a
-            href={`/stores/${encodeURIComponent(createdStore.slug)}/products`}
+          </Link>
+          <Link
+            href={`/stores/${encodeURIComponent(createdStore.slug)}`}
             target="_blank"
             rel="noopener noreferrer"
             className="btn btn-outline btn-md inline-flex items-center gap-1.5 text-xs"
           >
             View Storefront
             <ExternalLink className="h-3.5 w-3.5" />
-          </a>
+          </Link>
           <Button variant="ghost" size="md" onClick={handleReset} className="text-xs">
             Create Another Store
           </Button>

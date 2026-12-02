@@ -108,9 +108,9 @@ export function ProductTable({
                 Add Product
               </Button>
             ) : (
-              <a href="/merchant/products/new" className="btn btn--primary btn--md inline-flex items-center gap-1.5">
+              <Link href="/merchant/products/new" className="btn btn--primary btn--md inline-flex items-center gap-1.5">
                 Add Product
-              </a>
+              </Link>
             )
           }
         />

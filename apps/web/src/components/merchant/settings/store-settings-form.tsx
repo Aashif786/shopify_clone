@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import Link from "next/link";
 import type { StoreDetailDTO } from "@calcart/stores";
 import {
   Alert,
@@ -344,15 +345,20 @@ export function StoreSettingsForm({
             {/* Storefront preview link */}
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground pt-1">
               <span>Storefront route:</span>
-              <a
-                href={`/calcart/stores/${encodeURIComponent(store.slug)}`}
+              <Link
+                href={`/stores/${encodeURIComponent(store.slug)}`}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 font-mono text-xs text-primary hover:underline"
               >
                 <code>/stores/{store.slug}</code>
                 <ExternalLink className="h-3 w-3" />
-              </a>
+              </Link>
+              {slugChanged && (
+                <span className="text-[11px] text-amber-600 dark:text-amber-400">
+                  (Save changes to switch link to /stores/{slugValue})
+                </span>
+              )}
             </div>
           </div>
 

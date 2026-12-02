@@ -31,6 +31,7 @@ export interface StoreContextValue {
   error: ApiClientError | Error | null;
   selectStore: (storeId: string) => void;
   refreshStores: (selectId?: string) => Promise<StoreSummary[]>;
+  updateStoreSummary: (updated: Partial<StoreSummary> & { id: string }) => void;
   clearActiveStore: () => void;
 }
 
@@ -94,7 +95,9 @@ export function StoreProvider({
       setIsLoading(true);
       setError(null);
       try {
-        const response = await apiClient.get<{ items: StoreSummary[] }>("/api/v1/stores");
+        const response = await apiClient.get<{ items: StoreSummary[] }>("/api/v1/stores", {
+          cache: "no-store",
+        });
         const list = response.items || [];
         setStores(list);
 
@@ -155,6 +158,15 @@ export function StoreProvider({
     [activeStoreId, stores, onStoreChange]
   );
 
+  const updateStoreSummary = useCallback(
+    (updated: Partial<StoreSummary> & { id: string }) => {
+      setStores((prev) =>
+        prev.map((s) => (s.id === updated.id ? { ...s, ...updated } : s)),
+      );
+    },
+    []
+  );
+
   const clearActiveStore = useCallback(() => {
     setActiveStoreId(null);
     removeSavedStoreId();
@@ -186,6 +198,7 @@ export function StoreProvider({
     error,
     selectStore,
     refreshStores,
+    updateStoreSummary,
     clearActiveStore,
   };
 
