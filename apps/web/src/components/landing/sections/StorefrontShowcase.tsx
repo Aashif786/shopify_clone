@@ -4,6 +4,7 @@ import React, {  useRef  } from "react";
 import { motion, useInView, useScroll, useTransform } from "framer-motion";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
+import { DEMO_STORE_PATH } from "../../../lib/demo-stores";
 
 const products = [
   {
@@ -163,7 +164,7 @@ export default function StorefrontShowcase() {
             </motion.div>
 
             <Link
-              href="/stores/souled-store"
+              href={DEMO_STORE_PATH}
               className="inline-flex items-center gap-2 px-6 py-3 rounded-full border border-[var(--border)] text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] hover:border-foreground/30 transition-all tracking-[-0.01em]"
             >
               <span>Explore live demo storefront</span>

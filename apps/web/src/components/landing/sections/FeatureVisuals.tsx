@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { motion } from "framer-motion";
+import { DEMO_STORE_SLUG, DEMO_STORE_NAME } from "../../../lib/demo-stores";
 import {
   Globe,
   Lock,
@@ -53,7 +54,7 @@ export function StorefrontPreviewVisual({ isHovered = false }: { isHovered?: boo
         {/* URL Pill */}
         <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--bg-secondary)] border border-[var(--border)] text-[11px] font-mono text-[var(--text-muted)]">
           <Lock size={10} className="text-emerald-400" />
-          <span>calcart.store/souled-store</span>
+          <span>calcart.store/{DEMO_STORE_SLUG}</span>
         </div>
 
         {/* Live Status Pill */}
@@ -72,7 +73,7 @@ export function StorefrontPreviewVisual({ isHovered = false }: { isHovered?: boo
               S
             </div>
             <span className="font-display font-semibold text-xs tracking-tight text-[var(--text-primary)]">
-              The Souled Store
+              {DEMO_STORE_NAME}
             </span>
           </div>
 
@@ -592,7 +593,7 @@ export function AnalyticsTelemetryVisual({ isHovered = false }: { isHovered?: bo
       <div className="pt-1 flex items-center justify-between text-[10px] font-mono text-[var(--text-muted)] border-t border-[var(--border)]/60">
         <span className="flex items-center gap-1.5">
           <Activity size={11} className="text-lime-400" />
-          Tenant: store_souled_store
+          Tenant: store_{DEMO_STORE_SLUG.replace(/-/g, "_")}
         </span>
         <span className="text-lime-500 font-medium">Sub-Second Updates</span>
       </div>

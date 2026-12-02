@@ -4,12 +4,13 @@ import React, {  useState, useEffect  } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Sun, Moon, Menu, X, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
+import { DEMO_STORE_PATH } from "../../lib/demo-stores";
 
 const STORAGE_KEY = "calcart-theme";
 
 const navLinks = [
   { label: "Platform", href: "#platform" },
-  { label: "Storefront", href: "/stores/souled-store" },
+  { label: "Storefront", href: DEMO_STORE_PATH },
   { label: "Operations", href: "#operations" },
   { label: "Growth", href: "#growth" },
 ];

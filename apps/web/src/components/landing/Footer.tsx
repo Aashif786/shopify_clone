@@ -1,12 +1,13 @@
 "use client";
 
 import React from "react";
+import { DEMO_STORE_PATH, DEMO_STORE_NAME, DEMO_STORE_2_SLUG, DEMO_STORE_2_NAME } from "../../lib/demo-stores";
 
 import Link from "next/link";
 
 const links = {
   Platform: [
-    { label: "Storefront", href: "/stores/souled-store" },
+    { label: "Storefront", href: DEMO_STORE_PATH },
     { label: "Products", href: "/merchant/products" },
     { label: "Inventory", href: "/merchant/inventory" },
     { label: "Orders", href: "/merchant/orders" },
@@ -19,9 +20,11 @@ const links = {
     { label: "Store Settings", href: "/merchant/stores" },
   ],
   Storefronts: [
-    { label: "Souled Store", href: "/stores/souled-store" },
-    { label: "Catalog Discovery", href: "/stores/souled-store/products" },
-    { label: "Artisan Store", href: "/stores/artisan-store" },
+    { label: DEMO_STORE_NAME, href: DEMO_STORE_PATH },
+    { label: "Catalog Discovery", href: `${DEMO_STORE_PATH}/products` },
+    ...(DEMO_STORE_2_SLUG
+      ? [{ label: DEMO_STORE_2_NAME, href: `/stores/${DEMO_STORE_2_SLUG}` }]
+      : []),
   ],
   Legal: [
     { label: "Privacy Policy", href: "#" },

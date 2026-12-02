@@ -4,6 +4,7 @@ import React, {  useRef  } from "react";
 import { motion, useInView, useScroll, useTransform } from "framer-motion";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
+import { DEMO_STORE_PATH } from "../../../lib/demo-stores";
 
 const floatingWords = ["Commerce", "Identity", "Growth", "Beauty", "Future", "Clarity"];
 
@@ -136,7 +137,7 @@ export default function FinalCTA() {
             <ArrowUpRight size={18} className="transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
           </Link>
           <Link
-            href="/stores/souled-store"
+            href={DEMO_STORE_PATH}
             className="inline-flex items-center gap-2 px-7 sm:px-8 py-4 sm:py-5 rounded-full border border-white/20 text-white/90 hover:text-white hover:border-white/40 font-sans font-medium text-sm sm:text-base tracking-normal transition-all duration-200 hover:scale-[1.02]"
           >
             Explore live demo store
