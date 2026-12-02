@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import {
   generateUuidV7,
   NotificationOutboxRepository,
@@ -73,7 +74,12 @@ async function runInTransaction<T>(
 
 export function generateReturnNumber(): string {
   const timestampPart = Date.now().toString(36).toUpperCase();
-  const randomPart = Math.floor(1000 + Math.random() * 9000);
+  // CSPRNG, 36^6 (~2.2 billion) values per millisecond. Return numbers are unique per
+  // store (return_requests_store_number_unique), so a collision would fail the request.
+  const randomPart = randomInt(0, 36 ** 6)
+    .toString(36)
+    .toUpperCase()
+    .padStart(6, "0");
   return `RET-${timestampPart}-${randomPart}`;
 }
 
