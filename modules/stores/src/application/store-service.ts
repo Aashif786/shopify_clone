@@ -381,6 +381,30 @@ export class StoreService {
     return toStoreDetailDTO(store);
   }
 
+  /**
+   * Reports whether `slug` can be used by the given store. A slug already held
+   * by this same store counts as available (no change).
+   */
+  async checkSlugAvailability(
+    db: Database,
+    storeId: string,
+    userId: string,
+    rawSlug: string,
+  ): Promise<{ slug: string; available: boolean; reason?: string }> {
+    await requireStoreAccess(db, storeId, userId, "admin");
+    const slug = normalizeSlug(rawSlug);
+    const errors = validateStoreInput({ name: "x", slug });
+    const slugError = errors.find((e) => e.field === "slug");
+    if (slugError) {
+      return { slug, available: false, reason: slugError.message };
+    }
+    const taken = await this.repo.findStoreBySlug(db, slug);
+    if (taken && taken.id !== storeId) {
+      return { slug, available: false, reason: "This URL is already in use" };
+    }
+    return { slug, available: true };
+  }
+
   async getStoreBySlug(db: Database, slug: string): Promise<StoreDetailDTO> {
     const normalized = normalizeSlug(slug);
     const store = await this.repo.findStoreBySlug(db, normalized);
@@ -446,8 +470,12 @@ export class StoreService {
   ): Promise<StoreDetailDTO> {
     await requireStoreAccess(db, storeId, userId, "admin");
 
+    const normalizedSlug =
+      input.slug !== undefined ? normalizeSlug(input.slug) : undefined;
+
     const validationErrors = validateStoreInput({
       name: input.name ?? "Valid Name",
+      slug: normalizedSlug,
       currency: input.currency?.toUpperCase(),
       locale: input.locale,
       timezone: input.timezone,
@@ -484,9 +512,21 @@ export class StoreService {
         }
       }
 
+      const slugChanged =
+        normalizedSlug !== undefined && normalizedSlug !== existing.slug;
+      if (slugChanged) {
+        const taken = await this.repo.findStoreBySlug(tx, normalizedSlug);
+        if (taken && taken.id !== storeId) {
+          throw new DuplicateStoreSlugError(normalizedSlug);
+        }
+      }
+
       const updateData: Partial<
-        Pick<Store, "name" | "currency" | "locale" | "timezone">
+        Pick<Store, "name" | "slug" | "currency" | "locale" | "timezone">
       > = {};
+      if (slugChanged) {
+        updateData.slug = normalizedSlug;
+      }
       if (input.name !== undefined) {
         updateData.name = input.name.trim();
       }
@@ -501,7 +541,22 @@ export class StoreService {
       }
 
       if (Object.keys(updateData).length > 0) {
-        await this.repo.updateStore(tx, storeId, updateData);
+        try {
+          await this.repo.updateStore(tx, storeId, updateData);
+        } catch (err) {
+          const pgErr = err as { code?: string };
+          if (slugChanged && pgErr.code === "23505") {
+            throw new DuplicateStoreSlugError(normalizedSlug);
+          }
+          throw err;
+        }
+        if (slugChanged) {
+          const platformDomain =
+            process.env.PLATFORM_DOMAIN?.trim() ||
+            process.env.NEXT_PUBLIC_PLATFORM_DOMAIN?.trim() ||
+            "calcart.com";
+          await this.repo.renameDefaultSubdomain(tx, storeId, normalizedSlug, platformDomain);
+        }
       }
 
       const settingsUpdate: {

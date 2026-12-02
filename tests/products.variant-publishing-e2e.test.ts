@@ -59,8 +59,8 @@ describe("Variant Publishing End-to-End Suite", { timeout: 30_000 }, () => {
 
     const expiresAt = new Date(Date.now() + 86400000);
     await db.query(
-      `INSERT INTO sessions (id, user_id, expires_at)
-       VALUES ($1, $2, $3)`,
+      `INSERT INTO sessions (id, user_id, expires_at, token_hash)
+       VALUES ($1, $2, $3, encode(sha256(convert_to($1::uuid::text, 'UTF8')), 'hex'))`,
       [sessionId, userId, expiresAt],
     );
 

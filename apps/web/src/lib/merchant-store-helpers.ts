@@ -216,6 +216,7 @@ export function formDataToStorePayload(data: StoreFormData): CreateStorePayload 
 
 export interface StoreSettingsFormData {
   name: string;
+  slug: string;
   currency: string;
   locale: string;
   timezone: string;
@@ -252,6 +253,7 @@ export function storeDetailToSettingsFormData(
 ): StoreSettingsFormData {
   return {
     name: store.name || "",
+    slug: store.slug || "",
     currency: store.currency || "USD",
     locale: store.locale || "en-US",
     timezone: store.timezone || "UTC",
@@ -277,6 +279,14 @@ export function validateStoreSettings(
     errors.name = "Store name is required";
   } else if (trimmedName.length > 100) {
     errors.name = "Store name must not exceed 100 characters";
+  }
+
+  const trimmedSlug = normalizeSlugInput(data.slug);
+  if (!trimmedSlug) {
+    errors.slug = "Store URL is required";
+  } else if (!isValidSlugFormat(trimmedSlug)) {
+    errors.slug =
+      "URL must be 3-63 characters and contain only lowercase letters, numbers, and hyphens";
   }
 
   const trimmedCurrency = data.currency.trim();
@@ -324,6 +334,7 @@ export function hasUnsavedSettingsChanges(
 ): boolean {
   return (
     current.name.trim() !== initial.name.trim() ||
+    normalizeSlugInput(current.slug) !== normalizeSlugInput(initial.slug) ||
     current.currency.trim().toUpperCase() !== initial.currency.trim().toUpperCase() ||
     current.locale.trim() !== initial.locale.trim() ||
     current.timezone.trim() !== initial.timezone.trim() ||
@@ -336,6 +347,7 @@ export function hasUnsavedSettingsChanges(
 
 export interface UpdateStorePayload {
   name?: string;
+  slug?: string;
   currency?: string;
   locale?: string;
   timezone?: string;
@@ -356,6 +368,10 @@ export function settingsFormDataToUpdatePayload(
 
   if (!initial || current.name.trim() !== initial.name.trim()) {
     payload.name = current.name.trim();
+  }
+
+  if (!initial || normalizeSlugInput(current.slug) !== normalizeSlugInput(initial.slug)) {
+    payload.slug = normalizeSlugInput(current.slug);
   }
 
   if (

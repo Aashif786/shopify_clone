@@ -457,6 +457,7 @@ export const createStoreValidator: Validator<CreateStoreRequestDto> = {
 
 export interface UpdateStoreRequestDto {
   name?: string;
+  slug?: string;
   currency?: string;
   locale?: string;
   timezone?: string;
@@ -492,6 +493,15 @@ export const updateStoreValidator: Validator<UpdateStoreRequestDto> = {
       }
     }
 
+
+    if (record.slug !== undefined) {
+      if (typeof record.slug !== "string" || !record.slug.trim()) {
+        errors.push({
+          field: "slug",
+          message: "Store slug must be a non-empty string",
+        });
+      }
+    }
 
     if (record.currency !== undefined) {
       if (

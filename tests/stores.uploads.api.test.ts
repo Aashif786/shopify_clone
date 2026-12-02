@@ -55,7 +55,7 @@ describe("Stores Uploads API & Storage (/api/v1/stores/[storeId]/uploads)", { ti
       [adminUserId, `admin-${Date.now()}@test.com`, "Admin User", "hash", "ACTIVE"]
     );
     await db.query(
-      `INSERT INTO sessions (id, user_id, expires_at) VALUES ($1, $2, NOW() + INTERVAL '1 day')`,
+      `INSERT INTO sessions (id, user_id, expires_at, token_hash) VALUES ($1, $2, NOW() + INTERVAL '1 day', encode(sha256(convert_to($1::uuid::text, 'UTF8')), 'hex'))`,
       [adminSessionId, adminUserId]
     );
     await db.query(
@@ -72,7 +72,7 @@ describe("Stores Uploads API & Storage (/api/v1/stores/[storeId]/uploads)", { ti
       [staffUserId, `staff-${Date.now()}@test.com`, "Staff User", "hash", "ACTIVE"]
     );
     await db.query(
-      `INSERT INTO sessions (id, user_id, expires_at) VALUES ($1, $2, NOW() + INTERVAL '1 day')`,
+      `INSERT INTO sessions (id, user_id, expires_at, token_hash) VALUES ($1, $2, NOW() + INTERVAL '1 day', encode(sha256(convert_to($1::uuid::text, 'UTF8')), 'hex'))`,
       [staffSessionId, staffUserId]
     );
     await db.query(

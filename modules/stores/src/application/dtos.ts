@@ -18,6 +18,7 @@ export interface CreateStoreInput {
 
 export interface UpdateStoreInput {
   name?: string;
+  slug?: string;
   currency?: string;
   locale?: string;
   timezone?: string;

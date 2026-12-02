@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import type { StoreDetailDTO } from "@calcart/stores";
 import {
   Alert,
@@ -31,6 +31,8 @@ import {
   COMMON_LOCALES,
   COMMON_TIMEZONES,
   hasUnsavedSettingsChanges,
+  isValidSlugFormat,
+  normalizeSlugInput,
   settingsFormDataToUpdatePayload,
   storeDetailToSettingsFormData,
   validateStoreSettings,
@@ -63,10 +65,47 @@ export function StoreSettingsForm({
     setApiError(null);
   }, [store.id, store.updatedAt]);
 
+  type SlugStatus =
+    | { state: "idle" }
+    | { state: "checking" }
+    | { state: "available" }
+    | { state: "unavailable"; reason: string };
+  const [slugStatus, setSlugStatus] = useState<SlugStatus>({ state: "idle" });
+  const slugCheckSeq = useRef(0);
+
   const isDraft = store.status === "DRAFT";
   const isArchived = store.status === "ARCHIVED";
   const isReadOnly = userRole === "staff" || isArchived;
   const isDirty = hasUnsavedSettingsChanges(formData, initialData);
+
+  const slugValue = normalizeSlugInput(formData.slug);
+  const slugChanged = slugValue !== normalizeSlugInput(initialData.slug);
+
+  // Debounced live uniqueness check
+  useEffect(() => {
+    if (!slugChanged || !isValidSlugFormat(slugValue)) {
+      setSlugStatus({ state: "idle" });
+      return;
+    }
+    const seq = ++slugCheckSeq.current;
+    setSlugStatus({ state: "checking" });
+    const timer = setTimeout(async () => {
+      try {
+        const res = await apiClient.get<{ available: boolean; reason?: string }>(
+          `/api/v1/stores/${store.id}/slug-availability?slug=${encodeURIComponent(slugValue)}`,
+        );
+        if (seq !== slugCheckSeq.current) return;
+        setSlugStatus(
+          res.available
+            ? { state: "available" }
+            : { state: "unavailable", reason: res.reason ?? "This URL is not available" },
+        );
+      } catch {
+        if (seq === slugCheckSeq.current) setSlugStatus({ state: "idle" });
+      }
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [slugValue, slugChanged, store.id]);
 
   const handleInputChange = (field: keyof StoreSettingsFormData, value: string) => {
     if (isReadOnly) return;
@@ -98,6 +137,9 @@ export function StoreSettingsForm({
 
     // Client-side validation
     const errors = validateStoreSettings(formData, store.status, initialData);
+    if (slugChanged && slugStatus.state === "unavailable") {
+      errors.slug = slugStatus.reason;
+    }
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
       return;
@@ -259,20 +301,43 @@ export function StoreSettingsForm({
                 />
               </FormField>
 
-              {/* Store Slug (Read-only) */}
+              {/* Store URL (editable, uniqueness-checked) */}
               <FormField
-                label="Storefront Slug & Handle"
+                label="Storefront URL"
                 htmlFor="settings-slug"
-                helperText="The unique store identifier in URLs. Once created, the slug cannot be modified."
+                required
+                error={fieldErrors.slug}
+                helperText={
+                  slugChanged
+                    ? "Changing this URL breaks the old storefront link and its subdomain immediately."
+                    : "Unique identifier used in your storefront URL."
+                }
               >
                 <Input
                   id="settings-slug"
                   name="slug"
-                  value={store.slug}
-                  readOnly
-                  disabled
-                  className="h-9 text-sm font-mono bg-muted/60 cursor-not-allowed text-muted-foreground"
+                  value={formData.slug}
+                  onChange={(e) => handleInputChange("slug", e.target.value)}
+                  onBlur={() =>
+                    setFormData((prev) => ({ ...prev, slug: normalizeSlugInput(prev.slug) }))
+                  }
+                  disabled={isReadOnly || isSaving}
+                  error={Boolean(fieldErrors.slug) || slugStatus.state === "unavailable"}
+                  maxLength={63}
+                  placeholder="my-store"
+                  className="h-9 text-sm font-mono"
                 />
+                {slugChanged && slugStatus.state === "checking" && (
+                  <p className="mt-1 text-xs text-muted-foreground">Checking availability…</p>
+                )}
+                {slugChanged && slugStatus.state === "available" && (
+                  <p className="mt-1 text-xs text-emerald-600 dark:text-emerald-400">
+                    /{slugValue} is available
+                  </p>
+                )}
+                {slugChanged && slugStatus.state === "unavailable" && (
+                  <p className="mt-1 text-xs text-destructive">{slugStatus.reason}</p>
+                )}
               </FormField>
             </div>
 
@@ -280,12 +345,12 @@ export function StoreSettingsForm({
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground pt-1">
               <span>Storefront route:</span>
               <a
-                href={`/storefront/${store.slug}`}
+                href={`/calcart/stores/${encodeURIComponent(store.slug)}`}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 font-mono text-xs text-primary hover:underline"
               >
-                <code>/storefront/{store.slug}</code>
+                <code>/stores/{store.slug}</code>
                 <ExternalLink className="h-3 w-3" />
               </a>
             </div>
@@ -517,7 +582,13 @@ export function StoreSettingsForm({
               variant="primary"
               size="sm"
               loading={isSaving}
-              disabled={isSaving || isReadOnly || !isDirty}
+              disabled={
+                isSaving ||
+                isReadOnly ||
+                !isDirty ||
+                slugStatus.state === "unavailable" ||
+                slugStatus.state === "checking"
+              }
               className="h-8 text-xs font-medium"
             >
               <Save className="h-3.5 w-3.5 mr-1.5" />

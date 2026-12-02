@@ -68,7 +68,7 @@ describe("Storefront customer profile and session handling", { timeout: 60_000 }
     );
     const expiresAt = options.expiresAt ?? new Date(Date.now() + 86_400_000);
     await db.query(
-      `INSERT INTO sessions (id, user_id, expires_at, revoked_at) VALUES ($1, $2, $3, $4)`,
+      `INSERT INTO sessions (id, user_id, expires_at, revoked_at, token_hash) VALUES ($1, $2, $3, $4, encode(sha256(convert_to($1::uuid::text, 'UTF8')), 'hex'))`,
       [sessionId, userId, expiresAt, options.revoked ? new Date() : null],
     );
     await customerService.resolveStoreCustomerForUser(db, storeId, {
@@ -136,7 +136,7 @@ describe("Storefront customer profile and session handling", { timeout: 60_000 }
     const b = await createStore("store-b");
     const { userId } = await createCustomerSession(a.storeId, a.slug);
     const sessionId = generateUuidV7();
-    await db.query(`INSERT INTO sessions (id, user_id, expires_at) VALUES ($1, $2, $3)`, [
+    await db.query(`INSERT INTO sessions (id, user_id, expires_at, token_hash) VALUES ($1, $2, $3, encode(sha256(convert_to($1::uuid::text, 'UTF8')), 'hex'))`, [
       sessionId,
       userId,
       new Date(Date.now() + 86_400_000),

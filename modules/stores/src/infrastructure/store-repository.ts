@@ -342,7 +342,7 @@ export class StoreRepository {
   async updateStore(
     client: DatabaseClient,
     id: string,
-    data: Partial<Pick<Store, "name" | "currency" | "locale" | "timezone">>,
+    data: Partial<Pick<Store, "name" | "slug" | "currency" | "locale" | "timezone">>,
   ): Promise<Store> {
     const updates: string[] = ["updated_at = NOW()"];
     const values: unknown[] = [id];
@@ -351,6 +351,10 @@ export class StoreRepository {
     if (data.name !== undefined) {
       updates.push(`name = $${paramIdx++}`);
       values.push(data.name);
+    }
+    if (data.slug !== undefined) {
+      updates.push(`slug = $${paramIdx++}`);
+      values.push(data.slug);
     }
     if (data.currency !== undefined) {
       updates.push(`currency = $${paramIdx++}`);
@@ -1083,6 +1087,29 @@ export class StoreRepository {
       [domainId, storeId],
     );
     return result.rows[0] ? mapStoreDomain(result.rows[0]) : null;
+  }
+
+  /**
+   * Re-points the store's default platform subdomain at a new slug.
+   * Creates the subdomain if the store does not have one yet.
+   */
+  async renameDefaultSubdomain(
+    client: DatabaseClient,
+    storeId: string,
+    slug: string,
+    platformDomain: string = "calcart.com",
+  ): Promise<void> {
+    const normalizedSlug = slug.toLowerCase().trim();
+    const fullDomain = `${normalizedSlug}.${platformDomain.toLowerCase().trim()}`;
+    const res = await client.query(
+      `UPDATE store_domains
+       SET domain = $2, subdomain = $3, updated_at = NOW()
+       WHERE store_id = $1 AND type = 'SUBDOMAIN'`,
+      [storeId, fullDomain, normalizedSlug],
+    );
+    if (!res.rowCount) {
+      await this.ensureDefaultSubdomain(client, storeId, normalizedSlug, platformDomain);
+    }
   }
 
   async ensureDefaultSubdomain(
