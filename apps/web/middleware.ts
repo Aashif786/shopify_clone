@@ -9,6 +9,12 @@ import {
 export const config = {
   matcher: [
     /*
+     * The app runs under basePath "/calcart", which Next prefixes onto every matcher.
+     * The catch-all below therefore needs "/calcart/<something>", so the bare root
+     * ("/calcart") must be listed explicitly or it is served without security headers.
+     */
+    "/",
+    /*
      * Match all request paths except for:
      * - _next/static (static files)
      * - _next/image (image optimization files)

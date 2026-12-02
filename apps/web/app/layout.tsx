@@ -46,8 +46,8 @@ export default async function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning className={cn("font-sans", geist.variable, manrope.variable, ibmPlexMono.variable)}>
       <head>
-        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: `(() => { try { const t = localStorage.getItem("calcart-theme") === "light" ? "light" : "dark"; document.documentElement.classList.add(t); } catch (_) { document.documentElement.classList.add("dark"); } })()` }} />
-        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: `(() => {
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: `(() => { try { const t = localStorage.getItem("calcart-theme") === "light" ? "light" : "dark"; document.documentElement.classList.add(t); } catch (_) { document.documentElement.classList.add("dark"); } })()` }} />
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: `(() => {
           // Automatic recovery for stale chunks after production deployments
           function reloadOnChunkFailure(message) {
             if (/Loading chunk [\\d]+ failed|ChunkLoadError|Failed to fetch dynamically imported module/i.test(message)) {
