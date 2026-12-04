@@ -41,11 +41,21 @@ export async function DELETE(req: Request, context: RouteContext) {
         storeId,
         ctx.auth!.user.id
       );
+      const supportEmail =
+        store.settings?.supportEmail?.trim() ||
+        store.settings?.contactEmail?.trim() ||
+        null;
       const emailService = getEmailService();
-      await emailService.sendStaffInvitationRevoked({
+      const sendResult = await emailService.sendStaffInvitationRevoked({
         to: revoked.email,
         storeName: store.name,
+        replyTo: supportEmail ?? undefined,
       });
+      if (!sendResult.success) {
+        console.error(
+          `[Stores:RevokeInvitation] Notification delivery failed: ${sendResult.error} (category: ${sendResult.errorCategory})`
+        );
+      }
     } catch (emailErr) {
       console.error("[Stores:RevokeInvitation] Notification delivery failed:", emailErr);
     }

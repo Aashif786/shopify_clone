@@ -43,6 +43,8 @@ export function AddMemberDialog({
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<"admin" | "staff">("staff");
   const [generatedLink, setGeneratedLink] = useState<string | null>(null);
+  const [emailDelivered, setEmailDelivered] = useState(true);
+  const [emailWarning, setEmailWarning] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   const [apiError, setApiError] = useState<string | null>(null);
@@ -54,6 +56,8 @@ export function AddMemberDialog({
     setInviteEmail("");
     setInviteRole("staff");
     setGeneratedLink(null);
+    setEmailDelivered(true);
+    setEmailWarning(null);
     setCopied(false);
     setApiError(null);
     setIsSubmitting(false);
@@ -110,13 +114,22 @@ export function AddMemberDialog({
 
   const handleInviteSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmitting || !inviteEmail.trim()) return;
+    if (isSubmitting) return;
+    if (!inviteEmail.trim()) {
+      setApiError("Please enter a valid staff email address.");
+      return;
+    }
 
     setApiError(null);
+    setEmailWarning(null);
     setIsSubmitting(true);
 
     try {
-      const res = await apiClient.post<{ invitationUrl?: string }>(
+      const res = await apiClient.post<{
+        invitationUrl?: string;
+        emailSent?: boolean;
+        emailError?: string;
+      }>(
         `/api/v1/stores/${storeId}/invitations`,
         {
           email: inviteEmail.trim(),
@@ -124,8 +137,21 @@ export function AddMemberDialog({
         }
       );
 
+      setEmailDelivered(res.emailSent !== false);
+      if (res.emailSent === false) {
+        setEmailWarning(
+          res.emailError || "The email provider could not deliver this invitation."
+        );
+      }
+
       if (res.invitationUrl) {
-        const fullUrl = `${window.location.origin}${res.invitationUrl}`;
+        const basePath =
+          typeof window !== "undefined" &&
+          window.location.pathname.startsWith("/calcart") &&
+          !res.invitationUrl.startsWith("/calcart")
+            ? "/calcart"
+            : "";
+        const fullUrl = `${window.location.origin}${basePath}${res.invitationUrl}`;
         setGeneratedLink(fullUrl);
       } else {
         setGeneratedLink("EMAIL_SENT");
@@ -251,9 +277,16 @@ export function AddMemberDialog({
         {mode === "invite" ? (
           generatedLink ? (
             <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
-              <Alert variant="success" title="Invitation Dispatched">
-                Invitation issued for <strong>{inviteEmail}</strong>. An email has been sent with instructions to join this store.
-              </Alert>
+              {emailDelivered ? (
+                <Alert variant="success" title="Invitation Dispatched">
+                  Invitation issued for <strong>{inviteEmail}</strong>. An email has been sent with instructions to join this store.
+                </Alert>
+              ) : (
+                <Alert variant="warning" title="Invitation Created — Email Not Delivered">
+                  Invitation was created for <strong>{inviteEmail}</strong>, but the invitation email could not be sent
+                  {emailWarning ? `: ${emailWarning}` : "."}
+                </Alert>
+              )}
 
               {generatedLink !== "EMAIL_SENT" && (
                 <div

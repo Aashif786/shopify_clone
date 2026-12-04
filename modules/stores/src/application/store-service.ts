@@ -436,8 +436,16 @@ export class StoreService {
     const settings = await this.repo.findStoreSettings(clientOrDb, storeId);
     const email =
       settings?.supportEmail?.trim() || settings?.contactEmail?.trim() || null;
+    const cleanedName = store.name.replace(/[\r\n\0]+/g, " ").trim();
+    const formattedFrom = email
+      ? cleanedName
+        ? /[(),.:;<>@[\]\\"]/.test(cleanedName)
+          ? `"${cleanedName.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}" <${email}>`
+          : `${cleanedName} <${email}>`
+        : email
+      : undefined;
     return {
-      from: email ? `${store.name} <${email}>` : undefined,
+      from: formattedFrom,
       replyTo: email ?? undefined,
       storeName: store.name,
       supportEmail: email,

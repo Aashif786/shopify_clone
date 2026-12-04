@@ -449,4 +449,37 @@ describe("API Client & Store Team End-to-End Integration", () => {
 
     vi.unstubAllGlobals();
   });
+
+  it("handles POST /api/v1/stores/[storeId]/invitations returning emailSent status", async () => {
+    const fetchSpy = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 201,
+      headers: new Headers({ "content-type": "application/json" }),
+      json: async () => ({
+        success: true,
+        data: {
+          invitation: {
+            id: "inv_1",
+            storeId: "store_alpha",
+            email: "colleague@example.com",
+            role: "staff",
+            status: "PENDING",
+          },
+          emailSent: false,
+          emailError: "Provider sandbox restriction",
+        },
+      }),
+    });
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const res = await mockApiClient.post<{ emailSent?: boolean; emailError?: string }>(
+      "/api/v1/stores/store_alpha/invitations",
+      { email: "colleague@example.com", role: "staff" },
+    );
+
+    expect(res.emailSent).toBe(false);
+    expect(res.emailError).toBe("Provider sandbox restriction");
+
+    vi.unstubAllGlobals();
+  });
 });

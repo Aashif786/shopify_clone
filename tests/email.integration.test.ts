@@ -456,15 +456,16 @@ describe("Transactional Email Integration & Delivery System", () => {
     });
 
     it("staff invitation flow dispatches invitation, acceptance, and revocation emails", async () => {
-      // 1. Create owner and store
+      // 1. Create owner and store with unverified contact/support email and punctuation in store name
       const owner = await register(db, {
         email: "store.boss@example.com",
         password: "Password123!",
         name: "Store Boss",
       });
       const store = await storeService.createStore(db, owner.user.id, {
-        name: "Nordic Apparel",
+        name: "Nordic Apparel, Co.",
         slug: "nordic-apparel",
+        contactEmail: "boss@unverified-domain.example",
       });
 
       emailService.clearCapturedEmails();
@@ -490,12 +491,15 @@ describe("Transactional Email Integration & Delivery System", () => {
       });
       const inviteJson = await inviteRes.json();
       expect(inviteRes.status).toBe(201);
+      expect(inviteJson.data.emailSent).toBe(true);
 
-      // 3. Verify staff invitation email was sent
+      // 3. Verify staff invitation email was sent via verified platform sender with replyTo
       const inviteEmail = emailService.getLastCapturedEmail();
       expect(inviteEmail?.templateName).toBe("staff_invitation");
       expect(inviteEmail?.to).toBe("colleague@example.com");
-      expect(inviteEmail?.subject).toContain("You've been invited to join Nordic Apparel");
+      expect(inviteEmail?.from).toBe("Cal Cart <notifications@calcart.com>");
+      expect(inviteEmail?.replyTo).toBe("boss@unverified-domain.example");
+      expect(inviteEmail?.subject).toContain("You've been invited to join Nordic Apparel, Co.");
       expect(inviteEmail?.html).toContain("Store Boss");
       expect(inviteEmail?.html).toContain("STAFF");
       expect(inviteEmail?.html).toContain("/merchant/invitations/accept?token=");

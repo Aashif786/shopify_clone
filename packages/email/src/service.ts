@@ -108,6 +108,107 @@ export function maskEmail(email: string | null | undefined): string {
 
 const maskEmailForLogging = maskEmail;
 
+const SIMPLE_EMAIL_REGEX = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
+const ANGLE_ADDRESS_REGEX = /^(.*?)<([^<>]+)>$/;
+
+function sanitizeHeaderText(value: string): string {
+  return value.replace(/[\r\n\0]+/g, " ").trim();
+}
+
+function redactSecrets(message: string): string {
+  return message.replace(/\bre_[A-Za-z0-9_-]{6,}\b/g, "re_***");
+}
+
+/**
+ * Formats an email sender (`Name <addr>` or `addr`) safely for RFC 5322 / Resend.
+ * Quotes the display name when it contains RFC 5322 special characters.
+ */
+export function formatSenderAddress(rawFrom: string): string {
+  const cleaned = sanitizeHeaderText(rawFrom);
+  const match = cleaned.match(ANGLE_ADDRESS_REGEX);
+  if (!match) {
+    return cleaned;
+  }
+
+  const rawDisplay = match[1]?.trim() ?? "";
+  const address = match[2]?.trim() ?? "";
+  if (!rawDisplay) {
+    return address;
+  }
+
+  const unquoted =
+    rawDisplay.startsWith('"') && rawDisplay.endsWith('"') && rawDisplay.length >= 2
+      ? rawDisplay.slice(1, -1).replace(/\\(["\\])/g, "$1").trim()
+      : rawDisplay;
+
+  if (!unquoted) {
+    return address;
+  }
+
+  if (/[(),.:;<>@[\]\\"]/.test(unquoted)) {
+    const escaped = unquoted.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+    return `"${escaped}" <${address}>`;
+  }
+
+  return `${unquoted} <${address}>`;
+}
+
+/**
+ * Sanitizes and validates a Reply-To address so malformed settings do not fail sends.
+ */
+export function sanitizeReplyToAddress(rawReplyTo?: string): string | undefined {
+  if (!rawReplyTo) return undefined;
+  const cleaned = sanitizeHeaderText(rawReplyTo);
+  if (!cleaned) return undefined;
+
+  const angleMatch = cleaned.match(ANGLE_ADDRESS_REGEX);
+  if (angleMatch) {
+    const address = angleMatch[2]?.trim() ?? "";
+    if (!SIMPLE_EMAIL_REGEX.test(address)) return undefined;
+    return formatSenderAddress(cleaned);
+  }
+
+  return SIMPLE_EMAIL_REGEX.test(cleaned) ? cleaned : undefined;
+}
+
+function isCustomSenderRejection(
+  fromAddress: string,
+  defaultFromAddress: string,
+  error?: { message?: string; name?: string } | null
+): boolean {
+  if (fromAddress === defaultFromAddress || !error) {
+    return false;
+  }
+  const message = error.message || "";
+  const name = error.name || "";
+  if (/api key/i.test(message)) {
+    return false;
+  }
+  if (/invalid recipient|missing recipient|invalid `to`|`to` field/i.test(message)) {
+    return false;
+  }
+  return (
+    name === "invalid_from_address" ||
+    /domain|verify|not verified|from address|from field|`from`|\bfrom\b|sender|not allowed|unauthorized/i.test(
+      message
+    )
+  );
+}
+
+interface ResendSendPayload {
+  from: string;
+  to: string[];
+  subject: string;
+  html: string;
+  text: string;
+  replyTo?: string;
+  attachments?: Array<{
+    filename: string;
+    content: Buffer | string;
+    content_type?: string;
+  }>;
+}
+
 export class EmailService {
   private readonly config: EmailConfig;
   private readonly resendClient?: Resend;
@@ -153,12 +254,73 @@ export class EmailService {
     this.capturedEmails = [];
   }
 
+  private async sendViaResendWithTimeout(payload: ResendSendPayload) {
+    let timeoutHandle: NodeJS.Timeout | undefined;
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      timeoutHandle = setTimeout(() => {
+        const timeoutErr = new Error(`Email provider timed out after ${this.config.timeoutMs}ms.`);
+        timeoutErr.name = "TimeoutError";
+        reject(timeoutErr);
+      }, this.config.timeoutMs);
+    });
+
+    try {
+      const sendPromise = this.resendClient!.emails.send(payload);
+      return await Promise.race([sendPromise, timeoutPromise]);
+    } finally {
+      clearTimeout(timeoutHandle);
+    }
+  }
+
+  private async dispatchFallbackWithDefaultSender(
+    payload: ResendSendPayload,
+    hadCustomReplyTo: boolean
+  ): Promise<{ success: true; messageId: string } | { success: false; error: string }> {
+    let fallbackResponse = await this.sendViaResendWithTimeout(payload);
+
+    // Resend defaults to 2 req/s; an immediate fallback after a rejected custom-sender call can hit 429
+    if (
+      (!fallbackResponse || fallbackResponse.error) &&
+      /rate limit|too many requests|429/i.test(fallbackResponse?.error?.message || "")
+    ) {
+      await new Promise((resolve) => setTimeout(resolve, 650));
+      fallbackResponse = await this.sendViaResendWithTimeout(payload);
+    }
+
+    // If a custom tenant replyTo field itself caused rejection, retry once with platform replyTo
+    if (
+      hadCustomReplyTo &&
+      (!fallbackResponse || fallbackResponse.error) &&
+      /reply_to|replyto|reply-to/i.test(fallbackResponse?.error?.message || "")
+    ) {
+      fallbackResponse = await this.sendViaResendWithTimeout({
+        ...payload,
+        replyTo: sanitizeReplyToAddress(this.config.replyToEmail),
+      });
+    }
+
+    if (fallbackResponse && !fallbackResponse.error && fallbackResponse.data?.id) {
+      return { success: true, messageId: fallbackResponse.data.id };
+    }
+
+    return {
+      success: false,
+      error: redactSecrets(
+        fallbackResponse?.error?.message || "Fallback delivery failed without a message ID"
+      ),
+    };
+  }
+
   /**
    * Core dispatch method. Dispatches through Resend SDK or captures in memory.
    */
   public async sendEmail(options: SendEmailOptions): Promise<EmailSendResult> {
-    const fromAddress = options.from || this.config.fromEmail;
-    const replyToAddress = options.replyTo || this.config.replyToEmail;
+    const defaultFromAddress = formatSenderAddress(this.config.fromEmail);
+    const fromAddress = options.from ? formatSenderAddress(options.from) : defaultFromAddress;
+    const customReplyTo = sanitizeReplyToAddress(options.replyTo);
+    const platformReplyTo = sanitizeReplyToAddress(this.config.replyToEmail);
+    const replyToAddress = customReplyTo ?? platformReplyTo;
+    const subject = sanitizeHeaderText(options.subject);
     const maskedTo = maskEmailForLogging(options.to);
 
     // 1. In Test or Development Mode (without live Resend credentials)
@@ -166,6 +328,7 @@ export class EmailService {
       const mockId = `sim_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
       const record: CapturedEmail = {
         ...options,
+        subject,
         from: fromAddress,
         replyTo: replyToAddress,
         id: mockId,
@@ -175,7 +338,7 @@ export class EmailService {
 
       if (this.config.mode === "development") {
         console.log(
-          `[EmailService:DevSimulation] Template: "${options.templateName || "custom"}" | To: ${maskedTo} | Subject: "${options.subject}"`
+          `[EmailService:DevSimulation] Template: "${options.templateName || "custom"}" | To: ${maskedTo} | Subject: "${subject}"`
         );
       }
 
@@ -187,102 +350,95 @@ export class EmailService {
     }
 
     // 2. Production Resend Delivery Mode
-    let timeoutHandle: NodeJS.Timeout | undefined;
-    const timeoutPromise = new Promise<never>((_, reject) => {
-      timeoutHandle = setTimeout(() => {
-        const timeoutErr = new Error(`Email provider timed out after ${this.config.timeoutMs}ms.`);
-        timeoutErr.name = "TimeoutError";
-        reject(timeoutErr);
-      }, this.config.timeoutMs);
-    });
+    const mappedAttachments = options.attachments?.map((att) => ({
+      filename: att.filename,
+      content: att.content,
+      content_type: att.contentType,
+    }));
 
     try {
-      try {
-        const sendPromise = this.resendClient.emails.send({
-          from: fromAddress,
-          to: [options.to],
-          subject: options.subject,
-          html: options.html,
-          text: options.text,
-          replyTo: replyToAddress,
-          attachments: options.attachments?.map((att) => ({
-            filename: att.filename,
-            content: att.content,
-            content_type: att.contentType,
-          })),
-        });
+      const response = await this.sendViaResendWithTimeout({
+        from: fromAddress,
+        to: [options.to],
+        subject,
+        html: options.html,
+        text: options.text,
+        replyTo: replyToAddress,
+        attachments: mappedAttachments,
+      });
 
-        const response = await Promise.race([sendPromise, timeoutPromise]);
-        clearTimeout(timeoutHandle);
+      if (!response || response.error) {
+        const primaryErrorMsg = redactSecrets(
+          response?.error?.message || "Unknown error from email provider"
+        );
+        let finalErrorMessage = primaryErrorMsg;
 
-        if (!response || response.error) {
-          const safeMessage = response?.error?.message || "Unknown error from email provider";
-
-          // If provider rejects custom sender domain because it is unverified, fall back to platform default sender while preserving replyTo
-          const isDomainUnverified =
-            fromAddress !== this.config.fromEmail &&
-            /domain|verify|not verified|from address|sender/i.test(safeMessage);
-
-          if (isDomainUnverified && this.resendClient) {
-            console.warn(
-              `[EmailService:Fallback] Custom sender '${fromAddress}' rejected by provider (${safeMessage}). Retrying with platform default sender '${this.config.fromEmail}' and replyTo '${replyToAddress}'.`
-            );
-            try {
-              const fallbackResponse = await this.resendClient.emails.send({
-                from: this.config.fromEmail,
+        // If provider rejects custom sender (unverified domain or invalid display format), fall back to platform default sender while preserving replyTo
+        if (
+          isCustomSenderRejection(fromAddress, defaultFromAddress, response?.error) &&
+          this.resendClient
+        ) {
+          console.warn(
+            `[EmailService:Fallback] Custom sender '${fromAddress}' rejected by provider (${primaryErrorMsg}). Retrying with platform default sender '${defaultFromAddress}' and replyTo '${replyToAddress}'.`
+          );
+          try {
+            const fallbackResult = await this.dispatchFallbackWithDefaultSender(
+              {
+                from: defaultFromAddress,
                 to: [options.to],
-                subject: options.subject,
+                subject,
                 html: options.html,
                 text: options.text,
                 replyTo: replyToAddress,
-                attachments: options.attachments?.map((att) => ({
-                  filename: att.filename,
-                  content: att.content,
-                  content_type: att.contentType,
-                })),
-              });
-              if (fallbackResponse?.data?.id) {
-                console.log(
-                  `[EmailService:Sent] Fallback delivered via platform default sender | ID: ${fallbackResponse.data.id}`
-                );
-                return {
-                  success: true,
-                  messageId: fallbackResponse.data.id,
-                  mode: "resend",
-                };
-              }
-            } catch (fallbackErr) {
-              console.error("[EmailService:FallbackError] Fallback send attempt failed:", fallbackErr);
+                attachments: mappedAttachments,
+              },
+              Boolean(customReplyTo && customReplyTo !== platformReplyTo)
+            );
+            if (fallbackResult.success) {
+              console.log(
+                `[EmailService:Sent] Fallback delivered via platform default sender | ID: ${fallbackResult.messageId}`
+              );
+              return {
+                success: true,
+                messageId: fallbackResult.messageId,
+                mode: "resend",
+              };
+            }
+            finalErrorMessage = fallbackResult.error;
+            console.error(
+              `[EmailService:FallbackError] Fallback delivery via '${defaultFromAddress}' failed: ${finalErrorMessage}`
+            );
+          } catch (fallbackErr) {
+            console.error("[EmailService:FallbackError] Fallback send attempt failed:", fallbackErr);
+            if (fallbackErr instanceof Error && fallbackErr.message) {
+              finalErrorMessage = redactSecrets(fallbackErr.message);
             }
           }
-
-          const categorized = categorizeEmailError(safeMessage);
-          console.error(
-            `[EmailService:Error] Delivery failed | Template: ${options.templateName || "custom"} | To: ${maskedTo} | Reason: ${safeMessage} | Category: ${categorized.category}`
-          );
-          return {
-            success: false,
-            error: safeMessage,
-            errorCategory: categorized.category,
-            isTransient: categorized.isTransient,
-            mode: "resend",
-          };
         }
 
-        const messageId = response.data?.id;
-        console.log(
-          `[EmailService:Sent] Provider accepted email | Template: ${options.templateName || "custom"} | To: ${maskedTo} | ID: ${messageId}`
+        const categorized = categorizeEmailError(finalErrorMessage);
+        console.error(
+          `[EmailService:Error] Delivery failed | Template: ${options.templateName || "custom"} | To: ${maskedTo} | Reason: ${finalErrorMessage} | Category: ${categorized.category}`
         );
-
         return {
-          success: true,
-          messageId,
+          success: false,
+          error: finalErrorMessage,
+          errorCategory: categorized.category,
+          isTransient: categorized.isTransient,
           mode: "resend",
         };
-      } catch (sendErr: unknown) {
-        clearTimeout(timeoutHandle);
-        throw sendErr;
       }
+
+      const messageId = response.data?.id;
+      console.log(
+        `[EmailService:Sent] Provider accepted email | Template: ${options.templateName || "custom"} | To: ${maskedTo} | ID: ${messageId}`
+      );
+
+      return {
+        success: true,
+        messageId,
+        mode: "resend",
+      };
     } catch (err: unknown) {
       const isTimeout =
         err instanceof Error &&
@@ -292,11 +448,13 @@ export class EmailService {
           err.message?.toLowerCase().includes("aborted"));
 
       const categorized = categorizeEmailError(err);
-      const safeErrorMessage = isTimeout
-        ? `Email provider timed out after ${this.config.timeoutMs}ms.`
-        : err instanceof Error
-        ? err.message
-        : "Failed to dispatch email via Resend.";
+      const safeErrorMessage = redactSecrets(
+        isTimeout
+          ? `Email provider timed out after ${this.config.timeoutMs}ms.`
+          : err instanceof Error
+          ? err.message
+          : "Failed to dispatch email via Resend."
+      );
 
       console.error(
         `[EmailService:Exception] Delivery exception | Template: ${options.templateName || "custom"} | To: ${maskedTo} | Error: ${safeErrorMessage} | Category: ${categorized.category}`
