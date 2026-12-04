@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowRight, Compass, Sparkles } from "lucide-react";
+import { pickResponsive, usePreviewDevice } from "../responsive";
 import type { StorefrontLandingSectionProps } from "../types";
 
 export interface EditorialSectionConfig {
@@ -21,6 +22,7 @@ export function EditorialSection({
   storeSlug,
   storeName,
 }: StorefrontLandingSectionProps) {
+  const previewDevice = usePreviewDevice();
   const cfg = (section.config || {}) as EditorialSectionConfig;
   const heading = cfg.heading || storeName || "Our story";
   const eyebrow = cfg.eyebrow || "Our Philosophy";
@@ -32,14 +34,17 @@ export function EditorialSection({
   const ctaLink = cfg.ctaLink || `/stores/${encodeURIComponent(storeSlug)}/about`;
   const resolvedCtaLink = ctaLink.startsWith("/") ? ctaLink : `/stores/${encodeURIComponent(storeSlug)}${ctaLink}`;
 
-  const imageOrder = imagePosition === "left" ? "lg:order-1" : "lg:order-2";
-  const textOrder = imagePosition === "left" ? "lg:order-2" : "lg:order-1";
+  const imageOrder = previewDevice === "mobile" || previewDevice === "tablet" ? "" : imagePosition === "left" ? "lg:order-1" : "lg:order-2";
+  const textOrder = previewDevice === "mobile" || previewDevice === "tablet" ? "" : imagePosition === "left" ? "lg:order-2" : "lg:order-1";
+  const secPad = pickResponsive(previewDevice, "px-3", "px-6", "px-3 sm:px-6 lg:px-10 xl:px-14 2xl:px-20");
+  const gridCols = pickResponsive(previewDevice, "grid-cols-1 gap-6", "grid-cols-1 gap-8", "grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14");
+  const colSpan = pickResponsive(previewDevice, "", "", "lg:col-span-6");
 
   return (
-    <section className="storefront-editorial w-full px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-center">
+    <section className={`storefront-editorial w-full min-w-0 ${secPad}`}>
+      <div className={`grid ${gridCols} items-center`}>
         {/* Text Column */}
-        <div className={`lg:col-span-6 space-y-6 ${textOrder}`}>
+        <div className={`${colSpan} min-w-0 space-y-5 sm:space-y-6 ${textOrder}`}>
           <div className="space-y-2">
             <span className="text-xs font-bold uppercase tracking-wider text-[var(--landing-primary)] inline-flex items-center gap-1.5">
               <Compass className="w-3.5 h-3.5" />
@@ -73,7 +78,7 @@ export function EditorialSection({
         </div>
 
         {/* Image Column */}
-        <div className={`lg:col-span-6 ${imageOrder}`}>
+        <div className={`${colSpan} min-w-0 ${imageOrder}`}>
           <div className="relative aspect-4/3 sm:aspect-16/10 rounded-none overflow-hidden border border-[var(--landing-border)] bg-[var(--landing-surface)]">
             {imageUrl ? (
               <img

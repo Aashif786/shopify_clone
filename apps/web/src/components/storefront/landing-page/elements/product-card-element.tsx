@@ -45,8 +45,8 @@ export function ProductCardElement({
 
   return (
     <div
-      className="w-full max-w-sm mx-auto"
-      style={{ maxWidth: style.maxWidth || "360px" }}
+      className="w-full min-w-0 max-w-sm mx-auto"
+      style={{ maxWidth: style.maxWidth ? `min(100%, ${style.maxWidth})` : "min(100%, 360px)" }}
     >
       <ProductCard
         product={product}

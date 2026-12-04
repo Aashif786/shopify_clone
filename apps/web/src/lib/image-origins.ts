@@ -322,3 +322,26 @@ export function validateSafeImageUrl(rawUrl: string): ImageSafetyCheckResult {
 export function isSafeImageUrl(rawUrl: string): boolean {
   return validateSafeImageUrl(rawUrl).ok;
 }
+
+/**
+ * Resolves a first-party upload URL (`/api/...` or `/uploads/...`) against Next.js `basePath`
+ * (`/calcart`) when running in a browser served under `/calcart`, while keeping SSR and stored
+ * database URLs portable.
+ */
+export function resolveFirstPartyAssetUrl(rawUrl: string): string {
+  const trimmed = typeof rawUrl === "string" ? rawUrl.trim() : "";
+  if (!trimmed || !trimmed.startsWith("/") || trimmed.startsWith("//")) {
+    return trimmed;
+  }
+  if (trimmed.startsWith("/calcart/")) {
+    return trimmed;
+  }
+  if (
+    typeof window !== "undefined" &&
+    window.location.pathname.startsWith("/calcart") &&
+    (trimmed.startsWith("/api/") || trimmed.startsWith("/uploads/"))
+  ) {
+    return `/calcart${trimmed}`;
+  }
+  return trimmed;
+}

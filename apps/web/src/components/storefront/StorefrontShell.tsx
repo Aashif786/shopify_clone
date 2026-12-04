@@ -18,6 +18,7 @@ import {
   useStorefrontThemeRoot,
 } from "./storefront-theme-root";
 import { FontLoader } from "./landing-page/font-loader";
+import { usePreviewDevice } from "./landing-page/responsive";
 import type { LandingPageTheme } from "@calcart/stores/landing-page";
 
 export interface StorefrontNavLink {
@@ -103,6 +104,31 @@ export function StorefrontShell({
 
   const [indexOpen, setIndexOpen] = useState(false);
   const [rootEl, setRootEl] = useState<HTMLDivElement | null>(null);
+  const previewDevice = usePreviewDevice();
+  const isSimulatedMobile = previewDevice === "mobile";
+  const isSimulatedCompact = previewDevice === "mobile" || previewDevice === "tablet";
+
+  const menuTriggerClass = isSimulatedCompact
+    ? `${iconButton} inline-flex -ml-2`
+    : `${iconButton} inline-flex -ml-2 lg:hidden`;
+  const desktopNavClass = isSimulatedCompact
+    ? "storefront-nav hidden items-center gap-7"
+    : "storefront-nav hidden items-center gap-7 lg:flex";
+  const secondaryActionClass = isSimulatedMobile
+    ? `${iconButton} relative hidden`
+    : `${iconButton} relative hidden sm:inline-flex`;
+  const accountActionClass = isSimulatedMobile
+    ? `${iconButton} hidden`
+    : `${iconButton} hidden sm:inline-flex`;
+  const currencyWrapClass = isSimulatedMobile ? "hidden" : "hidden md:block";
+  const cartIconMobileClass = isSimulatedMobile ? "" : "sm:hidden";
+  const cartLabelDesktopClass = isSimulatedMobile ? "hidden" : "hidden sm:inline";
+  const headerGridClass = isSimulatedCompact
+    ? "at-container grid h-[var(--at-header-h)] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2"
+    : "at-container grid h-[var(--at-header-h)] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 lg:grid-cols-[1fr_auto_1fr] lg:gap-4";
+  const inlineHeaderClass = isSimulatedCompact
+    ? "at-container flex h-[var(--at-header-h)] items-center gap-2"
+    : "at-container flex h-[var(--at-header-h)] items-center gap-2 sm:gap-4 lg:gap-8";
 
   const utilityLinks: StorefrontNavLink[] = storeSlug
     ? [
@@ -172,11 +198,11 @@ export function StorefrontShell({
         role="banner"
       >
         {inlineHeader ? (
-          <div className="at-container flex h-[var(--at-header-h)] items-center gap-2 sm:gap-4 lg:gap-8">
+          <div className={inlineHeaderClass}>
             <button
               type="button"
               onClick={() => setIndexOpen(true)}
-              className={`${iconButton} inline-flex -ml-2 lg:hidden`}
+              className={menuTriggerClass}
               aria-label="Open navigation menu"
               aria-expanded={indexOpen}
               aria-haspopup="dialog"
@@ -191,7 +217,7 @@ export function StorefrontShell({
             </div>
 
             <nav
-              className="storefront-nav hidden items-center gap-7 lg:flex"
+              className={desktopNavClass}
               aria-label="Storefront Navigation"
             >
               {navLinks.map((link) => (
@@ -222,7 +248,7 @@ export function StorefrontShell({
               {storeSlug && (
                 <Link
                   href={`/stores/${storeSlug}/wishlist`}
-                  className={`${iconButton} relative hidden sm:inline-flex`}
+                  className={secondaryActionClass}
                   aria-label={wishlistCount > 0 ? `Wishlist with ${wishlistCount} items` : "Wishlist"}
                   title="Wishlist"
                 >
@@ -238,7 +264,7 @@ export function StorefrontShell({
               {storeSlug && (
                 <Link
                   href={`/stores/${storeSlug}/account`}
-                  className={`${iconButton} hidden sm:inline-flex`}
+                  className={accountActionClass}
                   aria-label="Customer Account"
                   title="Account"
                 >
@@ -246,7 +272,7 @@ export function StorefrontShell({
                 </Link>
               )}
 
-              <div className="hidden md:block">
+              <div className={currencyWrapClass}>
                 <CurrencySelector />
               </div>
 
@@ -261,8 +287,8 @@ export function StorefrontShell({
                 data-testid="storefront-cart-button"
                 className="storefront-cart-btn at-press inline-flex h-10 min-w-10 shrink-0 items-center justify-center gap-1.5 px-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:px-3"
               >
-                <ShoppingBag size={19} strokeWidth={1.5} aria-hidden="true" className="sm:hidden" />
-                <span className="hidden sm:inline">Cart</span>
+                <ShoppingBag size={19} strokeWidth={1.5} aria-hidden="true" className={cartIconMobileClass} />
+                <span className={cartLabelDesktopClass}>Cart</span>
                 {effectiveCount > 0 && (
                   <span
                     key={effectiveCount}
@@ -276,13 +302,13 @@ export function StorefrontShell({
             </div>
           </div>
         ) : (
-        <div className="at-container grid h-[var(--at-header-h)] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 lg:grid-cols-[1fr_auto_1fr] lg:gap-4">
+        <div className={headerGridClass}>
           {/* Left: index button below lg, inline navigation from lg */}
           <div className="flex items-center">
             <button
               type="button"
               onClick={() => setIndexOpen(true)}
-              className={`${iconButton} inline-flex -ml-2 lg:hidden`}
+              className={menuTriggerClass}
               aria-label="Open navigation menu"
               aria-expanded={indexOpen}
               aria-haspopup="dialog"
@@ -291,7 +317,7 @@ export function StorefrontShell({
             </button>
 
             <nav
-              className="storefront-nav hidden items-center gap-7 lg:flex"
+              className={desktopNavClass}
               aria-label="Storefront Navigation"
             >
               {navLinks.map((link) => (
@@ -330,7 +356,7 @@ export function StorefrontShell({
             {storeSlug && (
               <Link
                 href={`/stores/${storeSlug}/wishlist`}
-                className={`${iconButton} relative hidden sm:inline-flex`}
+                className={secondaryActionClass}
                 aria-label={wishlistCount > 0 ? `Wishlist with ${wishlistCount} items` : "Wishlist"}
                 title="Wishlist"
               >
@@ -346,7 +372,7 @@ export function StorefrontShell({
             {storeSlug && (
               <Link
                 href={`/stores/${storeSlug}/account`}
-                className={`${iconButton} hidden sm:inline-flex`}
+                className={accountActionClass}
                 aria-label="Customer Account"
                 title="Account"
               >
@@ -354,7 +380,7 @@ export function StorefrontShell({
               </Link>
             )}
 
-            <div className="hidden md:block">
+            <div className={currencyWrapClass}>
               <CurrencySelector />
             </div>
 
@@ -369,8 +395,8 @@ export function StorefrontShell({
               data-testid="storefront-cart-button"
               className="storefront-cart-btn at-press inline-flex h-10 min-w-10 shrink-0 items-center justify-center gap-1.5 px-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:px-3"
             >
-              <ShoppingBag size={19} strokeWidth={1.5} aria-hidden="true" className="sm:hidden" />
-              <span className="hidden sm:inline">Cart</span>
+              <ShoppingBag size={19} strokeWidth={1.5} aria-hidden="true" className={cartIconMobileClass} />
+              <span className={cartLabelDesktopClass}>Cart</span>
               {effectiveCount > 0 && (
                 <span
                   key={effectiveCount}

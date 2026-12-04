@@ -208,7 +208,12 @@ export class ApiClient {
     }
 
     const headers = new Headers(options.headers);
-    if (!headers.has("Content-Type") && options.body && typeof options.body === "string") {
+    const isFormData =
+      typeof FormData !== "undefined" && options.body instanceof FormData;
+    if (isFormData) {
+      // Allow the runtime to set Content-Type with the proper multipart boundary.
+      headers.delete("Content-Type");
+    } else if (!headers.has("Content-Type") && options.body && typeof options.body === "string") {
       headers.set("Content-Type", "application/json");
     }
     if (options.storeId && !headers.has("x-store-id")) {
@@ -305,6 +310,24 @@ export class ApiClient {
     }
   }
 
+  private serializeBody(data: unknown): BodyInit | undefined {
+    if (data === undefined) {
+      return undefined;
+    }
+    if (
+      typeof data === "string" ||
+      (typeof FormData !== "undefined" && data instanceof FormData) ||
+      (typeof URLSearchParams !== "undefined" && data instanceof URLSearchParams) ||
+      (typeof Blob !== "undefined" && data instanceof Blob) ||
+      data instanceof ArrayBuffer ||
+      ArrayBuffer.isView(data) ||
+      (typeof ReadableStream !== "undefined" && data instanceof ReadableStream)
+    ) {
+      return data as BodyInit;
+    }
+    return JSON.stringify(data);
+  }
+
   // Convenience methods
   get<T>(endpoint: string, options?: Omit<RequestOptions, "method" | "body">): Promise<T> {
     return this.request<T>(endpoint, { ...options, method: "GET" });
@@ -314,7 +337,7 @@ export class ApiClient {
     return this.request<T>(endpoint, {
       ...options,
       method: "POST",
-      body: data !== undefined ? JSON.stringify(data) : undefined,
+      body: this.serializeBody(data),
     });
   }
 
@@ -322,7 +345,7 @@ export class ApiClient {
     return this.request<T>(endpoint, {
       ...options,
       method: "PUT",
-      body: data !== undefined ? JSON.stringify(data) : undefined,
+      body: this.serializeBody(data),
     });
   }
 
@@ -330,7 +353,7 @@ export class ApiClient {
     return this.request<T>(endpoint, {
       ...options,
       method: "PATCH",
-      body: data !== undefined ? JSON.stringify(data) : undefined,
+      body: this.serializeBody(data),
     });
   }
 

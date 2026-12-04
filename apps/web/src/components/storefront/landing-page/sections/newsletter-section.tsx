@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { CheckCircle2, Mail, Send, Loader2, AlertCircle } from "lucide-react";
+import { pickResponsive, usePreviewDevice } from "../responsive";
 import type { StorefrontLandingSectionProps } from "../types";
 
 export interface NewsletterSectionConfig {
@@ -17,6 +18,7 @@ export function NewsletterSection({
   storeSlug,
   isPreview,
 }: StorefrontLandingSectionProps) {
+  const previewDevice = usePreviewDevice();
   const [email, setEmail] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -68,9 +70,14 @@ export function NewsletterSection({
     }
   };
 
+  const secPad = pickResponsive(previewDevice, "px-3", "px-6", "px-3 sm:px-6 lg:px-10 xl:px-14 2xl:px-20");
+  const cardPad = pickResponsive(previewDevice, "p-5", "p-10", "p-6 sm:p-12");
+  const formLayout = pickResponsive(previewDevice, "flex-col", "flex-row", "flex-col sm:flex-row");
+  const btnWidth = pickResponsive(previewDevice, "w-full", "w-auto", "w-full sm:w-auto");
+
   return (
-    <section className="storefront-newsletter w-full px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24">
-      <div className="relative overflow-hidden rounded-none border border-[var(--landing-border)] bg-[var(--landing-surface)] p-8 sm:p-12 text-center space-y-6">
+    <section className={`storefront-newsletter w-full min-w-0 ${secPad}`}>
+      <div className={`relative overflow-hidden rounded-none border border-[var(--landing-border)] bg-[var(--landing-surface)] ${cardPad} text-center space-y-6`}>
         {/* Ambient Top Glow */}
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-64 h-32 bg-[var(--landing-primary)]/15 rounded-full blur-3xl pointer-events-none" />
 
@@ -94,7 +101,7 @@ export function NewsletterSection({
         ) : (
           <form
             onSubmit={handleSubmit}
-            className="flex flex-col sm:flex-row items-center gap-3 max-w-md mx-auto relative z-10"
+            className={`flex ${formLayout} items-center gap-3 max-w-md mx-auto relative z-10`}
             noValidate
           >
             <input
@@ -113,7 +120,7 @@ export function NewsletterSection({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full sm:w-auto px-6 py-3 rounded-none bg-[var(--landing-primary)] text-[var(--landing-button-text)] font-semibold text-sm hover:opacity-90 transition-all active:scale-95 shrink-0 disabled:opacity-50 inline-flex items-center justify-center gap-2 shadow-md cursor-pointer"
+              className={`${btnWidth} px-6 py-3 rounded-none bg-[var(--landing-primary)] text-[var(--landing-button-text)] font-semibold text-sm hover:opacity-90 transition-all active:scale-95 shrink-0 disabled:opacity-50 inline-flex items-center justify-center gap-2 shadow-md cursor-pointer`}
             >
               <span>{buttonText}</span>
               {isSubmitting ? (

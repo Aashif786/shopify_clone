@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, Copy, Tag } from "lucide-react";
+import { pickResponsive, usePreviewDevice } from "../responsive";
 import type { StorefrontLandingSectionProps } from "../types";
 
 export interface PromotionalBannerSectionConfig {
@@ -17,7 +18,9 @@ export function PromotionalBannerSection({
   section,
   storeSlug,
 }: StorefrontLandingSectionProps) {
+  const previewDevice = usePreviewDevice();
   const [copied, setCopied] = useState(false);
+  const stackOnMobile = section.layout?.stackOnMobile ?? true;
   const cfg = (section.config || {}) as PromotionalBannerSectionConfig;
   const bannerText = cfg.bannerText?.trim() || "";
   const highlightCode = cfg.highlightCode?.trim() || "";
@@ -43,10 +46,24 @@ export function PromotionalBannerSection({
 
   const resolvedLink = link.startsWith("/") ? link : `/stores/${encodeURIComponent(storeSlug)}${link}`;
 
+  const secPad = pickResponsive(previewDevice, "px-3", "px-6", "px-3 sm:px-6 lg:px-10 xl:px-14 2xl:px-20");
+  const outerDir = pickResponsive(
+    previewDevice,
+    stackOnMobile ? "flex-col" : "flex-row flex-wrap",
+    "flex-row",
+    stackOnMobile ? "flex-col md:flex-row" : "flex-row flex-wrap",
+  );
+  const innerDir = pickResponsive(
+    previewDevice,
+    stackOnMobile ? "flex-col text-center" : "flex-row text-left",
+    "flex-row text-left",
+    stackOnMobile ? "flex-col sm:flex-row text-center sm:text-left" : "flex-row text-left",
+  );
+
   return (
-    <section className="storefront-promo w-full px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24">
+    <section className={`storefront-promo w-full min-w-0 ${secPad}`}>
       <div
-        className={`relative overflow-hidden rounded-none border border-[var(--landing-border)] px-6 py-6 sm:px-8 sm:py-8 flex flex-col md:flex-row items-center justify-between gap-6 transition-all duration-300 ${
+        className={`relative overflow-hidden rounded-none border border-[var(--landing-border)] px-4 py-5 sm:px-8 sm:py-8 flex ${outerDir} items-center justify-between gap-4 sm:gap-6 transition-all duration-300 ${
           style === "accent"
             ? "bg-[var(--landing-surface)]"
             : style === "gradient"
@@ -57,7 +74,7 @@ export function PromotionalBannerSection({
         {/* Decorative corner accent */}
         <div className="absolute top-0 right-0 w-32 h-32 bg-[var(--landing-primary)]/10 rounded-full blur-2xl pointer-events-none -mr-10 -mt-10" />
 
-        <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left z-10">
+        <div className={`flex ${innerDir} items-center gap-3 sm:gap-4 z-10 min-w-0`}>
           {badgeText && (
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-[var(--landing-primary)] text-[var(--landing-button-text)] shrink-0">
               <Tag className="w-3 h-3" />

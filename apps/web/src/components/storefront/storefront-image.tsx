@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, type ReactNode } from "react";
-import { isSafeImageUrl } from "../../lib/image-origins";
+import { isSafeImageUrl, resolveFirstPartyAssetUrl } from "../../lib/image-origins";
 
 export interface StorefrontImageProps {
   src: string;
@@ -46,7 +46,7 @@ export function StorefrontImage({
 
   return (
     <img
-      src={finalSrc}
+      src={resolveFirstPartyAssetUrl(finalSrc)}
       alt={alt}
       className={className}
       loading={loading}

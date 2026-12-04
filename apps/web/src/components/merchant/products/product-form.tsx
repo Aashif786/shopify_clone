@@ -54,6 +54,7 @@ import {
 import { apiClient, ApiClientError } from "../../../lib/api-client";
 import { useStore } from "../../../context/store-context";
 import { ImageUploadDropzone, type UploadedMediaItem } from "./image-upload-dropzone";
+import { resolveFirstPartyAssetUrl } from "../../../lib/image-origins";
 import { Switch } from "../../ui/switch";
 import { formatGrams, parseGrams } from "../../../lib/merchant-shipping-helpers";
 import {
@@ -1730,7 +1731,7 @@ export function ProductForm({
                       >
                         <div className="aspect-square w-full bg-muted/30 overflow-hidden relative">
                           <img
-                            src={item.url}
+                            src={resolveFirstPartyAssetUrl(item.url)}
                             alt={item.altText || `Product image ${index + 1}`}
                             className="w-full h-full object-cover transition-transform group-hover:scale-105"
                             onError={(e) => {

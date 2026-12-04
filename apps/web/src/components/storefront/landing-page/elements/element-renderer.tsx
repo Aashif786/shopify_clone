@@ -12,7 +12,11 @@ import {
   getElementMotion,
   resolveIntensity,
 } from "../motion";
-import { getResponsiveVisibilityClasses } from "../responsive";
+import {
+  getResponsiveVisibilityClasses,
+  usePreviewDevice,
+  useRowMobileBehavior,
+} from "../responsive";
 
 // Content Elements
 import { HeadingElement } from "./heading-element";
@@ -80,6 +84,8 @@ export function ElementRenderer({
   sectionId,
 }: ElementRendererProps) {
   const shouldReduceMotion = useReducedMotion();
+  const previewDevice = usePreviewDevice();
+  const rowMobileBehavior = useRowMobileBehavior();
   const def = ELEMENT_REGISTRY[element.type];
   const style = element.style || {};
   const responsive = element.responsive || {};
@@ -156,15 +162,6 @@ export function ElementRenderer({
     xl: "pb-10",
   };
 
-  const widthMap: Record<string, string> = {
-    auto: "w-auto",
-    full: "w-full",
-    half: "w-full md:w-1/2 md:max-w-[50%]",
-    third: "w-full md:w-1/3 md:max-w-[33.333%]",
-    two_thirds: "w-full md:w-2/3 md:max-w-[66.666%]",
-    custom: "",
-  };
-
   const selfAlignMap: Record<string, string> = {
     auto: "",
     start: "self-start mr-auto",
@@ -190,7 +187,68 @@ export function ElementRenderer({
   const buttonIsFull =
     (element.content as Record<string, unknown>)?.isFullWidth === true ||
     style.width === "full";
-  const defaultWidth = isButton ? (buttonIsFull ? "w-full" : "w-auto") : "w-full";
+  const defaultWidth = isButton
+    ? buttonIsFull
+      ? "w-full"
+      : "w-auto"
+    : rowMobileBehavior === "keep-row"
+      ? "flex-1 min-w-0"
+      : "w-full";
+
+  const widthMap: Record<string, string> = (() => {
+    if (previewDevice === "mobile") {
+      if (rowMobileBehavior === "keep-row") {
+        return {
+          auto: "w-auto",
+          full: "flex-1 min-w-0",
+          half: "w-[calc(50%-0.5rem)] min-w-0",
+          third: "w-[calc(33.333%-0.5rem)] min-w-0",
+          two_thirds: "w-[calc(66.666%-0.5rem)] min-w-0",
+          custom: "",
+        };
+      }
+      return {
+        auto: isButton ? "w-auto" : "w-full",
+        full: "w-full",
+        half: "w-full",
+        third: "w-full",
+        two_thirds: "w-full",
+        custom: "w-full",
+      };
+    }
+
+    if (previewDevice === "tablet") {
+      return {
+        auto: "w-auto",
+        full: "w-full",
+        half: "w-1/2 max-w-[50%]",
+        third: "w-1/3 max-w-[33.333%]",
+        two_thirds: "w-2/3 max-w-[66.666%]",
+        custom: "",
+      };
+    }
+
+    if (rowMobileBehavior === "keep-row") {
+      return {
+        auto: "w-auto",
+        full: "flex-1 min-w-0 md:w-full",
+        half: "w-[calc(50%-0.5rem)] md:w-1/2 md:max-w-[50%]",
+        third: "w-[calc(33.333%-0.5rem)] md:w-1/3 md:max-w-[33.333%]",
+        two_thirds: "w-[calc(66.666%-0.5rem)] md:w-2/3 md:max-w-[66.666%]",
+        custom: "",
+      };
+    }
+
+    return {
+      auto: "w-auto",
+      full: "w-full",
+      half: "w-full md:w-1/2 md:max-w-[50%]",
+      third: "w-full md:w-1/3 md:max-w-[33.333%]",
+      two_thirds: "w-full md:w-2/3 md:max-w-[66.666%]",
+      custom: "",
+    };
+  })();
+
   const widthClass = style.width ? widthMap[style.width] || defaultWidth : defaultWidth;
 
   // Responsive hide CSS (standardized across sections and elements)
@@ -461,7 +519,7 @@ export function ElementRenderer({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className={`relative transition-all duration-150 ${widthClass} ${selfAlignClass} ${mtClass} ${mbClass} ${ptClass} ${pbClass} ${responsiveClasses} ${
+      className={`relative min-w-0 max-w-full transition-all duration-150 ${widthClass} ${selfAlignClass} ${mtClass} ${mbClass} ${ptClass} ${pbClass} ${responsiveClasses} ${
         isPreview
           ? `cursor-grab active:cursor-grabbing group/elem rounded-lg select-none ${
               isDragging ? "opacity-35 scale-[0.98] ring-2 ring-primary ring-dashed pointer-events-none" : ""
@@ -473,7 +531,14 @@ export function ElementRenderer({
           : ""
       } ${!element.isVisible && isPreview ? "opacity-50 border border-dashed border-amber-500/50" : ""}`}
       style={{
-        width: style.width === "custom" && style.customWidth ? style.customWidth : undefined,
+        width:
+          previewDevice !== "mobile" && style.width === "custom" && style.customWidth
+            ? style.customWidth
+            : undefined,
+        maxWidth:
+          style.width === "custom" && style.customWidth
+            ? "100%"
+            : undefined,
       }}
     >
       {/* Editor Badge on Element Hover/Select */}
@@ -544,12 +609,12 @@ export function ElementRenderer({
           // settings; ordinary re-renders never replay the reveal.
           key={`anim-${anim?.preset}-${anim?.duration}-${anim?.delay}-${joinStagger ? "s" : ""}`}
           {...motionProps}
-          className="w-full"
+          className="w-full min-w-0"
         >
           <StaggerRevealContext.Provider value={false}>{renderInner()}</StaggerRevealContext.Provider>
         </motion.div>
       ) : (
-        <div className="w-full"><StaggerRevealContext.Provider value={false}>{renderInner()}</StaggerRevealContext.Provider></div>
+        <div className="w-full min-w-0"><StaggerRevealContext.Provider value={false}>{renderInner()}</StaggerRevealContext.Provider></div>
       )}
     </div>
   );

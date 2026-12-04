@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowUpRight, Flame, Sparkles } from "lucide-react";
+import { pickResponsive, usePreviewDevice } from "../responsive";
 import type { StorefrontLandingSectionProps } from "../types";
 
 interface SecondaryCardItem {
@@ -28,6 +29,7 @@ export function AsymmetricShowcaseSection({
   section,
   storeSlug,
 }: StorefrontLandingSectionProps) {
+  const previewDevice = usePreviewDevice();
   const cfg = (section.config || {}) as AsymmetricShowcaseSectionConfig;
   const heading = cfg.heading || "Featured Spotlights";
   const subtitle = cfg.subtitle || "Handpicked pieces designed to make a statement";
@@ -63,8 +65,13 @@ export function AsymmetricShowcaseSection({
     ? spotlightLink
     : `/stores/${encodeURIComponent(storeSlug)}${spotlightLink}`;
 
+  const secPad = pickResponsive(previewDevice, "px-3", "px-6", "px-3 sm:px-6 lg:px-10 xl:px-14 2xl:px-20");
+  const outerGrid = pickResponsive(previewDevice, "grid-cols-1", "grid-cols-1", "grid-cols-1 lg:grid-cols-12");
+  const primarySpan = pickResponsive(previewDevice, "", "", "lg:col-span-7");
+  const secondarySpan = pickResponsive(previewDevice, "", "", "lg:col-span-5");
+
   return (
-    <section className="storefront-asymmetric w-full px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24 space-y-8">
+    <section className={`storefront-asymmetric w-full min-w-0 ${secPad} space-y-6 sm:space-y-8`}>
       <div className="space-y-1 pb-4 border-b border-[var(--landing-border)]">
         <span className="text-xs font-bold uppercase tracking-wider text-[var(--landing-primary)] inline-flex items-center gap-1.5">
           <Flame className="w-3.5 h-3.5" />
@@ -78,9 +85,9 @@ export function AsymmetricShowcaseSection({
         )}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+      <div className={`grid ${outerGrid} gap-6 items-stretch`}>
         {/* Large Primary Spotlight Card (7 cols) */}
-        <div className="lg:col-span-7">
+        <div className={`${primarySpan} min-w-0`}>
           <Link
             href={resolvedSpotlightLink}
             className="group relative flex flex-col justify-end h-full min-h-[360px] sm:min-h-[440px] rounded-none overflow-hidden border border-[var(--landing-border)] bg-[var(--landing-surface)] p-6 sm:p-8 transition-all duration-300 hover:border-[var(--landing-primary)]/60 hover:shadow-2xl"
@@ -118,7 +125,7 @@ export function AsymmetricShowcaseSection({
         </div>
 
         {/* Secondary Stacked Cards (5 cols) */}
-        <div className="lg:col-span-5 flex flex-col gap-6">
+        <div className={`${secondarySpan} min-w-0 flex flex-col gap-6`}>
           {secondaryCards.slice(0, 2).map((card: SecondaryCardItem, idx: number) => {
             const cardLink = card.link?.startsWith("/")
               ? card.link

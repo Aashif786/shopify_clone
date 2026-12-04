@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import type { PageElement } from "@calcart/stores/landing-page";
+import { resolveFirstPartyAssetUrl } from "@/lib/image-origins";
 
 interface ImageElementProps {
   element: PageElement;
@@ -70,7 +71,7 @@ export function ImageElement({ element, storeSlug, isPreview = false }: ImageEle
       } shadow-md border border-border/40 group`}
     >
       <img
-        src={imageUrl}
+        src={resolveFirstPartyAssetUrl(imageUrl)}
         alt={alt}
         className={`w-full h-full object-${fit} transition-transform duration-500 group-hover:scale-[1.02]`}
         loading="lazy"

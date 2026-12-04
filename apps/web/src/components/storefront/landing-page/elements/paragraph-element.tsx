@@ -73,14 +73,14 @@ export function ParagraphElement({
 
   return (
     <div
-      className={`w-full ${alignClass} ${marginClass}`}
-      style={{ maxWidth: style.maxWidth || undefined }}
+      className={`w-full min-w-0 max-w-full ${alignClass} ${marginClass}`}
+      style={{ maxWidth: style.maxWidth ? `min(100%, ${style.maxWidth})` : undefined }}
     >
       <p
         contentEditable={isPreview && isSelected}
         suppressContentEditableWarning={true}
         onBlur={handleBlur}
-        className={`${sizeClass} ${lineClass} opacity-85 transition-colors duration-150 ${
+        className={`${sizeClass} ${lineClass} break-words [overflow-wrap:break-word] opacity-85 transition-colors duration-150 ${
           isPreview && isSelected ? "outline-none ring-1 ring-primary/40 rounded-xs px-1 cursor-text" : ""
         }`}
         style={{

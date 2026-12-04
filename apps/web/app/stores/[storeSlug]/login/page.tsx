@@ -3,6 +3,7 @@
 import Link from "next/link";
 import React, { Suspense, use, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { Eye, EyeOff } from "lucide-react";
 import {
   Alert,
   Button,
@@ -43,6 +44,7 @@ function CustomerLoginForm({ storeSlug }: { storeSlug: string }) {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -122,17 +124,32 @@ function CustomerLoginForm({ storeSlug }: { storeSlug: string }) {
                     htmlFor="customer-password"
                     required
                   >
-                    <Input
-                      id="customer-password"
-                      type="password"
-                      name="password"
-                      autoComplete="current-password"
-                      placeholder="••••••••"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      disabled={isSubmitting}
-                      required
-                    />
+                    <div className="relative">
+                      <Input
+                        id="customer-password"
+                        type={showPassword ? "text" : "password"}
+                        name="password"
+                        autoComplete="current-password"
+                        placeholder="••••••••"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        disabled={isSubmitting}
+                        required
+                        className="pr-10"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        aria-label={showPassword ? "Hide password" : "Show password"}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {showPassword ? (
+                          <EyeOff className="h-4 w-4" aria-hidden="true" />
+                        ) : (
+                          <Eye className="h-4 w-4" aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
                     <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "var(--space-1)" }}>
                       <Link
                         href={`/stores/${storeSlug}/forgot-password`}

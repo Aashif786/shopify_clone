@@ -2,6 +2,7 @@
 
 import React from "react";
 import { Check, ShieldCheck, Sparkles, Star, Truck, Heart } from "lucide-react";
+import { pickResponsive, usePreviewDevice } from "../responsive";
 import type { StorefrontLandingSectionProps } from "../types";
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -35,7 +36,9 @@ export interface TestimonialsSectionConfig {
 export function TestimonialsSection({
   section,
 }: StorefrontLandingSectionProps) {
+  const previewDevice = usePreviewDevice();
   const cfg = (section.config || {}) as TestimonialsSectionConfig;
+  const stackOnMobile = section.layout?.stackOnMobile ?? true;
   const heading = cfg.heading || "Why customers choose us";
   const subtitle = cfg.subtitle || "";
 
@@ -45,11 +48,30 @@ export function TestimonialsSection({
 
   if (badges.length === 0 && items.length === 0) return null;
 
+  const badgeGrid = pickResponsive(
+    previewDevice,
+    stackOnMobile ? "grid-cols-1" : "grid-cols-2",
+    "grid-cols-2",
+    stackOnMobile ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4" : "grid-cols-2 lg:grid-cols-4",
+  );
+  const reviewGrid = pickResponsive(
+    previewDevice,
+    stackOnMobile ? "grid-cols-1" : "grid-cols-2",
+    "grid-cols-2",
+    stackOnMobile ? "grid-cols-1 md:grid-cols-3" : "grid-cols-2 md:grid-cols-3",
+  );
+  const secPad = pickResponsive(
+    previewDevice,
+    "px-3",
+    "px-6",
+    "px-3 sm:px-6 lg:px-10 xl:px-14 2xl:px-20",
+  );
+
   return (
-    <section className="storefront-testimonials w-full px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24 space-y-12">
+    <section className={`storefront-testimonials w-full min-w-0 ${secPad} space-y-10 sm:space-y-12`}>
       {/* Trust Badges Bar */}
       {badges.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 p-6 sm:p-8 rounded-none border border-[var(--landing-border)] bg-[var(--landing-surface)]/60">
+        <div className={`grid ${badgeGrid} gap-5 sm:gap-6 p-4 sm:p-8 rounded-none border border-[var(--landing-border)] bg-[var(--landing-surface)]/60`}>
           {(badges as TrustBadgeItem[]).map((b: TrustBadgeItem, idx: number) => {
             const IconComponent = ICON_MAP[b.icon] || Sparkles;
             return (
@@ -83,7 +105,7 @@ export function TestimonialsSection({
             )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className={`grid ${reviewGrid} gap-6`}>
             {(items as ReviewItem[]).map((rev: ReviewItem, idx: number) => {
               const rating = Math.min(Math.max(Number(rev.rating) || 0, 0), 5);
               return (

@@ -9,6 +9,12 @@ import type {
 import type { ProductSummaryDTO } from "@calcart/products";
 import { ElementRenderer } from "./element-renderer";
 import { ElementSelectionContext } from "../motion";
+import {
+  RowStackingContext,
+  SectionStackingContext,
+  pickResponsive,
+  usePreviewDevice,
+} from "../responsive";
 import { Plus } from "lucide-react";
 
 export interface SectionElementsLayoutProps {
@@ -49,25 +55,61 @@ export function SectionElementsLayout({
 }: SectionElementsLayoutProps) {
   const elements = section.elements || [];
   const layout = section.layout || { mode: "auto", containerWidth: "standard", gap: "md" };
+  const stackOnMobile = layout.stackOnMobile ?? true;
+  const previewDevice = usePreviewDevice();
   const [isBottomDropOver, setIsBottomDropOver] = React.useState(false);
 
-  // Container width classes
-  const widthClasses: Record<string, string> = {
-    standard: "w-full max-w-[1536px] 2xl:max-w-[1720px] mx-auto px-4 sm:px-8 lg:px-12",
-    narrow: "w-full max-w-5xl mx-auto px-4 sm:px-6",
-    wide: "w-full max-w-[1800px] 2xl:max-w-[1920px] mx-auto px-4 sm:px-8 lg:px-12",
-    fullwidth: "w-full px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24",
-  };
+  // Container width classes (compact single-layer padding on mobile so content is not squeezed)
+  const widthClasses: Record<string, string> = pickResponsive(
+    previewDevice,
+    {
+      standard: "w-full px-3",
+      narrow: "w-full px-3",
+      wide: "w-full px-3",
+      fullwidth: "w-full px-3",
+    },
+    {
+      standard: "w-full max-w-[1536px] mx-auto px-6",
+      narrow: "w-full max-w-5xl mx-auto px-5",
+      wide: "w-full max-w-[1800px] mx-auto px-6",
+      fullwidth: "w-full px-6",
+    },
+    {
+      standard: "w-full max-w-[1536px] 2xl:max-w-[1720px] mx-auto px-3 sm:px-6 lg:px-10",
+      narrow: "w-full max-w-5xl mx-auto px-3 sm:px-6",
+      wide: "w-full max-w-[1800px] 2xl:max-w-[1920px] mx-auto px-3 sm:px-6 lg:px-10",
+      fullwidth: "w-full px-3 sm:px-6 lg:px-10 xl:px-14 2xl:px-20",
+    },
+  );
 
   // Gap classes
-  const gapClasses: Record<string, string> = {
-    none: "gap-0",
-    xs: "gap-2",
-    sm: "gap-4",
-    md: "gap-6 sm:gap-8",
-    lg: "gap-8 sm:gap-12",
-    xl: "gap-12 sm:gap-16",
-  };
+  const gapClasses: Record<string, string> = pickResponsive(
+    previewDevice,
+    {
+      none: "gap-0",
+      xs: "gap-2",
+      sm: "gap-3",
+      md: "gap-4",
+      lg: "gap-6",
+      xl: "gap-8",
+    },
+    {
+      none: "gap-0",
+      xs: "gap-2",
+      sm: "gap-4",
+      md: "gap-6",
+      lg: "gap-8",
+      xl: "gap-10",
+    },
+    {
+      none: "gap-0",
+      xs: "gap-2",
+      sm: "gap-4",
+      md: "gap-6 sm:gap-8",
+      lg: "gap-8 sm:gap-12",
+      xl: "gap-12 sm:gap-16",
+    },
+  );
 
   const containerWidthClass = widthClasses[layout.containerWidth || "standard"] || widthClasses.standard;
   const gapClass = gapClasses[layout.gap || "md"] || gapClasses.md;
@@ -85,6 +127,59 @@ export function SectionElementsLayout({
     center: "items-center",
     bottom: "items-end",
     stretch: "items-stretch",
+  };
+
+  const mdVAlignClasses: Record<string, string> = {
+    top: "md:items-start",
+    center: "md:items-center",
+    bottom: "md:items-end",
+    stretch: "md:items-stretch",
+  };
+
+  const ratioSplit = (ratio: string): string => {
+    if (previewDevice === "mobile") {
+      if (stackOnMobile) return "grid-cols-1";
+      const keepMap: Record<string, string> = {
+        "50_50": "grid-cols-2",
+        "60_40": "grid-cols-[3fr_2fr]",
+        "40_60": "grid-cols-[2fr_3fr]",
+        "70_30": "grid-cols-[7fr_3fr]",
+        "30_70": "grid-cols-[3fr_7fr]",
+        "33_33_33": "grid-cols-3",
+      };
+      return keepMap[ratio] || "grid-cols-2";
+    }
+    if (previewDevice === "tablet") {
+      const tabMap: Record<string, string> = {
+        "50_50": "grid-cols-2",
+        "60_40": "grid-cols-[3fr_2fr]",
+        "40_60": "grid-cols-[2fr_3fr]",
+        "70_30": "grid-cols-[7fr_3fr]",
+        "30_70": "grid-cols-[3fr_7fr]",
+        "33_33_33": "grid-cols-3",
+      };
+      return tabMap[ratio] || "grid-cols-2";
+    }
+    if (!stackOnMobile) {
+      const alwaysMap: Record<string, string> = {
+        "50_50": "grid-cols-2",
+        "60_40": "grid-cols-[3fr_2fr]",
+        "40_60": "grid-cols-[2fr_3fr]",
+        "70_30": "grid-cols-[7fr_3fr]",
+        "30_70": "grid-cols-[3fr_7fr]",
+        "33_33_33": "grid-cols-3",
+      };
+      return alwaysMap[ratio] || "grid-cols-2";
+    }
+    const desktopMap: Record<string, string> = {
+      "50_50": "grid-cols-1 md:grid-cols-2",
+      "60_40": "grid-cols-1 md:grid-cols-[3fr_2fr]",
+      "40_60": "grid-cols-1 md:grid-cols-[2fr_3fr]",
+      "70_30": "grid-cols-1 md:grid-cols-[7fr_3fr]",
+      "30_70": "grid-cols-1 md:grid-cols-[3fr_7fr]",
+      "33_33_33": "grid-cols-1 md:grid-cols-3",
+    };
+    return desktopMap[ratio] || "grid-cols-1 md:grid-cols-2";
   };
 
   // Empty State Dropzone
@@ -197,6 +292,26 @@ export function SectionElementsLayout({
     });
   };
 
+  const renderElement = (el: PageElement) => (
+    <ElementRenderer
+      key={el.id}
+      element={el}
+      storeSlug={storeSlug}
+      storeName={storeName}
+      storeCurrency={storeCurrency}
+      products={products}
+      collections={collections}
+      isPreview={isPreview}
+      isSelected={isPreview && selectedElementId === el.id}
+      onSelect={(elemId) => onSelectElement?.(section.id, elemId)}
+      onOpenAddElement={onOpenAddElement}
+      onMoveElement={onMoveElement}
+      onUpdateElement={onUpdateElement}
+      theme={theme}
+      sectionId={section.id}
+    />
+  );
+
   // Layout mode implementation
   const renderLayoutContent = () => {
     switch (layout.mode) {
@@ -211,23 +326,25 @@ export function SectionElementsLayout({
           const mediaIsFirst = firstMediaIdx !== -1 && firstContentIdx !== -1 && firstMediaIdx < firstContentIdx;
 
           const ratio = layout.columnsRatio || "50_50";
-          const ratioClasses: Record<string, string> = {
-            "50_50": "grid-cols-1 md:grid-cols-2",
-            "60_40": "grid-cols-1 md:grid-cols-[3fr_2fr]",
-            "40_60": "grid-cols-1 md:grid-cols-[2fr_3fr]",
-            "70_30": "grid-cols-1 md:grid-cols-[7fr_3fr]",
-            "30_70": "grid-cols-1 md:grid-cols-[3fr_7fr]",
-            "33_33_33": "grid-cols-1 md:grid-cols-3",
-          };
-
           const vAlignClass = vAlignClasses[layout.verticalAlignment || "center"] || "items-center";
+
+          const contentOrderClass = layout.reverseOnMobile
+            ? previewDevice === "mobile"
+              ? "order-2"
+              : "order-2 md:order-none"
+            : "";
+          const mediaOrderClass = layout.reverseOnMobile
+            ? previewDevice === "mobile"
+              ? "order-1"
+              : "order-1 md:order-none"
+            : "";
 
           const contentCol = (
             <div
               key="content-col"
-              className={`flex flex-col w-full ${gapClass} ${
+              className={`flex flex-col w-full min-w-0 ${gapClass} ${
                 hAlignClasses[layout.horizontalAlignment || "left"] || "items-start"
-              } ${layout.reverseOnMobile ? "order-2 md:order-none" : ""}`}
+              } ${contentOrderClass}`}
             >
               {renderElementsGrouped(contentElements)}
             </div>
@@ -236,35 +353,15 @@ export function SectionElementsLayout({
           const mediaCol = (
             <div
               key="media-col"
-              className={`flex flex-col w-full justify-center items-center ${
-                layout.reverseOnMobile ? "order-1 md:order-none" : ""
-              }`}
+              className={`flex flex-col w-full min-w-0 justify-center items-center ${mediaOrderClass}`}
             >
-              {mediaElements.map((el) => (
-                <ElementRenderer
-                  key={el.id}
-                  element={el}
-                  storeSlug={storeSlug}
-                  storeName={storeName}
-                  storeCurrency={storeCurrency}
-                  products={products}
-                  collections={collections}
-                  isPreview={isPreview}
-                  isSelected={isPreview && selectedElementId === el.id}
-                  onSelect={(elemId) => onSelectElement?.(section.id, elemId)}
-                  onOpenAddElement={onOpenAddElement}
-                  onMoveElement={onMoveElement}
-                  onUpdateElement={onUpdateElement}
-                  theme={theme}
-                  sectionId={section.id}
-                />
-              ))}
+              {mediaElements.map(renderElement)}
             </div>
           );
 
           return (
             <div
-              className={`w-full grid ${ratioClasses[ratio] || "grid-cols-1 md:grid-cols-2"} ${gapClass} ${vAlignClass}`}
+              className={`w-full grid ${ratioSplit(ratio)} ${gapClass} ${vAlignClass}`}
             >
               {mediaIsFirst ? [mediaCol, contentCol] : [contentCol, mediaCol]}
             </div>
@@ -279,6 +376,48 @@ export function SectionElementsLayout({
           const getColSpan = (width?: string, alignSelf?: string) => {
             const isCenter = alignSelf === "center";
             const isEnd = alignSelf === "end";
+
+            if (previewDevice === "mobile") {
+              if (!stackOnMobile) {
+                if (width === "half") return "col-span-6";
+                if (width === "third") return "col-span-4";
+                if (width === "two_thirds") return "col-span-8";
+                if (width === "auto") return "col-auto";
+              }
+              return "col-span-12";
+            }
+
+            if (previewDevice === "tablet") {
+              switch (width) {
+                case "half":
+                  return isCenter ? "col-span-6 col-start-4" : isEnd ? "col-span-6 col-start-7" : "col-span-6";
+                case "third":
+                  return isCenter ? "col-span-4 col-start-5" : isEnd ? "col-span-4 col-start-9" : "col-span-4";
+                case "two_thirds":
+                  return isCenter ? "col-span-8 col-start-3" : isEnd ? "col-span-8 col-start-5" : "col-span-8";
+                case "auto":
+                  return "col-auto";
+                case "full":
+                default:
+                  return "col-span-12";
+              }
+            }
+
+            if (!stackOnMobile) {
+              switch (width) {
+                case "half":
+                  return isCenter ? "col-span-6 col-start-4" : isEnd ? "col-span-6 col-start-7" : "col-span-6";
+                case "third":
+                  return isCenter ? "col-span-4 col-start-5" : isEnd ? "col-span-4 col-start-9" : "col-span-4";
+                case "two_thirds":
+                  return isCenter ? "col-span-8 col-start-3" : isEnd ? "col-span-8 col-start-5" : "col-span-8";
+                case "auto":
+                  return "col-auto";
+                case "full":
+                default:
+                  return "col-span-12";
+              }
+            }
 
             switch (width) {
               case "half":
@@ -308,7 +447,7 @@ export function SectionElementsLayout({
               }`}
             >
               {elements.map((el) => (
-                <div key={el.id} className={getColSpan(el.style?.width, el.style?.alignSelf)}>
+                <div key={el.id} className={`min-w-0 ${getColSpan(el.style?.width, el.style?.alignSelf)}`}>
                   <ElementRenderer
                     element={{
                       ...el,
@@ -340,7 +479,7 @@ export function SectionElementsLayout({
         // Case 3: Default clean vertical flow
         return (
           <div
-            className={`flex flex-col w-full ${gapClass} ${
+            className={`flex flex-col w-full min-w-0 ${gapClass} ${
               hAlignClasses[layout.horizontalAlignment || "left"] || "items-start"
             }`}
           >
@@ -349,48 +488,40 @@ export function SectionElementsLayout({
         );
       }
 
-      case "row":
+      case "row": {
+        const rowDirClass =
+          previewDevice === "mobile"
+            ? stackOnMobile
+              ? "flex-col items-stretch"
+              : "flex-row"
+            : previewDevice === "tablet"
+              ? "flex-row"
+              : stackOnMobile
+                ? `flex-col md:flex-row items-stretch ${mdVAlignClasses[layout.verticalAlignment || "center"] || "md:items-center"}`
+                : `flex-row ${vAlignClasses[layout.verticalAlignment || "center"] || "items-center"}`;
+        const rowVAlign =
+          previewDevice === "mobile"
+            ? stackOnMobile
+              ? ""
+              : vAlignClasses[layout.verticalAlignment || "center"] || ""
+            : previewDevice === "tablet"
+              ? vAlignClasses[layout.verticalAlignment || "center"] || ""
+              : "";
         return (
-          <div
-            className={`flex flex-wrap ${gapClass} ${
-              layout.stackOnMobile ? "flex-col md:flex-row" : "flex-row"
-            } ${hAlignClasses[layout.horizontalAlignment || "left"] || ""} ${
-              vAlignClasses[layout.verticalAlignment || "center"] || ""
-            }`}
-          >
-            {elements.map((el) => (
-              <ElementRenderer
-                key={el.id}
-                element={el}
-                storeSlug={storeSlug}
-                storeName={storeName}
-                storeCurrency={storeCurrency}
-                products={products}
-                collections={collections}
-                isPreview={isPreview}
-                isSelected={isPreview && selectedElementId === el.id}
-                onSelect={(elemId) => onSelectElement?.(section.id, elemId)}
-                onOpenAddElement={onOpenAddElement}
-                onMoveElement={onMoveElement}
-                onUpdateElement={onUpdateElement}
-                theme={theme}
-                sectionId={section.id}
-              />
-            ))}
-          </div>
+          <RowStackingContext.Provider value={stackOnMobile ? "stack-column" : "keep-row"}>
+            <div
+              className={`flex flex-wrap w-full min-w-0 ${gapClass} ${rowDirClass} ${
+                hAlignClasses[layout.horizontalAlignment || "left"] || ""
+              } ${rowVAlign}`}
+            >
+              {elements.map(renderElement)}
+            </div>
+          </RowStackingContext.Provider>
         );
+      }
 
       case "columns-2": {
         const ratio = layout.columnsRatio || "50_50";
-        const ratioClasses: Record<string, string> = {
-          "50_50": "grid-cols-1 md:grid-cols-2",
-          "60_40": "grid-cols-1 md:grid-cols-[3fr_2fr]",
-          "40_60": "grid-cols-1 md:grid-cols-[2fr_3fr]",
-          "70_30": "grid-cols-1 md:grid-cols-[7fr_3fr]",
-          "30_70": "grid-cols-1 md:grid-cols-[3fr_7fr]",
-          "33_33_33": "grid-cols-1 md:grid-cols-3",
-        };
-
         const mediaElements = elements.filter((el) => el.type === "image" || el.type === "video");
         const contentElements = elements.filter((el) => el.type !== "image" && el.type !== "video");
 
@@ -399,12 +530,23 @@ export function SectionElementsLayout({
           const firstContentIdx = elements.findIndex((el) => el.type !== "image" && el.type !== "video");
           const mediaIsFirst = firstMediaIdx !== -1 && firstContentIdx !== -1 && firstMediaIdx < firstContentIdx;
 
+          const contentOrderClass = layout.reverseOnMobile
+            ? previewDevice === "mobile"
+              ? "order-2"
+              : "order-2 md:order-none"
+            : "";
+          const mediaOrderClass = layout.reverseOnMobile
+            ? previewDevice === "mobile"
+              ? "order-1"
+              : "order-1 md:order-none"
+            : "";
+
           const contentCol = (
             <div
               key="content-col"
-              className={`flex flex-col w-full ${gapClass} ${
+              className={`flex flex-col w-full min-w-0 ${gapClass} ${
                 hAlignClasses[layout.horizontalAlignment || "left"] || "items-start"
-              } ${layout.reverseOnMobile ? "order-2 md:order-none" : ""}`}
+              } ${contentOrderClass}`}
             >
               {renderElementsGrouped(contentElements)}
             </div>
@@ -413,36 +555,16 @@ export function SectionElementsLayout({
           const mediaCol = (
             <div
               key="media-col"
-              className={`flex flex-col w-full justify-center items-center ${
-                layout.reverseOnMobile ? "order-1 md:order-none" : ""
-              }`}
+              className={`flex flex-col w-full min-w-0 justify-center items-center ${mediaOrderClass}`}
             >
-              {mediaElements.map((el) => (
-                <ElementRenderer
-                  key={el.id}
-                  element={el}
-                  storeSlug={storeSlug}
-                  storeName={storeName}
-                  storeCurrency={storeCurrency}
-                  products={products}
-                  collections={collections}
-                  isPreview={isPreview}
-                  isSelected={isPreview && selectedElementId === el.id}
-                  onSelect={(elemId) => onSelectElement?.(section.id, elemId)}
-                  onOpenAddElement={onOpenAddElement}
-                  onMoveElement={onMoveElement}
-                  onUpdateElement={onUpdateElement}
-                  theme={theme}
-                  sectionId={section.id}
-                />
-              ))}
+              {mediaElements.map(renderElement)}
             </div>
           );
 
           return (
             <div
-              className={`grid ${ratioClasses[ratio] || "grid-cols-1 md:grid-cols-2"} ${gapClass} items-${
-                layout.verticalAlignment || "center"
+              className={`grid w-full min-w-0 ${ratioSplit(ratio)} ${gapClass} ${
+                vAlignClasses[layout.verticalAlignment || "center"] || "items-center"
               }`}
             >
               {mediaIsFirst ? [mediaCol, contentCol] : [contentCol, mediaCol]}
@@ -452,93 +574,67 @@ export function SectionElementsLayout({
 
         return (
           <div
-            className={`grid ${ratioClasses[ratio] || "grid-cols-1 md:grid-cols-2"} ${gapClass} items-${
-              layout.verticalAlignment || "start"
+            className={`grid w-full min-w-0 ${ratioSplit(ratio)} ${gapClass} ${
+              vAlignClasses[layout.verticalAlignment || "top"] || "items-start"
             }`}
           >
-            {elements.map((el) => (
-              <ElementRenderer
-                key={el.id}
-                element={el}
-                storeSlug={storeSlug}
-                storeName={storeName}
-                storeCurrency={storeCurrency}
-                products={products}
-                collections={collections}
-                isPreview={isPreview}
-                isSelected={isPreview && selectedElementId === el.id}
-                onSelect={(elemId) => onSelectElement?.(section.id, elemId)}
-                onOpenAddElement={onOpenAddElement}
-                onMoveElement={onMoveElement}
-                onUpdateElement={onUpdateElement}
-                theme={theme}
-                sectionId={section.id}
-              />
-            ))}
+            {elements.map(renderElement)}
           </div>
         );
       }
 
-      case "columns-3":
+      case "columns-3": {
+        const cols3Class =
+          previewDevice === "mobile"
+            ? stackOnMobile
+              ? "grid-cols-1"
+              : "grid-cols-3"
+            : previewDevice === "tablet"
+              ? "grid-cols-2"
+              : stackOnMobile
+                ? "grid-cols-1 md:grid-cols-2 lg:grid-cols-3"
+                : "grid-cols-3";
         return (
           <div
-            className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 ${gapClass} items-${
-              layout.verticalAlignment || "start"
+            className={`grid w-full min-w-0 ${cols3Class} ${gapClass} ${
+              vAlignClasses[layout.verticalAlignment || "top"] || "items-start"
             }`}
           >
-            {elements.map((el) => (
-              <ElementRenderer
-                key={el.id}
-                element={el}
-                storeSlug={storeSlug}
-                storeName={storeName}
-                storeCurrency={storeCurrency}
-                products={products}
-                collections={collections}
-                isPreview={isPreview}
-                isSelected={isPreview && selectedElementId === el.id}
-                onSelect={(elemId) => onSelectElement?.(section.id, elemId)}
-                onOpenAddElement={onOpenAddElement}
-                onMoveElement={onMoveElement}
-                onUpdateElement={onUpdateElement}
-                theme={theme}
-                sectionId={section.id}
-              />
-            ))}
+            {elements.map(renderElement)}
           </div>
         );
+      }
 
       case "grid": {
         const cols = layout.gridColumns || 3;
-        const gridColsClass =
-          cols === 1
+        const gridColsClass = (() => {
+          if (previewDevice === "mobile") {
+            if (stackOnMobile || cols === 1) return "grid-cols-1";
+            return cols === 2 ? "grid-cols-2" : cols === 4 ? "grid-cols-2" : "grid-cols-2";
+          }
+          if (previewDevice === "tablet") {
+            return cols === 1 ? "grid-cols-1" : "grid-cols-2";
+          }
+          if (!stackOnMobile) {
+            return cols === 1
+              ? "grid-cols-1"
+              : cols === 2
+                ? "grid-cols-2"
+                : cols === 4
+                  ? "grid-cols-2 lg:grid-cols-4"
+                  : "grid-cols-2 lg:grid-cols-3";
+          }
+          return cols === 1
             ? "grid-cols-1"
             : cols === 2
               ? "grid-cols-1 md:grid-cols-2"
               : cols === 4
                 ? "grid-cols-1 md:grid-cols-2 lg:grid-cols-4"
                 : "grid-cols-1 md:grid-cols-2 lg:grid-cols-3";
+        })();
         return (
-          <div className={`grid ${gridColsClass} ${gapClass}`}>
-            {elements.map((el) => (
-              <ElementRenderer
-                key={el.id}
-                element={el}
-                storeSlug={storeSlug}
-                storeName={storeName}
-                storeCurrency={storeCurrency}
-                products={products}
-                collections={collections}
-                isPreview={isPreview}
-                isSelected={isPreview && selectedElementId === el.id}
-                onSelect={(elemId) => onSelectElement?.(section.id, elemId)}
-                onOpenAddElement={onOpenAddElement}
-                onMoveElement={onMoveElement}
-                onUpdateElement={onUpdateElement}
-                theme={theme}
-                sectionId={section.id}
-              />
-            ))}
+          <div className={`grid w-full min-w-0 ${gridColsClass} ${gapClass}`}>
+            {elements.map(renderElement)}
           </div>
         );
       }
@@ -547,37 +643,20 @@ export function SectionElementsLayout({
       default:
         return (
           <div
-            className={`flex flex-col w-full ${gapClass} ${
+            className={`flex flex-col w-full min-w-0 ${gapClass} ${
               hAlignClasses[layout.horizontalAlignment || "left"] || "items-start"
             }`}
           >
-            {elements.map((el) => (
-              <ElementRenderer
-                key={el.id}
-                element={el}
-                storeSlug={storeSlug}
-                storeName={storeName}
-                storeCurrency={storeCurrency}
-                products={products}
-                collections={collections}
-                isPreview={isPreview}
-                isSelected={isPreview && selectedElementId === el.id}
-                onSelect={(elemId) => onSelectElement?.(section.id, elemId)}
-                onOpenAddElement={onOpenAddElement}
-                onMoveElement={onMoveElement}
-                onUpdateElement={onUpdateElement}
-                theme={theme}
-                sectionId={section.id}
-              />
-            ))}
+            {elements.map(renderElement)}
           </div>
         );
     }
   };
 
   return (
+    <SectionStackingContext.Provider value={layout.stackOnMobile}>
     <ElementSelectionContext.Provider value={isPreview ? (selectedElementId ?? null) : null}>
-    <div className={`w-full ${containerWidthClass}`}>
+    <div className={`w-full min-w-0 ${containerWidthClass}`}>
       {renderLayoutContent()}
       {isPreview && (
         <div
@@ -617,5 +696,6 @@ export function SectionElementsLayout({
       )}
     </div>
     </ElementSelectionContext.Provider>
+    </SectionStackingContext.Provider>
   );
 }

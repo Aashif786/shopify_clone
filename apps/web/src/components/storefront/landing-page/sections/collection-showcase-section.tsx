@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowUpRight, Layers } from "lucide-react";
+import { pickResponsive, usePreviewDevice } from "../responsive";
 import type { StorefrontLandingSectionProps } from "../types";
 import { StorefrontImage } from "../../storefront-image";
 
@@ -29,7 +30,9 @@ export function CollectionShowcaseSection({
   storeSlug,
   collections = [],
 }: StorefrontLandingSectionProps) {
+  const previewDevice = usePreviewDevice();
   const cfg = (section.config || {}) as CollectionShowcaseSectionConfig;
+  const stackOnMobile = section.layout?.stackOnMobile ?? true;
   const heading = cfg.heading || "Shop by Category";
   const subtitle = cfg.subtitle || "Browse through our thoughtfully structured collections";
   const columns = Number(cfg.columns) || 3;
@@ -67,16 +70,37 @@ export function CollectionShowcaseSection({
           },
         ];
 
-  const gridClass =
-    columns === 2
+  const gridClass = (() => {
+    if (previewDevice === "mobile") {
+      return stackOnMobile ? "grid-cols-1" : "grid-cols-2";
+    }
+    if (previewDevice === "tablet") {
+      return "grid-cols-2";
+    }
+    if (!stackOnMobile) {
+      return columns === 2
+        ? "grid-cols-2"
+        : columns === 4
+          ? "grid-cols-2 lg:grid-cols-4"
+          : "grid-cols-2 lg:grid-cols-3";
+    }
+    return columns === 2
       ? "grid-cols-1 sm:grid-cols-2"
       : columns === 4
         ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"
         : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3";
+  })();
+
+  const secPad = pickResponsive(previewDevice, "px-3", "px-6", "px-3 sm:px-6 lg:px-10 xl:px-14 2xl:px-20");
 
   return (
-    <section className="storefront-collections w-full px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24 space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-[var(--landing-border)]">
+    <section className={`storefront-collections w-full min-w-0 ${secPad} space-y-6 sm:space-y-8`}>
+      <div className={pickResponsive(
+        previewDevice,
+        "flex flex-col gap-3 pb-4 border-b border-[var(--landing-border)]",
+        "flex flex-row items-end justify-between gap-4 pb-4 border-b border-[var(--landing-border)]",
+        "flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-[var(--landing-border)]",
+      )}>
         <div className="space-y-1">
           <span className="text-xs font-bold uppercase tracking-wider text-[var(--landing-primary)]">
             Explore Collections

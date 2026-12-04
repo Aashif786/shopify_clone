@@ -5,7 +5,9 @@ import Link from "next/link";
 import type { PageElement } from "@calcart/stores/landing-page";
 import type { ProductSummaryDTO } from "@calcart/products";
 import { formatStorePrice } from "@/components/storefront/products/product-card";
+import { resolveFirstPartyAssetUrl } from "@/lib/image-origins";
 import { findCatalogItem } from "../catalog-item";
+import { pickResponsive, usePreviewDevice } from "../responsive";
 import { ArrowRight, ShoppingBag, Sparkles } from "lucide-react";
 
 interface FeaturedProductElementProps {
@@ -23,6 +25,7 @@ export function FeaturedProductElement({
   products = [],
   isPreview = false,
 }: FeaturedProductElementProps) {
+  const previewDevice = usePreviewDevice();
   const content = (element.content || {}) as {
     productId?: string;
     imagePosition?: "left" | "right";
@@ -57,19 +60,31 @@ export function FeaturedProductElement({
 
   return (
     <div
-      className={`w-full overflow-hidden rounded-none border border-border/60 bg-card/60 backdrop-blur-xs grid grid-cols-1 md:grid-cols-2 items-center ${
-        imagePosition === "right" ? "md:grid-flow-dense" : ""
+      className={`w-full min-w-0 overflow-hidden rounded-none border border-border/60 bg-card/60 backdrop-blur-xs grid ${pickResponsive(previewDevice, "grid-cols-1", "grid-cols-2", "grid-cols-1 md:grid-cols-2")} items-center ${
+        previewDevice === "mobile"
+          ? ""
+          : imagePosition === "right"
+            ? previewDevice === "tablet"
+              ? "grid-flow-dense"
+              : "md:grid-flow-dense"
+            : ""
       }`}
     >
       {/* Product Image */}
       <div
-        className={`relative aspect-square md:aspect-[4/3] w-full overflow-hidden bg-muted/30 ${
-          imagePosition === "right" ? "md:col-start-2" : ""
+        className={`relative aspect-square ${pickResponsive(previewDevice, "", "aspect-[4/3]", "md:aspect-[4/3]")} w-full overflow-hidden bg-muted/30 ${
+          previewDevice === "mobile"
+            ? ""
+            : imagePosition === "right"
+              ? previewDevice === "tablet"
+                ? "col-start-2"
+                : "md:col-start-2"
+              : ""
         }`}
       >
         {product.primaryMediaUrl ? (
           <img
-            src={product.primaryMediaUrl}
+            src={resolveFirstPartyAssetUrl(product.primaryMediaUrl)}
             alt={product.title}
             className="w-full h-full object-cover transition-transform duration-700 hover:scale-105"
           />

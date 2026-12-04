@@ -2117,3 +2117,27 @@ html .storefront-layout :is(.card, [data-slot="card"]):hover {
   padding-left: 2.5rem !important;
   padding-right: 2.25rem !important;
 }
+
+/* On narrow mobile screens, let each section own its edge padding instead of stacking outer landing gutter + section px */
+@media (max-width: 639px) {
+  .storefront-landing-sections {
+    padding-left: 0.25rem !important;
+    padding-right: 0.25rem !important;
+  }
+}
+
+/* Studio mobile preview parity with real < 768px phones */
+[data-preview-device="mobile"] .storefront-layout :is(h1, h2, h3, p, dd, li, a) {
+  overflow-wrap: break-word;
+}
+[data-preview-device="mobile"] .storefront-layout .ds-btn {
+  max-width: 100%;
+  padding-block: 0.75rem;
+  padding-inline: min(var(--ds-btn-px, 2rem), 1.25rem);
+  white-space: normal;
+  text-align: center;
+  line-height: 1.25;
+}
+[data-preview-device="mobile"] .storefront-layout .storefront-header .storefront-brand .storefront-brand-name {
+  max-width: 100%;
+}

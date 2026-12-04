@@ -11,6 +11,7 @@ import {
   Check,
 } from "lucide-react";
 import { apiClient, ApiClientError } from "../../../lib/api-client";
+import { resolveFirstPartyAssetUrl } from "../../../lib/image-origins";
 import { Input } from "@/components/ui/input";
 
 interface BackgroundImageUploaderProps {
@@ -159,7 +160,7 @@ export function BackgroundImageUploader({
           <div className="flex items-center gap-3">
             <div className="relative w-16 h-16 rounded-lg overflow-hidden border border-border/60 bg-muted shrink-0">
               <img
-                src={imageUrl}
+                src={resolveFirstPartyAssetUrl(imageUrl)}
                 alt="Background preview"
                 className="w-full h-full object-cover"
                 onError={(e) => {

@@ -17,6 +17,8 @@ import { useStorefrontAppearance } from "../../../lib/storefront-appearance";
 import type { ProductSummaryDTO } from "@calcart/products";
 import { SECTION_REGISTRY } from "./registry";
 import { SectionWrapper } from "./section-wrapper";
+import { usePreviewDevice } from "./responsive";
+import { resolveFirstPartyAssetUrl } from "../../../lib/image-origins";
 
 export interface StorefrontLandingRendererProps {
   config: StorefrontLandingPageConfig;
@@ -59,6 +61,7 @@ export function StorefrontLandingRenderer({
   // On the live storefront the visitor's appearance (when the merchant enabled the toggle)
   // is applied; the editor preview always shows the merchant's own configuration.
   const appearance = useStorefrontAppearance(isPreview ? undefined : config?.theme, storeSlug);
+  const previewDevice = usePreviewDevice();
   const theme = isPreview ? config?.theme : (appearance.theme ?? config?.theme);
   const designTheme = useMemo(() => resolveDesignThemeTokens(theme?.designTheme), [theme?.designTheme]);
   const isCustomDesign = designTheme.id !== "rustic-heritage";
@@ -115,6 +118,9 @@ export function StorefrontLandingRenderer({
   }, [maxWidthSetting, layout?.customMaxWidth]);
 
   const resolvedGutter = useMemo(() => {
+    if (previewDevice === "mobile") {
+      return "0.25rem";
+    }
     switch (layout?.contentGutter) {
       case "compact":
         return "1rem";
@@ -124,7 +130,7 @@ export function StorefrontLandingRenderer({
       default:
         return "1.5rem";
     }
-  }, [layout?.contentGutter]);
+  }, [layout?.contentGutter, previewDevice]);
 
   const resolvedSectionGap = useMemo(() => {
     switch (layout?.sectionSpacing) {
@@ -187,7 +193,7 @@ export function StorefrontLandingRenderer({
     <div
       onClickCapture={handleClickCapture}
       onSubmitCapture={handleSubmitCapture}
-      className={`storefront-landing-root relative w-full min-h-screen transition-colors duration-300 ${modeClass ? modeClass + " " : ""}${fontClass} ${designThemeFontClassName} min-h-full shrink-0 flex-1 flex flex-col`.trim()}
+      className={`storefront-landing-root relative w-full min-h-screen transition-colors duration-300 ${modeClass ? modeClass + " " : ""}overflow-x-clip ${fontClass} ${designThemeFontClassName} min-h-full shrink-0 flex-1 flex flex-col`.trim()}
       data-theme-mode={mode}
       {...designTheme.dataAttributes}
       data-ds-custom={isCustomDesign ? "true" : undefined}
@@ -264,7 +270,7 @@ export function StorefrontLandingRenderer({
           <div
             className="w-full h-full"
             style={{
-              backgroundImage: `url(${globalBg.imageUrl})`,
+              backgroundImage: `url(${resolveFirstPartyAssetUrl(globalBg.imageUrl)})`,
               backgroundPosition: globalBg.position || "center",
               backgroundSize: globalBg.size || "cover",
               backgroundRepeat: globalBg.repeat || "no-repeat",
@@ -297,7 +303,7 @@ export function StorefrontLandingRenderer({
 
       {/* Sections Flow */}
       <div
-        className="relative z-10 w-full flex flex-col mx-auto transition-all duration-300"
+        className="storefront-landing-sections relative z-10 w-full min-w-0 flex flex-col mx-auto transition-all duration-300"
         style={{
           maxWidth: resolvedMaxWidth,
           paddingLeft: maxWidthSetting === "fullwidth" ? undefined : `max(var(--landing-gutter, 1rem), env(safe-area-inset-left))`,

@@ -10,10 +10,14 @@ import {
   Input,
   Spinner,
 } from "@calcart/ui";
-import { ShoppingBag, Package, BarChart3, Users } from "lucide-react";
+import { Eye, EyeOff, LockKeyhole } from "lucide-react";
 import { useAuth } from "../../../src/context/auth-context";
 import { apiClient, ApiClientError } from "../../../src/lib/api-client";
 import { ThemeModeToggle } from "../../../src/components/theme-mode-toggle";
+import {
+  MerchantAuthMobileBanner,
+  MerchantAuthShowcase,
+} from "../../../src/components/merchant/auth/MerchantAuthShowcase";
 
 function getSafeRedirectUrl(url: string | null | undefined, fallback = "/merchant"): string {
   if (!url) return fallback;
@@ -23,13 +27,6 @@ function getSafeRedirectUrl(url: string | null | undefined, fallback = "/merchan
   return fallback;
 }
 
-const FEATURE_BULLETS = [
-  { icon: ShoppingBag, label: "Manage orders and fulfillments" },
-  { icon: Package, label: "Track inventory across stores" },
-  { icon: BarChart3, label: "Real-time analytics and insights" },
-  { icon: Users, label: "Multi-tenant team management" },
-];
-
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -38,6 +35,7 @@ function LoginForm() {
   const { refreshUser } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -81,141 +79,118 @@ function LoginForm() {
 
   return (
     <div className="min-h-[100dvh] flex flex-col md:flex-row bg-background">
-      {/* Left brand panel */}
-      <div className="hidden md:flex md:w-[45%] flex-col justify-between bg-[var(--color-bg-surface)] border-r border-border/60 p-10 relative overflow-hidden">
-        {/* Subtle grid pattern overlay */}
+      <MerchantAuthShowcase variant="login" />
+
+      {/* Right form panel */}
+      <div className="flex-1 flex flex-col items-center justify-center px-4 sm:px-8 py-10 relative overflow-hidden">
         <div
-          className="absolute inset-0 opacity-[0.03] pointer-events-none"
+          className="pointer-events-none absolute inset-0 opacity-60 dark:opacity-40"
           style={{
-            backgroundImage:
-              "linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px)",
-            backgroundSize: "40px 40px",
+            background:
+              "radial-gradient(circle at 80% 18%, rgba(37, 99, 235, 0.08) 0%, transparent 45%), radial-gradient(circle at 20% 85%, rgba(16, 185, 129, 0.06) 0%, transparent 45%)",
           }}
           aria-hidden="true"
         />
 
-        <div className="relative z-10">
-          <Link
-            href="/merchant"
-            className="inline-flex items-center gap-2.5 mb-12"
-          >
-            <span className="w-8 h-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center text-xs font-black shadow-sm">
-              CC
-            </span>
-            <span className="text-sm font-bold text-foreground tracking-tight">Cal Cart</span>
-          </Link>
-
-          <h2 className="text-2xl font-bold tracking-tight text-foreground mb-3 leading-snug">
-            Your merchant<br />command center.
-          </h2>
-          <p className="text-sm text-muted-foreground leading-relaxed max-w-xs">
-            One platform to run your storefront, manage your team, and grow your commerce operations.
-          </p>
-
-          <ul className="mt-8 space-y-3">
-            {FEATURE_BULLETS.map(({ icon: Icon, label }) => (
-              <li key={label} className="flex items-center gap-3 text-sm text-muted-foreground">
-                <span className="w-7 h-7 rounded-md bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                  <Icon size={14} aria-hidden="true" />
-                </span>
-                {label}
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <p className="relative z-10 text-[11px] text-muted-foreground/60">
-          Cal Cart Merchant Console &mdash; Multi-tenant commerce platform
-        </p>
-      </div>
-
-      {/* Right form panel */}
-      <div className="flex-1 flex flex-col items-center justify-center px-6 py-10 relative">
-        <div className="absolute top-4 right-4">
+        <div className="absolute top-4 right-4 z-20">
           <ThemeModeToggle />
         </div>
 
-        <div className="w-full max-w-[420px]">
-          {/* Mobile brand mark */}
-          <div className="flex items-center gap-2 mb-8 md:hidden">
-            <span className="w-8 h-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center text-xs font-black shadow-sm">
-              CC
-            </span>
-            <span className="text-sm font-bold text-foreground tracking-tight">Cal Cart</span>
-          </div>
+        <div className="relative z-10 w-full max-w-[440px]">
+          <MerchantAuthMobileBanner variant="login" />
 
-          <div className="mb-8">
-            <h1 className="text-xl font-bold tracking-tight text-foreground mb-1">
-              Sign in to your account
-            </h1>
-            <p className="text-xs text-muted-foreground">
-              Enter your credentials to access the merchant console.
+          <div className="rounded-2xl border border-border/80 bg-card/90 p-6 sm:p-8 shadow-lg shadow-slate-900/[0.04] backdrop-blur-sm dark:bg-card/85 dark:shadow-black/25">
+            <div className="mb-6">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-blue-500/25 bg-blue-500/10 px-2.5 py-0.5 text-[11px] font-medium text-blue-700 dark:text-blue-300 mb-3">
+                <LockKeyhole className="h-3 w-3" aria-hidden="true" />
+                <span>Merchant Console</span>
+              </div>
+              <h1 className="text-2xl font-bold tracking-tight text-foreground mb-1">
+                Sign in to your account
+              </h1>
+              <p className="text-xs sm:text-sm text-muted-foreground">
+                Enter your credentials to access your stores, orders, and landing studio.
+              </p>
+            </div>
+
+            <form onSubmit={handleSubmit} noValidate className="space-y-4">
+              {error && (
+                <Alert variant="danger" title="Authentication Error">
+                  {error}
+                </Alert>
+              )}
+
+              <FormField label="Email Address" htmlFor="merchant-email" required>
+                <Input
+                  id="merchant-email"
+                  type="email"
+                  name="email"
+                  autoComplete="email"
+                  placeholder="name@business.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  disabled={isSubmitting}
+                  autoFocus
+                  required
+                  className="h-10 text-sm"
+                />
+              </FormField>
+
+              <FormField label="Password" htmlFor="merchant-password" required>
+                <div className="relative">
+                  <Input
+                    id="merchant-password"
+                    type={showPassword ? "text" : "password"}
+                    name="password"
+                    autoComplete="current-password"
+                    placeholder="••••••••"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    disabled={isSubmitting}
+                    required
+                    className="h-10 pr-10 text-sm font-mono"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="h-4 w-4" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+                <div className="flex justify-end mt-1.5">
+                  <Link
+                    href="/merchant/forgot-password"
+                    className="text-xs font-medium text-primary hover:underline"
+                  >
+                    Forgot password?
+                  </Link>
+                </div>
+              </FormField>
+
+              <Button
+                type="submit"
+                variant="primary"
+                loading={isSubmitting}
+                disabled={isSubmitting || !email.trim() || !password}
+                className="w-full h-10 text-xs font-semibold active:scale-[0.98] transition-transform"
+              >
+                Sign In
+              </Button>
+            </form>
+
+            <p className="text-xs text-muted-foreground text-center mt-6 pt-5 border-t border-border/60">
+              Don&apos;t have a merchant account?{" "}
+              <Link href="/merchant/register" className="text-primary font-semibold hover:underline">
+                Sign up
+              </Link>
             </p>
           </div>
-
-          <form onSubmit={handleSubmit} noValidate className="space-y-4">
-            {error && (
-              <Alert variant="danger" title="Authentication Error">
-                {error}
-              </Alert>
-            )}
-
-            <FormField label="Email Address" htmlFor="merchant-email" required>
-              <Input
-                id="merchant-email"
-                type="email"
-                name="email"
-                autoComplete="email"
-                placeholder="name@business.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                disabled={isSubmitting}
-                autoFocus
-                required
-                className="h-9 text-sm"
-              />
-            </FormField>
-
-            <FormField label="Password" htmlFor="merchant-password" required>
-              <Input
-                id="merchant-password"
-                type="password"
-                name="password"
-                autoComplete="current-password"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                disabled={isSubmitting}
-                required
-                className="h-9 text-sm font-mono"
-              />
-              <div className="flex justify-end mt-1.5">
-                <Link
-                  href="/merchant/forgot-password"
-                  className="text-xs text-primary hover:underline"
-                >
-                  Forgot password?
-                </Link>
-              </div>
-            </FormField>
-
-            <Button
-              type="submit"
-              variant="primary"
-              loading={isSubmitting}
-              disabled={isSubmitting || !email.trim() || !password}
-              className="w-full h-9 text-xs font-medium"
-            >
-              Sign In
-            </Button>
-          </form>
-
-          <p className="text-xs text-muted-foreground text-center mt-6">
-            Don&apos;t have a merchant account?{" "}
-            <Link href="/merchant/register" className="text-primary font-medium hover:underline">
-              Sign up
-            </Link>
-          </p>
         </div>
       </div>
     </div>

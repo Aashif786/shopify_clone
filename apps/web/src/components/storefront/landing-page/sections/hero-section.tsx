@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowRight, Sparkles, ArrowUpRight } from "lucide-react";
+import { pickResponsive, usePreviewDevice } from "../responsive";
 import type { StorefrontLandingSectionProps } from "../types";
 
 export interface HeroSectionConfig {
@@ -26,6 +27,7 @@ export function HeroSection({
   storeSlug,
   storeName,
 }: StorefrontLandingSectionProps) {
+  const previewDevice = usePreviewDevice();
   const cfg = (section.config || {}) as HeroSectionConfig;
   const headline = cfg.headline || `${storeName || "Store"} made memorable.`;
   const subheading =
@@ -81,11 +83,11 @@ export function HeroSection({
         <div className="absolute top-1/4 right-1/4 w-80 h-80 sm:w-96 sm:h-96 rounded-full bg-[var(--landing-primary)]/15 blur-3xl -z-10 pointer-events-none" />
       )}
 
-      <div className="w-full px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24 relative z-10">
+      <div className={`w-full ${pickResponsive(previewDevice, "px-3", "px-6", "px-3 sm:px-6 lg:px-10 xl:px-14 2xl:px-20")} relative z-10`}>
         {layout === "split" ? (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
+          <div className={`grid ${pickResponsive(previewDevice, "grid-cols-1 gap-8", "grid-cols-1 gap-10", "grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8")} items-center`}>
             {/* Copy (7 cols) */}
-            <div className={`lg:col-span-7 flex flex-col ${alignClass} space-y-6 sm:space-y-8`}>
+            <div className={`${pickResponsive(previewDevice, "", "", "lg:col-span-7")} min-w-0 flex flex-col ${alignClass} space-y-5 sm:space-y-8`}>
               {eyebrow && (
                 <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[var(--landing-primary)]/10 border border-[var(--landing-primary)]/20 text-[var(--landing-primary)] text-xs font-semibold tracking-wide">
                   <Sparkles size={14} aria-hidden="true" />
@@ -93,12 +95,12 @@ export function HeroSection({
                 </div>
               )}
 
-              <h1 className="text-4xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight text-[var(--landing-text)] leading-[1.08]">
+              <h1 className={`${pickResponsive(previewDevice, "text-3xl", "text-5xl", "text-3xl sm:text-5xl lg:text-7xl")} font-extrabold tracking-tight break-words text-[var(--landing-text)] leading-[1.08]`}>
                 {headline}
               </h1>
 
               {subheading && (
-                <p className="text-base sm:text-lg text-[var(--landing-muted)] leading-relaxed max-w-xl">
+                <p className={`${pickResponsive(previewDevice, "text-base", "text-lg", "text-base sm:text-lg")} text-[var(--landing-muted)] leading-relaxed max-w-xl break-words`}>
                   {subheading}
                 </p>
               )}
@@ -130,7 +132,7 @@ export function HeroSection({
             </div>
 
             {/* Showcase Visual Card (5 cols) */}
-            <div className="lg:col-span-5 relative flex items-center justify-center">
+            <div className={`${pickResponsive(previewDevice, "", "", "lg:col-span-5")} min-w-0 relative flex items-center justify-center`}>
               <div className="relative w-full max-w-sm aspect-[4/5] p-6 rounded-none bg-[var(--landing-surface)]/80 backdrop-blur-2xl border border-[var(--landing-border)] flex flex-col justify-between overflow-hidden">
                 <div className="flex items-center justify-between">
                   {badge && (
@@ -185,7 +187,7 @@ export function HeroSection({
               </div>
             )}
 
-            <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-[var(--landing-text)] leading-[1.1]">
+            <h1 className={`${pickResponsive(previewDevice, "text-3xl", "text-5xl", "text-3xl sm:text-5xl")} font-extrabold tracking-tight break-words text-[var(--landing-text)] leading-[1.1]`}>
               {headline}
             </h1>
 

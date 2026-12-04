@@ -7,7 +7,8 @@ import type { ProductSummaryDTO } from "@calcart/products";
 import { EyeOff, Smartphone, Tablet, Monitor } from "lucide-react";
 import { SectionElementsLayout } from "./elements/section-elements-layout";
 import { StaggerRevealContext, getSectionMotion, resolveIntensity } from "./motion";
-import { getResponsiveVisibilityClasses } from "./responsive";
+import { getResponsiveVisibilityClasses, pickResponsive, usePreviewDevice } from "./responsive";
+import { resolveFirstPartyAssetUrl } from "../../../lib/image-origins";
 
 export interface SectionWrapperProps {
   section: LandingPageSection;
@@ -52,6 +53,7 @@ export function SectionWrapper({
   collections = [],
 }: SectionWrapperProps) {
   const shouldReduceMotion = useReducedMotion();
+  const previewDevice = usePreviewDevice();
   const animationsEnabled = theme?.animations?.enabled ?? true;
   const animationPreset = section.animation?.preset || "none";
   const intensity = section.animation?.intensity || theme?.animations?.intensity || "medium";
@@ -95,24 +97,66 @@ export function SectionWrapper({
   }
 
   // Padding classes
-  const ptMap: Record<string, string> = {
-    none: "pt-0",
-    xs: "pt-2 sm:pt-4",
-    sm: "pt-4 sm:pt-8",
-    md: "pt-8 sm:pt-12",
-    lg: "pt-12 sm:pt-20",
-    xl: "pt-16 sm:pt-28",
-    "2xl": "pt-24 sm:pt-36",
-  };
-  const pbMap: Record<string, string> = {
-    none: "pb-0",
-    xs: "pb-2 sm:pb-4",
-    sm: "pb-4 sm:pb-8",
-    md: "pb-8 sm:pb-12",
-    lg: "pb-12 sm:pb-20",
-    xl: "pb-16 sm:pb-28",
-    "2xl": "pb-24 sm:pb-36",
-  };
+  const ptMap: Record<string, string> = pickResponsive(
+    previewDevice,
+    {
+      none: "pt-0",
+      xs: "pt-2",
+      sm: "pt-4",
+      md: "pt-6",
+      lg: "pt-8",
+      xl: "pt-10",
+      "2xl": "pt-14",
+    },
+    {
+      none: "pt-0",
+      xs: "pt-3",
+      sm: "pt-6",
+      md: "pt-10",
+      lg: "pt-16",
+      xl: "pt-20",
+      "2xl": "pt-28",
+    },
+    {
+      none: "pt-0",
+      xs: "pt-2 sm:pt-4",
+      sm: "pt-4 sm:pt-8",
+      md: "pt-8 sm:pt-12",
+      lg: "pt-12 sm:pt-20",
+      xl: "pt-16 sm:pt-28",
+      "2xl": "pt-24 sm:pt-36",
+    },
+  );
+  const pbMap: Record<string, string> = pickResponsive(
+    previewDevice,
+    {
+      none: "pb-0",
+      xs: "pb-2",
+      sm: "pb-4",
+      md: "pb-6",
+      lg: "pb-8",
+      xl: "pb-10",
+      "2xl": "pb-14",
+    },
+    {
+      none: "pb-0",
+      xs: "pb-3",
+      sm: "pb-6",
+      md: "pb-10",
+      lg: "pb-16",
+      xl: "pb-20",
+      "2xl": "pb-28",
+    },
+    {
+      none: "pb-0",
+      xs: "pb-2 sm:pb-4",
+      sm: "pb-4 sm:pb-8",
+      md: "pb-8 sm:pb-12",
+      lg: "pb-12 sm:pb-20",
+      xl: "pb-16 sm:pb-28",
+      "2xl": "pb-24 sm:pb-36",
+    },
+  );
 
   // Determine whether to render dynamic elements layout or legacy section component
   const hasElements = Array.isArray(section.elements) && section.elements.length > 0;
@@ -245,7 +289,7 @@ export function SectionWrapper({
           <div
             className="w-full h-full"
             style={{
-              backgroundImage: `url(${secBg.imageUrl})`,
+              backgroundImage: `url(${resolveFirstPartyAssetUrl(secBg.imageUrl)})`,
               backgroundPosition: secBg.position || "center",
               backgroundSize: secBg.size || "cover",
               backgroundRepeat: secBg.repeat || "no-repeat",

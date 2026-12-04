@@ -1,5 +1,7 @@
 "use client";
 
+import { Switch } from "@/components/ui/switch";
+
 import React, { useState } from "react";
 import type {
   ElementAnimationConfig,
@@ -743,7 +745,7 @@ export function ElementEditor({
             )}
 
             {/* Product Grid Element */}
-            {element.type === "product_grid" && (
+            {(element.type === "product_grid" || element.type === "product_collection") && (
               <>
                 <ProductPicker
                   mode="multiple"
@@ -793,6 +795,20 @@ export function ElementEditor({
                     checked={getBoolean("showViewAll", true)}
                     onChange={(e) => updateContent({ showViewAll: e.target.checked })}
                     className="rounded-md"
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-border bg-card/40">
+                  <div>
+                    <span className="text-xs font-semibold text-foreground block">
+                      Arrange product cards into column in mobile view
+                    </span>
+                    <span className="text-[10px] text-muted-foreground leading-snug block mt-0.5">
+                      Stacks product cards into a full-width column on mobile instead of multi-column rows.
+                    </span>
+                  </div>
+                  <Switch
+                    checked={getBoolean("stackOnMobile", true)}
+                    onCheckedChange={(val) => updateContent({ stackOnMobile: val })}
                   />
                 </div>
               </>
@@ -960,13 +976,13 @@ export function ElementEditor({
                       <option value="xl">Extra Large (48px)</option>
                     </select>
                   </div>
-                  <div className="flex items-center justify-between p-2.5 rounded-xl border border-border bg-card/40 mt-5">
-                    <span className="font-semibold text-foreground">Stack on Mobile</span>
-                    <input
-                      type="checkbox"
+                  <div className="col-span-2 flex items-center justify-between gap-3 p-2.5 rounded-xl border border-border bg-card/40">
+                    <span className="text-xs font-semibold text-foreground leading-snug">
+                      Arrange row elements into column in mobile view
+                    </span>
+                    <Switch
                       checked={getBoolean("stackOnMobile", true)}
-                      onChange={(e) => updateContent({ stackOnMobile: e.target.checked })}
-                      className="rounded-md"
+                      onCheckedChange={(val) => updateContent({ stackOnMobile: val })}
                     />
                   </div>
                 </div>
@@ -1057,24 +1073,27 @@ export function ElementEditor({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3 pt-1">
-                    <div className="flex items-center justify-between p-2.5 rounded-xl border border-border bg-card/40">
+                  <div className="space-y-2 pt-1">
+                    <div className="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-border bg-card/40">
                       <span className="font-semibold text-foreground text-xs">Wrap Items</span>
-                      <input
-                        type="checkbox"
+                      <Switch
                         checked={getBoolean("wrap", true)}
-                        onChange={(e) => updateContent({ wrap: e.target.checked })}
-                        className="rounded-md"
+                        onCheckedChange={(val) => updateContent({ wrap: val })}
                       />
                     </div>
 
-                    <div className="flex items-center justify-between p-2.5 rounded-xl border border-border bg-card/40">
-                      <span className="font-semibold text-foreground text-xs">Stack on Mobile</span>
-                      <input
-                        type="checkbox"
+                    <div className="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-border bg-card/40">
+                      <div>
+                        <span className="font-semibold text-foreground text-xs block leading-snug">
+                          Arrange row elements into column in mobile view
+                        </span>
+                        <span className="text-[10px] text-muted-foreground leading-snug block mt-0.5">
+                          Stacks side-by-side items vertically on mobile viewports.
+                        </span>
+                      </div>
+                      <Switch
                         checked={getBoolean("stackOnMobile", true)}
-                        onChange={(e) => updateContent({ stackOnMobile: e.target.checked })}
-                        className="rounded-md"
+                        onCheckedChange={(val) => updateContent({ stackOnMobile: val })}
                       />
                     </div>
                   </div>

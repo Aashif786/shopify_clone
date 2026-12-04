@@ -53,6 +53,7 @@ import type { ProductSummaryDTO } from "@calcart/products";
 import type { PaginatedResult } from "@calcart/types";
 import { StorefrontLandingRenderer } from "@/components/storefront/landing-page/storefront-landing-renderer";
 import { StorefrontShell } from "@/components/storefront/StorefrontShell";
+import { PreviewViewportContext } from "@/components/storefront/landing-page/responsive";
 import { createNewSection } from "@/components/storefront/landing-page/registry";
 import { StructurePanel } from "@/components/merchant/landing-page/structure-panel";
 import { SectionEditor } from "@/components/merchant/landing-page/section-editor";
@@ -1009,8 +1010,10 @@ export default function MerchantLandingPageStudio() {
           >
             {previewDevice === "desktop" ? (
               /* Real Desktop Full-Viewport Storefront Preview */
+              <PreviewViewportContext.Provider value="desktop">
               <div
-                className="w-full h-full overflow-y-auto overscroll-contain scrollbar-thin relative transition-transform duration-200"
+                data-preview-device="desktop"
+                className="w-full h-full overflow-y-auto overflow-x-hidden overscroll-contain scrollbar-thin relative transition-transform duration-200"
                 style={{
                   backgroundColor: previewBgColor,
                   transform: canvasZoom !== 100 ? `scale(${canvasZoom / 100})` : undefined,
@@ -1049,9 +1052,14 @@ export default function MerchantLandingPageStudio() {
                   </div>
                 )}
               </div>
+              </PreviewViewportContext.Provider>
             ) : previewDevice === "tablet" ? (
               /* Tablet Frame (768px) */
-              <div className="w-[768px] max-w-full my-auto rounded-2xl border border-border/80 shadow-2xl overflow-hidden bg-background flex flex-col shrink-0 max-h-full">
+              <PreviewViewportContext.Provider value="tablet">
+              <div
+                data-preview-device="tablet"
+                className="w-[768px] max-w-full my-auto rounded-2xl border border-border/80 shadow-2xl overflow-hidden bg-background flex flex-col shrink-0 max-h-full"
+              >
                 {/* Device Frame Top Bar */}
                 <div className="h-8 px-4 bg-muted/80 border-b border-border flex items-center justify-between shrink-0 select-none text-[11px] font-mono text-muted-foreground">
                   <div className="flex items-center gap-1.5">
@@ -1065,7 +1073,7 @@ export default function MerchantLandingPageStudio() {
                   <div className="w-6" />
                 </div>
 
-                <div className="overflow-y-auto overscroll-contain max-h-[calc(100vh-160px)] scrollbar-thin" style={{ backgroundColor: previewBgColor }}>
+                <div className="overflow-y-auto overflow-x-hidden overscroll-contain max-h-[calc(100vh-160px)] scrollbar-thin" style={{ backgroundColor: previewBgColor }}>
                   {draftConfig ? (
                     <StorefrontShell
                       storeName={activeStore.name}
@@ -1098,15 +1106,21 @@ export default function MerchantLandingPageStudio() {
                   )}
                 </div>
               </div>
+              </PreviewViewportContext.Provider>
             ) : (
               /* Mobile Frame (390px) */
-              <div className="w-[390px] max-w-full my-auto rounded-[2.5rem] border-4 border-neutral-700/80 shadow-2xl overflow-hidden bg-background flex flex-col shrink-0 max-h-full">
+              <PreviewViewportContext.Provider value="mobile">
+              <div
+                data-preview-device="mobile"
+                className="w-[390px] max-w-full my-auto rounded-[2.5rem] border-4 border-neutral-700/80 shadow-2xl overflow-hidden bg-background flex flex-col shrink-0 max-h-full"
+              >
                 {/* Dynamic Island Header */}
                 <div className="h-9 px-6 bg-muted/90 border-b border-border flex items-center justify-between shrink-0 select-none text-[11px] font-mono text-muted-foreground">
                   <div className="w-16 h-4 bg-neutral-900 rounded-full" />
+                  <span className="text-[10px] font-mono text-muted-foreground/80">390px</span>
                 </div>
 
-                <div className="overflow-y-auto overscroll-contain max-h-[calc(100vh-170px)] scrollbar-thin">
+                <div className="overflow-y-auto overflow-x-hidden overscroll-contain max-h-[calc(100vh-170px)] scrollbar-thin" style={{ backgroundColor: previewBgColor }}>
                   {draftConfig ? (
                     <StorefrontShell
                       storeName={activeStore.name}
@@ -1139,6 +1153,7 @@ export default function MerchantLandingPageStudio() {
                   )}
                 </div>
               </div>
+              </PreviewViewportContext.Provider>
             )}
           </main>
 

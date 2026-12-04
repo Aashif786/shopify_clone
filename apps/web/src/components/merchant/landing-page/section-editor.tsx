@@ -184,6 +184,76 @@ export function SectionEditor({
     });
   };
 
+  type SectionChildElement = NonNullable<typeof section.elements>[number];
+
+  const updateGridElementsStackOnMobile = (
+    elements: SectionChildElement[] | undefined,
+    stackOnMobile: boolean
+  ): SectionChildElement[] | undefined => {
+    if (!elements) return elements;
+    return elements.map((el) => {
+      const nestedChildren = el.children
+        ? updateGridElementsStackOnMobile(el.children as SectionChildElement[], stackOnMobile)
+        : el.children;
+      if (el.type === "product_grid" || el.type === "product_collection") {
+        return {
+          ...el,
+          content: {
+            ...(el.content || {}),
+            stackOnMobile,
+          },
+          ...(nestedChildren ? { children: nestedChildren } : {}),
+        };
+      }
+      return nestedChildren !== el.children
+        ? { ...el, children: nestedChildren }
+        : el;
+    });
+  };
+
+  const findGridElementStackOnMobile = (
+    elements: SectionChildElement[] | undefined
+  ): boolean | undefined => {
+    if (!elements) return undefined;
+    for (const el of elements) {
+      if (el.type === "product_grid" || el.type === "product_collection") {
+        const val = (el.content as Record<string, unknown> | undefined)?.stackOnMobile;
+        if (typeof val === "boolean") return val;
+      }
+      const nested = findGridElementStackOnMobile(el.children as SectionChildElement[] | undefined);
+      if (typeof nested === "boolean") return nested;
+    }
+    return undefined;
+  };
+
+  const handleFeaturedProductsStackChange = (stackOnMobile: boolean) => {
+    onUpdateSection({
+      ...section,
+      config: {
+        ...config,
+        stackOnMobile,
+      },
+      layout: {
+        mode: section.layout?.mode || "stack",
+        containerWidth: section.layout?.containerWidth || "standard",
+        gap: section.layout?.gap || "md",
+        ...section.layout,
+        stackOnMobile,
+      },
+      ...(section.elements
+        ? { elements: updateGridElementsStackOnMobile(section.elements, stackOnMobile) }
+        : {}),
+    });
+  };
+
+  const gridElementStackOnMobile = findGridElementStackOnMobile(section.elements);
+  const featuredMobileStackChecked =
+    typeof gridElementStackOnMobile === "boolean"
+      ? gridElementStackOnMobile
+      : typeof config.stackOnMobile === "boolean"
+        ? config.stackOnMobile
+        : (section.layout?.stackOnMobile ?? true);
+
   const handleConvertToElements = () => {
     const converted = convertSectionToElements(section);
     onUpdateSection({
@@ -609,6 +679,20 @@ export function SectionEditor({
                     <option value={12}>12 Products</option>
                   </select>
                 </div>
+              </div>
+              <div className="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-border bg-card/40">
+                <div>
+                  <span className="text-xs font-semibold text-foreground block">
+                    Arrange row-aligned cards into column in mobile view
+                  </span>
+                  <span className="text-[10px] text-muted-foreground leading-snug block mt-0.5">
+                    Stacks product cards vertically into a single readable column on mobile viewports instead of squished side-by-side rows.
+                  </span>
+                </div>
+                <Switch
+                  checked={featuredMobileStackChecked}
+                  onCheckedChange={handleFeaturedProductsStackChange}
+                />
               </div>
 
               {/* Product Picker for Curated Products */}
@@ -1233,10 +1317,14 @@ export function SectionEditor({
               </div>
             </div>
 
-            <div className="flex items-center justify-between p-2.5 rounded-xl border border-border bg-card/40">
+            <div className="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-border bg-card/40">
               <div>
-                <span className="font-semibold text-foreground block">Stack on Mobile Viewports</span>
-                <span className="text-[10px] text-muted-foreground">Automatically stacks multi-column items vertically on mobile screens</span>
+                <span className="font-semibold text-foreground block">
+                  Arrange row-aligned elements into column in mobile view
+                </span>
+                <span className="text-[10px] text-muted-foreground leading-snug block mt-0.5">
+                  Automatically stacks side-by-side row, column, and product grid items vertically on mobile viewports
+                </span>
               </div>
               <Switch
                 checked={section.layout?.stackOnMobile ?? true}

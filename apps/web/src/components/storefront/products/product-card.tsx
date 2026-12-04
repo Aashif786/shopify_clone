@@ -229,7 +229,7 @@ export function ProductCard({
       </Link>
 
       {discountPercent !== null && discountPercent > 0 && (
-        <span className="ds-badge at-num pointer-events-none absolute left-0 top-0 px-2 py-1 text-[11px] font-medium tracking-wide">
+        <span className="ds-badge at-num pointer-events-none absolute left-0 top-0 max-w-[calc(100%-3rem)] truncate px-2 py-1 text-[11px] font-medium tracking-wide">
           −{discountPercent}%
         </span>
       )}
@@ -299,7 +299,7 @@ export function ProductCard({
         </div>
       )}
 
-      <h2 className="storefront-product-card-title at-title mt-1 text-[17px] leading-snug text-foreground">
+      <h2 className="storefront-product-card-title at-title mt-1 text-[15px] sm:text-[17px] leading-snug break-words text-foreground">
         <Link
           href={productHref}
           onClick={recordRecentlyViewed}
@@ -383,7 +383,7 @@ export function ProductCard({
 
   return (
     <article
-      className={`storefront-product-card group relative text-foreground ${isList ? "flex gap-4 border-b border-[color:var(--at-hairline)] py-5 sm:gap-6" : "flex flex-col"}`}
+      className={`storefront-product-card group relative w-full min-w-0 text-foreground ${isList ? "flex gap-4 border-b border-[color:var(--at-hairline)] py-5 sm:gap-6" : "flex flex-col"}`}
       data-testid="product-card"
       data-variant-id={product.variantId || undefined}
       data-standalone={product.isStandaloneVariant ? "true" : undefined}

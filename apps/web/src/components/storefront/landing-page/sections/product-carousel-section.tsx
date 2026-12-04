@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ProductCard } from "@/components/storefront/products/product-card";
 import type { StorefrontLandingSectionProps } from "../types";
 import { catalogItemKey, matchesCatalogSelection } from "../catalog-item";
+import { pickResponsive, usePreviewDevice } from "../responsive";
 import type { CarouselSlide } from "@calcart/stores/landing-page";
 
 export interface ProductCarouselSectionConfig {
@@ -67,6 +68,7 @@ export function ProductCarouselSection({
   storeCurrency,
   products = [],
 }: StorefrontLandingSectionProps) {
+  const previewDevice = usePreviewDevice();
   const scrollRef = useRef<HTMLDivElement>(null);
   const cfg = (section.config || {}) as ProductCarouselSectionConfig;
 
@@ -154,6 +156,8 @@ export function ProductCarouselSection({
         ? "gap-8 sm:gap-10"
         : "gap-6";
 
+  const secPad = pickResponsive(previewDevice, "px-3", "px-6", "px-3 sm:px-6 lg:px-10 xl:px-14 2xl:px-20");
+
   // 1. HERO SHOWCASE / FULLWIDTH LAYOUT
   if (layout === "hero_showcase" || layout === "fullwidth") {
     const isHero = layout === "hero_showcase";
@@ -161,8 +165,8 @@ export function ProductCarouselSection({
 
     return (
       <section
-        className={`storefront-carousel-hero relative w-full overflow-hidden ${
-          isHero ? "w-full px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24" : ""
+        className={`storefront-carousel-hero relative w-full min-w-0 overflow-hidden ${
+          isHero ? `w-full ${secPad}` : ""
         }`}
         onMouseEnter={() => setIsPaused(true)}
         onMouseLeave={() => setIsPaused(false)}
@@ -330,7 +334,7 @@ export function ProductCarouselSection({
   // 2. STANDARD SLIDER & CARD CAROUSEL LAYOUTS
   return (
     <section
-      className="storefront-carousel w-full px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24 space-y-6"
+      className={`storefront-carousel w-full min-w-0 ${secPad} space-y-6`}
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >
