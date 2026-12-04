@@ -294,9 +294,9 @@ export default function MerchantStoreThemePage() {
           </div>
         ) : (
           <div className={`grid grid-cols-1 ${showLivePreview ? "lg:grid-cols-12" : ""} gap-6 items-start`}>
-            {/* Left: Complete Global Theme Settings */}
-            <div className={`${showLivePreview ? "lg:col-span-7 xl:col-span-6" : "w-full"} rounded-2xl border border-border bg-card shadow-sm overflow-hidden`}>
-              <div className="p-4 border-b border-border/80 bg-muted/20 flex items-center justify-between">
+            {/* Left: Complete Global Theme Settings (sole scrollable column) */}
+            <div className={`${showLivePreview ? "lg:col-span-7 xl:col-span-6" : "w-full"} rounded-2xl border border-border bg-card shadow-sm`}>
+              <div className="p-4 border-b border-border/80 bg-muted/20 rounded-t-[inherit] flex items-center justify-between">
                 <div>
                   <h2 className="text-sm font-bold text-foreground">Theme & Layout Controls</h2>
                   <p className="text-[11px] text-muted-foreground">
@@ -310,7 +310,7 @@ export default function MerchantStoreThemePage() {
                 )}
               </div>
 
-              <div className="max-h-[calc(100vh-280px)] overflow-y-auto overscroll-contain">
+              <div data-theme-controls-sections="">
                 <ThemeEditor
                   theme={theme}
                   onUpdateTheme={handleUpdateTheme}
@@ -319,10 +319,14 @@ export default function MerchantStoreThemePage() {
               </div>
             </div>
 
-            {/* Right: Live Interactive Storefront Preview */}
+            {/* Right: Viewport-sticky, non-scrollable Live Interactive Storefront Preview */}
             {showLivePreview && (
-              <div className="hidden lg:block lg:col-span-5 xl:col-span-6 sticky top-6 rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
-                <div className="p-4 border-b border-border/80 bg-muted/20 flex items-center justify-between">
+              <aside
+                aria-label="Live Storefront Preview"
+                data-theme-preview-sticky=""
+                className="hidden lg:flex lg:flex-col lg:col-span-5 xl:col-span-6 lg:sticky lg:top-[calc(var(--mt-header-h,48px)+1rem)] lg:h-[calc(100dvh-var(--mt-header-h,48px)-2rem)] lg:self-start rounded-2xl border border-border bg-card shadow-sm overflow-hidden"
+              >
+                <div className="p-4 border-b border-border/80 bg-muted/20 flex items-center justify-between shrink-0">
                   <div className="flex items-center gap-2">
                     <Eye className="w-4 h-4 text-primary" />
                     <div>
@@ -339,8 +343,8 @@ export default function MerchantStoreThemePage() {
                   </div>
                 </div>
 
-                <div className="h-[calc(100vh-280px)] overflow-y-auto overscroll-contain bg-background/50 p-2 sm:p-4">
-                  <div className="rounded-xl border border-border/60 overflow-hidden shadow-xs bg-background min-h-full">
+                <div className="flex-1 min-h-0 overflow-hidden bg-background/50 p-2 sm:p-4">
+                  <div className="rounded-xl border border-border/60 overflow-hidden shadow-xs bg-background h-full">
                     {draftConfig && activeStore && (
                       <StorefrontLandingRenderer
                         config={{
@@ -355,7 +359,7 @@ export default function MerchantStoreThemePage() {
                     )}
                   </div>
                 </div>
-              </div>
+              </aside>
             )}
           </div>
         )}
