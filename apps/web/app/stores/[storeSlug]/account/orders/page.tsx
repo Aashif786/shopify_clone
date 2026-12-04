@@ -18,6 +18,10 @@ import { useStorefrontIdentity } from "../../../../../src/components/storefront/
 import { Reveal } from "../../../../../src/components/storefront/motion/storefront-motion";
 import { StorefrontShell } from "../../../../../src/components/storefront/StorefrontShell";
 import { apiClient, ApiClientError } from "../../../../../src/lib/api-client";
+import {
+  buildStorefrontAuthUrl,
+  buildStorefrontPath,
+} from "../../../../../src/lib/storefront-urls";
 
 interface CustomerOrder {
   id: string;
@@ -52,7 +56,13 @@ export default function CustomerOrderHistoryPage({ params }: PageProps) {
         setOrders(res.items || []);
       } catch (err: unknown) {
         if (err instanceof ApiClientError && err.status === 401) {
-          router.push(`/stores/${storeSlug}/login?redirect=/stores/${storeSlug}/account/orders`);
+          router.push(
+            buildStorefrontAuthUrl(
+              storeSlug,
+              "login",
+              buildStorefrontPath(storeSlug, "account/orders"),
+            ),
+          );
           return;
         }
         setError(err instanceof Error ? err.message : "Failed to load order history.");
@@ -98,7 +108,7 @@ export default function CustomerOrderHistoryPage({ params }: PageProps) {
           </div>
 
           <Link
-            href={`/stores/${storeSlug}/account`}
+            href={buildStorefrontPath(storeSlug, "account")}
             className="btn btn-outline btn-sm rounded-[var(--ds-radius-btn,0)] px-4 py-2 text-xs font-semibold uppercase tracking-wider inline-flex items-center gap-1.5 hover:border-primary/50 self-start sm:self-auto transition-colors"
           >
             <ArrowLeft size={13} />
@@ -129,7 +139,7 @@ export default function CustomerOrderHistoryPage({ params }: PageProps) {
                 description="You haven't placed any orders with this store yet."
                 action={
                   <Link
-                    href={`/stores/${storeSlug}/products`}
+                    href={buildStorefrontPath(storeSlug, "products")}
                     className="btn btn-primary btn-md rounded-[var(--ds-radius-btn,0)] px-6 py-2.5 text-xs font-bold uppercase tracking-wider inline-flex items-center gap-2"
                   >
                     <span>Browse Products</span>
@@ -183,7 +193,7 @@ export default function CustomerOrderHistoryPage({ params }: PageProps) {
                     </div>
 
                     <Link
-                      href={`/stores/${storeSlug}/orders/${order.id}`}
+                      href={buildStorefrontPath(storeSlug, `orders/${encodeURIComponent(order.id)}`)}
                       className="btn btn-outline btn-sm rounded-[var(--ds-radius-btn,0)] px-4 py-2 text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 hover:border-primary/50 hover:text-primary transition-colors"
                     >
                       <span>View Details &amp; Tracking</span>

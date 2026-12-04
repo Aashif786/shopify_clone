@@ -10,7 +10,11 @@ import {
   UserAlreadyExistsError,
 } from "@calcart/auth";
 import { ForbiddenError } from "@calcart/tenant";
-import { StoreDomainError } from "@calcart/stores";
+import {
+  DuplicateStoreSlugError,
+  ImmutableFieldError,
+  StoreDomainError,
+} from "@calcart/stores";
 import { ProductDomainError } from "@calcart/products";
 import { InventoryDomainError } from "@calcart/inventory";
 import { CustomerDomainError } from "@calcart/customers";
@@ -158,9 +162,24 @@ export function handleApiError(
 
   // 4. Store Domain Errors
   if (error instanceof StoreDomainError) {
+    let fields: Record<string, string> | undefined;
+    if (error instanceof DuplicateStoreSlugError) {
+      fields = { slug: error.message };
+    } else if (
+      error instanceof ImmutableFieldError &&
+      error.details &&
+      typeof error.details === "object" &&
+      "field" in error.details &&
+      typeof (error.details as { field?: unknown }).field === "string"
+    ) {
+      const details = error.details as { field: string; reason?: string };
+      fields = { [details.field]: details.reason || error.message };
+    }
+
     return apiError(error.code, error.message, error.status, {
       requestId,
       details: error.details,
+      ...(fields ? { fields } : {}),
     });
   }
 

@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowRight, Sparkles, ArrowUpRight } from "lucide-react";
+import { resolveStorefrontCmsLink } from "@/lib/storefront-urls";
 import { pickResponsive, usePreviewDevice } from "../responsive";
 import type { StorefrontLandingSectionProps } from "../types";
 
@@ -35,9 +36,7 @@ export function HeroSection({
     "Thoughtful pieces, beautiful details, and a little more delight in every delivery. Handcrafted in small batches with sustainable materials.";
   const eyebrow = cfg.eyebrow || "Curated for the everyday";
   const ctaText = cfg.ctaText || "Shop the collection";
-  const ctaLink = cfg.ctaLink || `/stores/${encodeURIComponent(storeSlug)}/products`;
   const cta2Text = cfg.cta2Text || "Our story";
-  const cta2Link = cfg.cta2Link || `/stores/${encodeURIComponent(storeSlug)}/about`;
   const layout = cfg.layout || "split";
   const textAlignment = cfg.textAlignment || (layout === "centered" ? "center" : "left");
   const backgroundStyle = cfg.backgroundStyle || "gradient";
@@ -45,8 +44,8 @@ export function HeroSection({
   const overlayOpacity = typeof cfg.overlayOpacity === "number" ? cfg.overlayOpacity : 40;
   const badge = cfg.badge || "NEW SEASONAL ESSENTIALS";
 
-  const resolvedCtaLink = ctaLink.startsWith("/") ? ctaLink : `/stores/${encodeURIComponent(storeSlug)}${ctaLink}`;
-  const resolvedCta2Link = cta2Link.startsWith("/") ? cta2Link : `/stores/${encodeURIComponent(storeSlug)}${cta2Link}`;
+  const resolvedCtaLink = resolveStorefrontCmsLink(cfg.ctaLink, storeSlug, "products");
+  const resolvedCta2Link = resolveStorefrontCmsLink(cfg.cta2Link, storeSlug, "about");
 
   const alignClass =
     textAlignment === "center"

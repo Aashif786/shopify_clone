@@ -6,6 +6,10 @@ import { Badge, Card, CardContent, CardHeader, CardTitle, Button, EmptyState } f
 import { MerchantShell } from "../../../src/components/merchant/MerchantShell";
 import { useAuth } from "../../../src/context/auth-context";
 import { useStore } from "../../../src/context/store-context";
+import {
+  buildStorefrontDisplayPath,
+  buildStorefrontPath,
+} from "../../../src/lib/storefront-urls";
 import { Plus, ExternalLink, ArrowRight, CheckCircle2, Info, Building2, Settings } from "lucide-react";
 
 export default function MerchantStoresPage() {
@@ -109,9 +113,9 @@ export default function MerchantStoresPage() {
                           </div>
                           <div className="text-xs text-muted-foreground flex items-center gap-2 flex-wrap">
                             <span className="flex items-center gap-1">
-                              <span>Slug:</span>
+                              <span>URL:</span>
                               <code className="bg-muted px-1.5 py-0.5 rounded text-[11px] font-mono text-foreground font-medium">
-                                {store.slug}
+                                {buildStorefrontDisplayPath(store.slug)}
                               </code>
                             </span>
                             <span>&bull;</span>
@@ -125,17 +129,28 @@ export default function MerchantStoresPage() {
                         </div>
                       </div>
 
-                      <div className="flex gap-2 items-center shrink-0 self-end sm:self-auto">
+                      <div className="flex gap-2 items-center shrink-0 self-end sm:self-auto flex-wrap">
                         {!isActive ? (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => selectStore(store.id)}
-                            className="h-8 text-xs font-semibold gap-1.5"
-                          >
-                            <span>Switch to this Store</span>
-                            <ArrowRight className="w-3.5 h-3.5" />
-                          </Button>
+                          <>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => selectStore(store.id)}
+                              className="h-8 text-xs font-semibold gap-1.5"
+                            >
+                              <span>Switch to this Store</span>
+                              <ArrowRight className="w-3.5 h-3.5" />
+                            </Button>
+                            <Link
+                              href={buildStorefrontPath(store.slug)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="btn btn-outline btn-sm h-8 text-xs font-semibold inline-flex items-center gap-1.5"
+                            >
+                              <span>View Storefront</span>
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            </Link>
+                          </>
                         ) : (
                           <div className="flex items-center gap-2">
                             <Link
@@ -146,7 +161,7 @@ export default function MerchantStoresPage() {
                               <span>Settings</span>
                             </Link>
                             <Link
-                              href={`/stores/${encodeURIComponent(store.slug)}`}
+                              href={buildStorefrontPath(store.slug)}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="btn btn-outline btn-sm h-8 text-xs font-semibold inline-flex items-center gap-1.5"

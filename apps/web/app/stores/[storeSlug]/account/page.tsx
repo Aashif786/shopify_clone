@@ -31,6 +31,10 @@ import { Reveal } from "../../../../src/components/storefront/motion/storefront-
 import { apiClient, ApiClientError } from "../../../../src/lib/api-client";
 import { formatStorePrice } from "../../../../src/components/storefront/products/product-card";
 import { useOptionalCart } from "../../../../src/context/cart-context";
+import {
+  buildStorefrontAuthUrl,
+  buildStorefrontPath,
+} from "../../../../src/lib/storefront-urls";
 
 interface CustomerAddress {
   id: string;
@@ -131,7 +135,9 @@ export default function CustomerAccountPage({ params }: PageProps) {
           err instanceof ApiClientError &&
           (err.status === 401 || err.status === 403 || err.status === 404 || err.code === "CUSTOMER_NOT_FOUND")
         ) {
-          router.push(`/stores/${storeSlug}/login?redirect=/stores/${storeSlug}/account`);
+          router.push(
+            buildStorefrontAuthUrl(storeSlug, "login", buildStorefrontPath(storeSlug, "account")),
+          );
           return;
         }
         setAuthError(err instanceof Error ? err.message : "Failed to load customer profile.");
@@ -231,7 +237,7 @@ export default function CustomerAccountPage({ params }: PageProps) {
     try {
       await apiClient.post(`/api/v1/storefront/${encodeURIComponent(storeSlug)}/auth/logout`);
     } finally {
-      router.push(`/stores/${storeSlug}`);
+      router.push(buildStorefrontPath(storeSlug));
     }
   };
 
@@ -257,7 +263,7 @@ export default function CustomerAccountPage({ params }: PageProps) {
               {authError}
             </Alert>
             <div className="pt-2 text-center">
-              <Button variant="primary" onClick={() => router.push(`/stores/${storeSlug}/login`)} className="rounded-[var(--ds-radius-btn,0)] px-6">
+              <Button variant="primary" onClick={() => router.push(buildStorefrontPath(storeSlug, "login"))} className="rounded-[var(--ds-radius-btn,0)] px-6">
                 Sign In to Store
               </Button>
             </div>
@@ -277,7 +283,7 @@ export default function CustomerAccountPage({ params }: PageProps) {
               {/* Portal Actions & Navigation */}
               <div className="flex items-center gap-3 shrink-0">
                 <Link
-                  href={`/stores/${storeSlug}/account/orders`}
+                  href={buildStorefrontPath(storeSlug, "account/orders")}
                   className="btn btn-outline btn-sm rounded-[var(--ds-radius-btn,0)] px-4 py-2 text-xs font-semibold uppercase tracking-wider inline-flex items-center gap-1.5 hover:border-primary/50 transition-colors"
                 >
                   <Package size={14} className="text-primary" />

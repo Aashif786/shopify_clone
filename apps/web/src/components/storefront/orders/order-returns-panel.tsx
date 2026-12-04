@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import React, { useCallback, useEffect, useState } from "react";
 import type { OrderDTO } from "@calcart/orders";
 import type { ReturnEligibilityDTO, ReturnRequestDTO } from "@calcart/returns";
@@ -227,8 +228,9 @@ export function OrderReturnsPanel({
                   )}
                   {req.status === "APPROVED" && (
                     <div className="pt-1.5">
-                      <a
+                      <Link
                         href={`/api/v1/storefront/${encodeURIComponent(storeSlug)}/returns/${encodeURIComponent(req.id)}/label${guestToken ? `?guestToken=${encodeURIComponent(guestToken)}` : ""}`}
+                        prefetch={false}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--ds-radius-btn,0)] bg-primary/10 text-primary hover:bg-primary/20 text-xs font-semibold transition-all border border-primary/20"
@@ -236,7 +238,7 @@ export function OrderReturnsPanel({
                       >
                         <Printer size={13} />
                         <span>Print Return Shipping Label</span>
-                      </a>
+                      </Link>
                     </div>
                   )}
                   {req.status === "REQUESTED" && (

@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowRight, Compass, Sparkles } from "lucide-react";
+import { resolveStorefrontCmsLink } from "@/lib/storefront-urls";
 import { pickResponsive, usePreviewDevice } from "../responsive";
 import type { StorefrontLandingSectionProps } from "../types";
 
@@ -31,8 +32,7 @@ export function EditorialSection({
   const imageUrl = cfg.imageUrl || "";
   const imagePosition = cfg.imagePosition || "right"; // "left" | "right"
   const ctaText = cfg.ctaText || "Explore our story";
-  const ctaLink = cfg.ctaLink || `/stores/${encodeURIComponent(storeSlug)}/about`;
-  const resolvedCtaLink = ctaLink.startsWith("/") ? ctaLink : `/stores/${encodeURIComponent(storeSlug)}${ctaLink}`;
+  const resolvedCtaLink = resolveStorefrontCmsLink(cfg.ctaLink, storeSlug, "about");
 
   const imageOrder = previewDevice === "mobile" || previewDevice === "tablet" ? "" : imagePosition === "left" ? "lg:order-1" : "lg:order-2";
   const textOrder = previewDevice === "mobile" || previewDevice === "tablet" ? "" : imagePosition === "left" ? "lg:order-2" : "lg:order-1";

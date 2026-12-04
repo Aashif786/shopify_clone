@@ -1,4 +1,4 @@
-import type { StoreRole } from "@calcart/tenant";
+import { RESERVED_SUBDOMAINS, type StoreRole } from "@calcart/tenant";
 import type { ValidationError } from "@calcart/validation";
 
 const SLUG_REGEX = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -17,6 +17,14 @@ export function normalizeSlug(raw: string): string {
 
 export function isValidSlugFormat(slug: string): boolean {
   return slug.length >= 3 && slug.length <= 63 && SLUG_REGEX.test(slug);
+}
+
+/**
+ * Returns true if the normalized slug is reserved by the Cal Cart platform
+ * and cannot be claimed as a store slug/subdomain.
+ */
+export function isReservedStoreSlug(slug: string): boolean {
+  return RESERVED_SUBDOMAINS.has(slug.trim().toLowerCase());
 }
 
 export function isValidCurrency(currency: string): boolean {
@@ -82,6 +90,11 @@ export function validateStoreInput(
         field: "slug",
         message:
           "Slug must be 3-63 characters and contain only lowercase letters, numbers, and hyphens",
+      });
+    } else if (isReservedStoreSlug(slug)) {
+      errors.push({
+        field: "slug",
+        message: "This URL slug is reserved by the platform",
       });
     }
   }

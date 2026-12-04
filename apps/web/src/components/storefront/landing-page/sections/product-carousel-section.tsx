@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ProductCard } from "@/components/storefront/products/product-card";
+import { resolveStorefrontCmsLink } from "@/lib/storefront-urls";
 import type { StorefrontLandingSectionProps } from "../types";
 import { catalogItemKey, matchesCatalogSelection } from "../catalog-item";
 import { pickResponsive, usePreviewDevice } from "../responsive";
@@ -76,7 +77,7 @@ export function ProductCarouselSection({
   const subtitle = cfg.subtitle ?? "Swipe through our newest curated selections";
   const sourceType = cfg.sourceType || (cfg.slides && cfg.slides.length > 0 ? "custom_slides" : "products");
   const limit = Number(cfg.limit) || 8;
-  const viewAllLink = cfg.viewAllLink || `/stores/${encodeURIComponent(storeSlug)}/products`;
+  const resolvedViewAllLink = resolveStorefrontCmsLink(cfg.viewAllLink, storeSlug, "products");
   const layout = cfg.layout || "standard";
   const aspectRatio = cfg.aspectRatio || "16:9";
   const autoplay = cfg.autoplay ?? false;
@@ -269,11 +270,7 @@ export function ProductCarouselSection({
                   {currentSlide.ctaText && (
                     <div className="pt-2">
                       <Link
-                        href={
-                          currentSlide.ctaLink?.startsWith("/")
-                            ? currentSlide.ctaLink
-                            : `/stores/${encodeURIComponent(storeSlug)}${currentSlide.ctaLink || "/products"}`
-                        }
+                        href={resolveStorefrontCmsLink(currentSlide.ctaLink, storeSlug, "products")}
                         className="btn btn-primary inline-flex items-center gap-2 px-6 py-3 rounded-[var(--landing-btn-radius,12px)] text-sm font-bold hover:shadow-[var(--landing-primary)]/20 transition-all active:scale-95"
                       >
                         <span>{currentSlide.ctaText}</span>
@@ -376,7 +373,7 @@ export function ProductCarouselSection({
           )}
 
           <Link
-            href={viewAllLink.startsWith("/") ? viewAllLink : `/stores/${encodeURIComponent(storeSlug)}${viewAllLink}`}
+            href={resolvedViewAllLink}
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--landing-primary)] hover:underline ml-2"
           >
             <span>View all</span>
@@ -433,11 +430,7 @@ export function ProductCarouselSection({
                   {slide.ctaText && (
                     <div>
                       <Link
-                        href={
-                          slide.ctaLink?.startsWith("/")
-                            ? slide.ctaLink
-                            : `/stores/${encodeURIComponent(storeSlug)}${slide.ctaLink || "/products"}`
-                        }
+                        href={resolveStorefrontCmsLink(slide.ctaLink, storeSlug, "products")}
                         className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--landing-primary)] hover:underline"
                       >
                         <span>{slide.ctaText}</span>

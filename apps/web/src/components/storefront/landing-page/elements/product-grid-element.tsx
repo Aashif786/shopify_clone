@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { PageElement } from "@calcart/stores/landing-page";
 import type { ProductSummaryDTO } from "@calcart/products";
 import { ProductCard } from "@/components/storefront/products/product-card";
+import { resolveStorefrontCmsLink } from "@/lib/storefront-urls";
 import { catalogItemKey, matchesCatalogSelection } from "../catalog-item";
 import { usePreviewDevice, useSectionStackOnMobile } from "../responsive";
 import { ArrowRight, ShoppingBag } from "lucide-react";
@@ -41,10 +42,7 @@ export function ProductGridElement({
   const showViewAll = content.showViewAll ?? true;
   const stackOnMobile = content.stackOnMobile ?? sectionStackOnMobile ?? true;
   const viewAllText = content.viewAllText || "View all products";
-  const rawLink = content.viewAllLink || "/products";
-  const viewAllHref = rawLink.startsWith("http")
-    ? rawLink
-    : `/stores/${storeSlug}${rawLink.startsWith("/") ? rawLink : `/${rawLink}`}`;
+  const viewAllHref = resolveStorefrontCmsLink(content.viewAllLink, storeSlug, "products");
 
   const selectedProductIds = Array.isArray(content.productIds) ? content.productIds : [];
 

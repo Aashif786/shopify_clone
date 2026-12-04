@@ -70,16 +70,26 @@ export default function Navigation() {
 
           {/* Desktop nav links */}
           <nav className="nova-nav-links hidden md:flex items-center gap-8" aria-label="Main Navigation">
-            {navLinks.map((link) => (
-              <motion.a
-                key={link.label}
-                href={link.href}
-                className="text-sm text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors duration-200 font-medium tracking-normal"
-                whileHover={{ y: -1 }}
-              >
-                {link.label}
-              </motion.a>
-            ))}
+            {navLinks.map((link) =>
+              link.href.startsWith("#") ? (
+                <motion.a
+                  key={link.label}
+                  href={link.href}
+                  className="text-sm text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors duration-200 font-medium tracking-normal"
+                  whileHover={{ y: -1 }}
+                >
+                  {link.label}
+                </motion.a>
+              ) : (
+                <Link
+                  key={link.label}
+                  href={link.href}
+                  className="text-sm text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-all duration-200 font-medium tracking-normal hover:-translate-y-px"
+                >
+                  {link.label}
+                </Link>
+              )
+            )}
           </nav>
 
           {/* Right actions */}
@@ -141,19 +151,36 @@ export default function Navigation() {
             className="fixed inset-0 z-40 bg-[var(--bg-primary)] pt-24 px-6 md:hidden flex flex-col justify-between pb-10"
           >
             <nav className="nova-nav-links is-open flex flex-col gap-6" aria-label="Mobile Navigation">
-              {navLinks.map((link, i) => (
-                <motion.a
-                  key={link.label}
-                  href={link.href}
-                  initial={{ opacity: 0, x: -16 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: i * 0.05 }}
-                  className="text-2xl font-display font-semibold tracking-[-0.02em] text-[var(--text-primary)] hover:text-cobalt-500 transition-colors"
-                  onClick={() => setMenuOpen(false)}
-                >
-                  {link.label}
-                </motion.a>
-              ))}
+              {navLinks.map((link, i) =>
+                link.href.startsWith("#") ? (
+                  <motion.a
+                    key={link.label}
+                    href={link.href}
+                    initial={{ opacity: 0, x: -16 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: i * 0.05 }}
+                    className="text-2xl font-display font-semibold tracking-[-0.02em] text-[var(--text-primary)] hover:text-cobalt-500 transition-colors"
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    {link.label}
+                  </motion.a>
+                ) : (
+                  <motion.div
+                    key={link.label}
+                    initial={{ opacity: 0, x: -16 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: i * 0.05 }}
+                  >
+                    <Link
+                      href={link.href}
+                      className="block text-2xl font-display font-semibold tracking-[-0.02em] text-[var(--text-primary)] hover:text-cobalt-500 transition-colors"
+                      onClick={() => setMenuOpen(false)}
+                    >
+                      {link.label}
+                    </Link>
+                  </motion.div>
+                )
+              )}
 
               <div className="h-px bg-[var(--border)] my-2" />
 

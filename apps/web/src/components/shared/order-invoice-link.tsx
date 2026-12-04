@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import React, { useEffect, useState } from "react";
 import { Download, ExternalLink, FileText } from "lucide-react";
 import { apiClient } from "../../lib/api-client";
@@ -99,14 +100,14 @@ export function OrderInvoiceLink({
       </div>
       <div className="font-mono text-xs text-foreground break-all">{invoice.invoiceNumber}</div>
       <div className="flex items-center gap-4">
-        <a href={viewHref} target="_blank" rel="noopener noreferrer" className={linkClass}>
+        <Link href={viewHref} prefetch={false} target="_blank" rel="noopener noreferrer" className={linkClass}>
           <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
           View
-        </a>
-        <a href={downloadHref} className={linkClass}>
+        </Link>
+        <Link href={downloadHref} prefetch={false} download className={linkClass}>
           <Download className="w-3.5 h-3.5" aria-hidden="true" />
           Download
-        </a>
+        </Link>
       </div>
     </div>
   );

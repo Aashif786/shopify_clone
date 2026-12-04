@@ -551,19 +551,19 @@ export class StoreService {
       if (Object.keys(updateData).length > 0) {
         try {
           await this.repo.updateStore(tx, storeId, updateData);
+          if (slugChanged) {
+            const platformDomain =
+              process.env.PLATFORM_DOMAIN?.trim() ||
+              process.env.NEXT_PUBLIC_PLATFORM_DOMAIN?.trim() ||
+              "calcart.com";
+            await this.repo.renameDefaultSubdomain(tx, storeId, normalizedSlug, platformDomain);
+          }
         } catch (err) {
           const pgErr = err as { code?: string };
           if (slugChanged && pgErr.code === "23505") {
             throw new DuplicateStoreSlugError(normalizedSlug);
           }
           throw err;
-        }
-        if (slugChanged) {
-          const platformDomain =
-            process.env.PLATFORM_DOMAIN?.trim() ||
-            process.env.NEXT_PUBLIC_PLATFORM_DOMAIN?.trim() ||
-            "calcart.com";
-          await this.repo.renameDefaultSubdomain(tx, storeId, normalizedSlug, platformDomain);
         }
       }
 

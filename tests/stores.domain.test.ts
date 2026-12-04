@@ -6,6 +6,7 @@ import {
   DuplicateStoreSlugError,
   ImmutableFieldError,
   InvalidStoreStatusTransitionError,
+  isReservedStoreSlug,
   isValidCurrency,
   isValidLocale,
   isValidMembershipTransition,
@@ -35,6 +36,26 @@ describe("Stores Domain Logic & Invariants", () => {
       expect(isValidSlugFormat("invalid_underscore")).toBe(false);
       expect(isValidSlugFormat("invalid space")).toBe(false);
       expect(isValidSlugFormat("a".repeat(64))).toBe(false); // Max 63 chars
+    });
+
+    it("detects and rejects platform-reserved slugs", () => {
+      expect(isReservedStoreSlug("admin")).toBe(true);
+      expect(isReservedStoreSlug("API")).toBe(true);
+      expect(isReservedStoreSlug("calcart")).toBe(true);
+      expect(isReservedStoreSlug("acme-shop")).toBe(false);
+
+      const errors = validateStoreInput({
+        name: "Platform Admin Clone",
+        slug: "admin",
+      });
+      expect(errors).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            field: "slug",
+            message: expect.stringContaining("reserved"),
+          }),
+        ]),
+      );
     });
   });
 

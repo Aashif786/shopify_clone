@@ -42,6 +42,10 @@ import {
 import { MerchantShell } from "@/components/merchant/MerchantShell";
 import { useStore } from "@/context/store-context";
 import { ApiClientError, apiClient } from "@/lib/api-client";
+import {
+  buildStorefrontDisplayPath,
+  buildStorefrontPath,
+} from "@/lib/storefront-urls";
 
 export default function MerchantDomainsPage() {
   const { activeStore, stores, selectStore, isLoading: isStoreLoading } = useStore();
@@ -73,6 +77,7 @@ export default function MerchantDomainsPage() {
     try {
       const data = await apiClient.get<StoreDomainsResponseDTO>(
         `/api/v1/stores/${storeId}/domains`,
+        { cache: "no-store" },
       );
       setDomainsData(data);
     } catch (err: unknown) {
@@ -98,7 +103,7 @@ export default function MerchantDomainsPage() {
       setDomainsData(null);
       setFetchError(null);
     }
-  }, [activeStore?.id, fetchDomains]);
+  }, [activeStore?.id, activeStore?.slug, fetchDomains]);
 
   const handleCopy = (text: string, id: string) => {
     if (typeof navigator !== "undefined" && navigator.clipboard) {
@@ -420,12 +425,12 @@ export default function MerchantDomainsPage() {
                     <p className="text-[11px]">
                       Direct App Router routing:{" "}
                       <Link
-                        href={`/stores/${encodeURIComponent(domainsData?.assignedSubdomain || activeStore.slug)}`}
+                        href={buildStorefrontPath(domainsData?.assignedSubdomain || activeStore.slug)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-primary hover:underline font-mono"
                       >
-                        /stores/{domainsData?.assignedSubdomain}
+                        {buildStorefrontDisplayPath(domainsData?.assignedSubdomain || activeStore.slug)}
                       </Link>
                     </p>
                   </div>

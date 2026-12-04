@@ -175,7 +175,29 @@ describe("Merchant Store Switcher UI Component", () => {
     );
 
     expect(html).toContain('href="/stores/artisan-v2"');
+    expect(html).toContain("/stores/artisan-v2");
     expect(html).toContain("View store");
     expect(html).not.toContain("/calcart/stores/");
+  });
+
+  it("displays consistent updated storefront URL in multi-store switcher sidebar", () => {
+    const renamedStoreA: StoreOption = {
+      ...storeA,
+      slug: "artisan-v3",
+    };
+
+    const html = renderToStaticMarkup(
+      <MerchantShell
+        currentStore={renamedStoreA}
+        stores={[renamedStoreA, storeB]}
+        userRole="owner"
+        userName="Alice Owner"
+      >
+        <div>Content</div>
+      </MerchantShell>
+    );
+
+    expect(html).toContain("/stores/artisan-v3");
+    expect(html).toContain('href="/stores/artisan-v3"');
   });
 });

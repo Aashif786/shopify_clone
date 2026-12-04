@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { CheckCircle2, Mail, Send, Loader2, AlertCircle } from "lucide-react";
+import { resolveAppBrowserHref } from "@/lib/storefront-urls";
 import { pickResponsive, usePreviewDevice } from "../responsive";
 import type { StorefrontLandingSectionProps } from "../types";
 
@@ -50,7 +51,9 @@ export function NewsletterSection({
     setErrorMessage(null);
 
     try {
-      const res = await fetch(`/api/v1/storefront/${encodeURIComponent(storeSlug)}/newsletter`, {
+      const res = await fetch(
+        resolveAppBrowserHref(`/api/v1/storefront/${encodeURIComponent(storeSlug)}/newsletter`),
+        {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: cleanEmail, source: "STOREFRONT_LANDING" }),

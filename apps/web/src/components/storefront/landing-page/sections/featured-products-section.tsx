@@ -4,6 +4,7 @@ import React, { useMemo } from "react";
 import Link from "next/link";
 import { ArrowRight, Star } from "lucide-react";
 import { ProductCard } from "@/components/storefront/products/product-card";
+import { resolveStorefrontCmsLink } from "@/lib/storefront-urls";
 import { catalogItemKey, matchesCatalogSelection } from "../catalog-item";
 import { pickResponsive, usePreviewDevice } from "../responsive";
 import type { StorefrontLandingSectionProps } from "../types";
@@ -31,7 +32,7 @@ export function FeaturedProductsSection({
   const columns = Number(cfg.columns) || 4;
   const limit = Number(cfg.limit) || 8;
   const stackOnMobile = cfg.stackOnMobile ?? section.layout?.stackOnMobile ?? true;
-  const viewAllLink = cfg.viewAllLink || `/stores/${encodeURIComponent(storeSlug)}/products`;
+  const resolvedViewAllLink = resolveStorefrontCmsLink(cfg.viewAllLink, storeSlug, "products");
   const selectedProductIds: string[] = Array.isArray(cfg.productIds) ? cfg.productIds : [];
 
   const displayProducts = useMemo(() => {
@@ -96,10 +97,10 @@ export function FeaturedProductsSection({
             <p className="text-sm text-[var(--landing-muted)] break-words">{subtitle}</p>
           )}
         </div>
-        {viewAllLink && (
+        {resolvedViewAllLink && (
           <Link
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--landing-primary)] hover:underline shrink-0"
-            href={viewAllLink.startsWith("/") ? viewAllLink : `/stores/${encodeURIComponent(storeSlug)}${viewAllLink}`}
+            href={resolvedViewAllLink}
           >
             <span>View all products</span>
             <ArrowRight size={15} />

@@ -585,6 +585,8 @@ export const updateStoreValidator: Validator<UpdateStoreRequestDto> = {
     return validationSuccess({
       name:
         record.name !== undefined ? (record.name as string).trim() : undefined,
+      slug:
+        record.slug !== undefined ? (record.slug as string).trim() : undefined,
       currency:
         record.currency !== undefined
           ? (record.currency as string).trim().toUpperCase()

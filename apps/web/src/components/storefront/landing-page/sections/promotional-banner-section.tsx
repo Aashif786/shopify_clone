@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, Copy, Tag } from "lucide-react";
+import { resolveStorefrontCmsLink } from "@/lib/storefront-urls";
 import { pickResponsive, usePreviewDevice } from "../responsive";
 import type { StorefrontLandingSectionProps } from "../types";
 
@@ -25,7 +26,6 @@ export function PromotionalBannerSection({
   const bannerText = cfg.bannerText?.trim() || "";
   const highlightCode = cfg.highlightCode?.trim() || "";
   const badgeText = cfg.badgeText || "LIMITED OFFER";
-  const link = cfg.link || `/stores/${encodeURIComponent(storeSlug)}/products`;
   const style = cfg.style || "accent"; // "accent" | "minimal" | "gradient"
 
   const handleCopyCode = async (e: React.MouseEvent) => {
@@ -44,7 +44,7 @@ export function PromotionalBannerSection({
   // Never invent an offer: render nothing until the merchant has written one.
   if (!bannerText) return null;
 
-  const resolvedLink = link.startsWith("/") ? link : `/stores/${encodeURIComponent(storeSlug)}${link}`;
+  const resolvedLink = resolveStorefrontCmsLink(cfg.link, storeSlug, "products");
 
   const secPad = pickResponsive(previewDevice, "px-3", "px-6", "px-3 sm:px-6 lg:px-10 xl:px-14 2xl:px-20");
   const outerDir = pickResponsive(
@@ -108,7 +108,7 @@ export function PromotionalBannerSection({
             </button>
           )}
 
-          {link && (
+          {resolvedLink && (
             <Link
               href={resolvedLink}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[var(--landing-primary)] text-[var(--landing-button-text)] text-xs sm:text-sm font-semibold hover:opacity-90 transition-opacity active:scale-95"

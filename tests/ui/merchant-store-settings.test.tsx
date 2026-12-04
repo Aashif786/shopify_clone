@@ -88,6 +88,7 @@ describe("Merchant Store Settings: Domain & Validation Helpers", () => {
       const formData = storeDetailToSettingsFormData(mockActiveStore);
       expect(formData).toEqual({
         name: "Apex Mountain Gear",
+        slug: "apex-gear",
         currency: "USD",
         locale: "en-US",
         timezone: "UTC",
@@ -202,6 +203,22 @@ describe("Merchant Store Settings: Domain & Validation Helpers", () => {
       );
       expect(errors.contactPhone).toBe("Contact phone must not exceed 30 characters");
     });
+
+    it("rejects reserved platform slugs and too-short store URLs", () => {
+      expect(
+        validateStoreSettings({ ...validInitial, slug: "ab" }, "ACTIVE", validInitial).slug,
+      ).toContain("3-63 characters");
+      expect(
+        validateStoreSettings({ ...validInitial, slug: "admin" }, "ACTIVE", validInitial).slug,
+      ).toContain("reserved");
+      expect(
+        validateStoreSettings({ ...validInitial, slug: "calcart" }, "ACTIVE", validInitial).slug,
+      ).toContain("reserved");
+      expect(
+        validateStoreSettings({ ...validInitial, slug: "apex-outfitters" }, "ACTIVE", validInitial)
+          .slug,
+      ).toBeUndefined();
+    });
   });
 
   describe("hasUnsavedSettingsChanges", () => {
@@ -213,6 +230,12 @@ describe("Merchant Store Settings: Domain & Validation Helpers", () => {
 
     it("returns true when name changes", () => {
       expect(hasUnsavedSettingsChanges({ ...initial, name: "New Name" }, initial)).toBe(true);
+    });
+
+    it("returns true when slug changes", () => {
+      expect(
+        hasUnsavedSettingsChanges({ ...initial, slug: "apex-mountain-v2" }, initial),
+      ).toBe(true);
     });
 
     it("returns true when contact phone changes", () => {
@@ -250,6 +273,17 @@ describe("Merchant Store Settings: Domain & Validation Helpers", () => {
       expect(payload.currency).toBeUndefined();
       expect(payload.locale).toBeUndefined();
       expect(payload.timezone).toBeUndefined();
+    });
+
+    it("includes changed slug normalized in update payload", () => {
+      const current = {
+        ...initial,
+        slug: "  Apex Gear V2! ",
+      };
+      const payload = settingsFormDataToUpdatePayload(current, initial);
+      expect(payload).toEqual({
+        slug: "apex-gear-v2",
+      });
     });
 
     it("maps cleared optional contact strings to null", () => {
@@ -339,17 +373,18 @@ describe("Merchant Store Lifecycle: State Transitions & Roles", () => {
 });
 
 describe("Merchant Store Settings UI Component Rendering", () => {
-  it("renders StoreSettingsForm with current values and read-only slug", () => {
+  it("renders StoreSettingsForm with current values and editable storefront URL", () => {
     const html = renderToStaticMarkup(
       <StoreSettingsForm store={mockActiveStore} userRole="owner" />,
     );
 
     expect(html).toContain("General Store Settings");
     expect(html).toContain("Store Identity");
+    expect(html).toContain("Storefront URL");
     expect(html).toContain("Apex Mountain Gear");
     expect(html).toContain("apex-gear");
     expect(html).toContain("Storefront route:");
-    expect(html).toContain("/storefront/apex-gear");
+    expect(html).toContain("/stores/apex-gear");
     expect(html).toContain("support@apexgear.com");
     expect(html).toContain("+1 555-0199");
   });

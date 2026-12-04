@@ -76,6 +76,39 @@ const CURRENCY_REGEX = /^[A-Za-z]{3}$/;
 const LOCALE_REGEX = /^[a-z]{2,3}(-[A-Za-z0-9]{2,4})?$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+export const RESERVED_STORE_SLUGS: ReadonlySet<string> = new Set([
+  "www",
+  "app",
+  "admin",
+  "api",
+  "auth",
+  "cdn",
+  "mail",
+  "static",
+  "assets",
+  "media",
+  "billing",
+  "checkout",
+  "webhooks",
+  "dev",
+  "staging",
+  "status",
+  "support",
+  "help",
+  "docs",
+  "blog",
+  "dashboard",
+  "merchant",
+  "calcart",
+]);
+
+/**
+ * Returns true if the slug matches a platform-reserved subdomain/route identifier.
+ */
+export function isReservedStoreSlugInput(slug: string): boolean {
+  return RESERVED_STORE_SLUGS.has(slug.trim().toLowerCase());
+}
+
 /**
  * Normalizes input string to a slug compliant with the domain model:
  * lowercases, replaces non-alphanumeric chars with hyphens, collapses consecutive hyphens,
@@ -120,6 +153,8 @@ export function validateStoreFormData(
     if (!isValidSlugFormat(trimmedSlug)) {
       errors.slug =
         "Slug must be 3-63 characters and contain only lowercase letters, numbers, and hyphens";
+    } else if (isReservedStoreSlugInput(trimmedSlug)) {
+      errors.slug = "This URL slug is reserved by the platform";
     }
   }
 
@@ -287,6 +322,8 @@ export function validateStoreSettings(
   } else if (!isValidSlugFormat(trimmedSlug)) {
     errors.slug =
       "URL must be 3-63 characters and contain only lowercase letters, numbers, and hyphens";
+  } else if (isReservedStoreSlugInput(trimmedSlug)) {
+    errors.slug = "This URL slug is reserved by the platform";
   }
 
   const trimmedCurrency = data.currency.trim();

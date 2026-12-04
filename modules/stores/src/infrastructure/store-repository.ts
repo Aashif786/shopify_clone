@@ -1130,7 +1130,22 @@ export class StoreRepository {
       [storeId, normalizedSlug],
     );
     if (existing.rows[0]) {
-      return mapStoreDomain(existing.rows[0]);
+      const record = existing.rows[0];
+      if (
+        record.type === "SUBDOMAIN" &&
+        (record.subdomain !== normalizedSlug || record.domain !== fullDomain)
+      ) {
+        const reconciled = await client.query<StoreDomainRow>(
+          `UPDATE store_domains
+           SET domain = $2, subdomain = $3, updated_at = NOW()
+           WHERE id = $1
+           RETURNING id, store_id, domain, subdomain, type, status, is_primary, created_at, updated_at, verified_at,
+                     verification_challenge, dns_instructions, error_reason, ssl_status`,
+          [record.id, fullDomain, normalizedSlug],
+        );
+        return mapStoreDomain(reconciled.rows[0]!);
+      }
+      return mapStoreDomain(record);
     }
 
     const id = generateUuidV7();

@@ -39,6 +39,11 @@ import { hasRoleAtLeast } from "@calcart/tenant";
 import { ThemeModeToggle } from "../theme-mode-toggle";
 import { useStore } from "../../context/store-context";
 import { useAuth } from "../../context/auth-context";
+import {
+  buildStorefrontDisplayPath,
+  buildStorefrontPath,
+  resolveAppBrowserHref,
+} from "../../lib/storefront-urls";
 
 export interface NavItem {
   id: string;
@@ -376,7 +381,7 @@ export function MerchantShell({
         if (router) {
           router.push(`/merchant/${section}`);
         } else if (typeof window !== "undefined") {
-          window.location.href = `/calcart/merchant/${section}`;
+          window.location.href = resolveAppBrowserHref(`/merchant/${section}`);
         }
         return;
       }
@@ -390,7 +395,7 @@ export function MerchantShell({
       if (router) {
         router.push("/merchant");
       } else if (typeof window !== "undefined") {
-        window.location.href = "/calcart/merchant";
+        window.location.href = resolveAppBrowserHref("/merchant");
       }
     }
   };
@@ -423,7 +428,7 @@ export function MerchantShell({
     if (router) {
       router.push(href);
     } else if (typeof window !== "undefined") {
-      window.location.href = href.startsWith("/") && !href.startsWith("/calcart") ? `/calcart${href}` : href;
+      window.location.href = resolveAppBrowserHref(href);
     }
     setCommandOpen(false);
     setMobileOpen(false);
@@ -516,12 +521,19 @@ export function MerchantShell({
                   <Badge variant="warning" size="sm">Draft</Badge>
                 )}
               </div>
+              {effectiveCurrentStore && (
+                <div className="text-[10px] font-mono text-muted-foreground truncate mt-1">
+                  {buildStorefrontDisplayPath(effectiveCurrentStore.slug)}
+                </div>
+              )}
             </div>
           ) : effectiveCurrentStore ? (
             <div className="flex items-center justify-between gap-2">
               <div className="flex flex-col min-w-0">
                 <span className="text-xs font-bold text-foreground truncate">{effectiveCurrentStore.name}</span>
-                <span className="text-[10px] font-mono text-muted-foreground truncate">/{effectiveCurrentStore.slug}</span>
+                <span className="text-[10px] font-mono text-muted-foreground truncate">
+                  {buildStorefrontDisplayPath(effectiveCurrentStore.slug)}
+                </span>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 {effectiveCurrentStoreRole && (
@@ -731,7 +743,7 @@ export function MerchantShell({
             {effectiveCurrentStore && (
               <Link
                 className="orbit-storefront-link"
-                href={`/stores/${encodeURIComponent(effectiveCurrentStore.slug)}`}
+                href={buildStorefrontPath(effectiveCurrentStore.slug)}
                 target="_blank"
                 rel="noopener noreferrer"
               >

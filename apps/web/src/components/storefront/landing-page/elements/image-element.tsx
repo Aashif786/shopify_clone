@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import type { PageElement } from "@calcart/stores/landing-page";
 import { resolveFirstPartyAssetUrl } from "@/lib/image-origins";
+import { resolveStorefrontCmsLink } from "@/lib/storefront-urls";
 
 interface ImageElementProps {
   element: PageElement;
@@ -80,19 +81,7 @@ export function ImageElement({ element, storeSlug, isPreview = false }: ImageEle
   );
 
   const rawLink = content.link?.trim();
-  const resolveStoreHref = (link: string, slug: string): string => {
-    if (!link) return "";
-    if (/^(https?:|\/\/|mailto:|tel:|#)/i.test(link)) return link;
-
-    const path = link.startsWith("/") ? link : `/${link}`;
-    if (path.startsWith("/calcart/stores/")) return path;
-    if (path.startsWith("/stores/")) return path;
-    if (path === `/${slug}` || path.startsWith(`/${slug}/`)) {
-      return `/stores${path}`;
-    }
-    return `/stores/${slug}${path}`;
-  };
-  const href = rawLink ? resolveStoreHref(rawLink, storeSlug) : null;
+  const href = rawLink ? resolveStorefrontCmsLink(rawLink, storeSlug) : null;
 
   const textAlign = style.textAlign || "center";
   const alignClass = alignClasses[textAlign] || "mx-auto";

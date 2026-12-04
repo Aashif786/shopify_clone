@@ -10,6 +10,7 @@ import React, {
 } from "react";
 import type { StoreCurrencyDTO, StoreCurrenciesResponseDTO } from "@calcart/types";
 import { convertMinorUnits, formatCurrency, getCurrencyMetadata } from "../lib/currency";
+import { resolveAppBrowserHref } from "../lib/storefront-urls";
 
 export interface ConvertedPriceResult {
   presentmentAmountMinor: number;
@@ -58,12 +59,15 @@ export function CurrencyProvider({
   // Load configured currencies for the store
   useEffect(() => {
     if (!storeSlug) return;
+    const activeSlug = storeSlug;
     let isMounted = true;
 
     async function loadCurrencies() {
       setIsLoading(true);
       try {
-        const res = await fetch(`/api/v1/storefront/${storeSlug}/currencies`);
+        const res = await fetch(
+          resolveAppBrowserHref(`/api/v1/storefront/${encodeURIComponent(activeSlug)}/currencies`),
+        );
         if (!res.ok) return;
         const json = await res.json();
         if (json?.data && isMounted) {

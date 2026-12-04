@@ -37,6 +37,10 @@ import {
   validateStoreFormData,
   type StoreFormData,
 } from "../../../lib/merchant-store-helpers";
+import {
+  buildStorefrontDisplayPath,
+  buildStorefrontPath,
+} from "../../../lib/storefront-urls";
 
 export interface StoreFormProps {
   onSuccess?: (store: StoreDetailDTO) => void;
@@ -222,7 +226,7 @@ export function StoreForm({ onSuccess, onCancel }: StoreFormProps) {
             </div>
             <div>
               <code className="text-sm font-semibold text-primary font-mono">
-                /stores/{encodeURIComponent(createdStore.slug)}
+                {buildStorefrontDisplayPath(createdStore.slug)}
               </code>
             </div>
           </div>
@@ -233,7 +237,7 @@ export function StoreForm({ onSuccess, onCancel }: StoreFormProps) {
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
           <Link
-            href={`/stores/${encodeURIComponent(createdStore.slug)}`}
+            href={buildStorefrontPath(createdStore.slug)}
             target="_blank"
             rel="noopener noreferrer"
             className="btn btn-outline btn-md inline-flex items-center gap-1.5 text-xs"
@@ -249,7 +253,8 @@ export function StoreForm({ onSuccess, onCancel }: StoreFormProps) {
     );
   }
 
-  const slugPreview = formData.slug.trim() || normalizeSlugInput(formData.name) || "my-store";
+  const slugPreview =
+    normalizeSlugInput(formData.slug) || normalizeSlugInput(formData.name) || "my-store";
 
   return (
     <form onSubmit={handleSubmit} noValidate>
@@ -318,6 +323,12 @@ export function StoreForm({ onSuccess, onCancel }: StoreFormProps) {
                   placeholder="e.g. apex-outfitters"
                   value={formData.slug}
                   onChange={handleSlugChange}
+                  onBlur={() =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      slug: normalizeSlugInput(prev.slug),
+                    }))
+                  }
                   error={Boolean(fieldErrors.slug)}
                   disabled={isSubmitting}
                   maxLength={63}
@@ -326,7 +337,7 @@ export function StoreForm({ onSuccess, onCancel }: StoreFormProps) {
                 <div className="mt-2 text-xs text-muted-foreground flex items-center gap-1.5 font-mono">
                   <span>Customer Storefront URL:</span>{" "}
                   <code className="text-primary font-medium">
-                    /stores/{slugPreview}/products
+                    {buildStorefrontDisplayPath(slugPreview)}
                   </code>
                 </div>
               </FormField>

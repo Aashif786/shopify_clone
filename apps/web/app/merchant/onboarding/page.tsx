@@ -27,6 +27,12 @@ import { useAuth } from "../../../src/context/auth-context";
 import { useStore } from "../../../src/context/store-context";
 import { apiClient, ApiClientError } from "../../../src/lib/api-client";
 import { ThemeModeToggle } from "../../../src/components/theme-mode-toggle";
+import {
+  isReservedStoreSlugInput,
+  isValidSlugFormat,
+  normalizeSlugInput,
+} from "../../../src/lib/merchant-store-helpers";
+import { buildStorefrontDisplayPath } from "../../../src/lib/storefront-urls";
 
 export default function MerchantOnboardingPage() {
   const router = useRouter();
@@ -66,17 +72,11 @@ export default function MerchantOnboardingPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const toSlug = (str: string) =>
-    str
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "");
-
   const handleStoreNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
     setStoreName(val);
-    if (!slug || slug === toSlug(storeName)) {
-      setSlug(toSlug(val));
+    if (!slug || slug === normalizeSlugInput(storeName)) {
+      setSlug(normalizeSlugInput(val));
     }
   };
 
@@ -96,10 +96,20 @@ export default function MerchantOnboardingPage() {
       setError("Store name is required.");
       return;
     }
-    if (!slug.trim()) {
+    const normalizedSlug = normalizeSlugInput(slug);
+    if (!normalizedSlug) {
       setError("Store slug is required.");
       return;
     }
+    if (!isValidSlugFormat(normalizedSlug)) {
+      setError("Store URL must be 3-63 characters and contain only lowercase letters, numbers, and hyphens.");
+      return;
+    }
+    if (isReservedStoreSlugInput(normalizedSlug)) {
+      setError("This URL slug is reserved by the platform.");
+      return;
+    }
+    setSlug(normalizedSlug);
     setError(null);
     setStep(3);
   };
@@ -112,9 +122,10 @@ export default function MerchantOnboardingPage() {
     setIsSubmitting(true);
 
     try {
+      const normalizedSlug = normalizeSlugInput(slug);
       const payload = {
         name: storeName.trim(),
-        slug: slug.trim(),
+        slug: normalizedSlug,
         organizationName: orgName.trim() || undefined,
         currency: currency.toUpperCase(),
         locale,
@@ -285,13 +296,15 @@ export default function MerchantOnboardingPage() {
                   label="Store URL Handle (Slug)"
                   htmlFor="onboarding-store-slug"
                   required
-                  helperText={`Storefront URL: /stores/${slug || "your-store"}`}
+                  helperText={`Storefront URL: ${buildStorefrontDisplayPath(normalizeSlugInput(slug) || "your-store")}`}
                 >
                   <Input
                     id="onboarding-store-slug"
                     placeholder="artisan-goods"
                     value={slug}
                     onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
+                    onBlur={() => setSlug((prev) => normalizeSlugInput(prev))}
+                    maxLength={63}
                     required
                     className="h-9 text-sm font-mono"
                   />

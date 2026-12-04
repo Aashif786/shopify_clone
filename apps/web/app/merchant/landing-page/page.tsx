@@ -62,6 +62,10 @@ import { ThemeEditor } from "@/components/merchant/landing-page/theme-editor";
 import { AddSectionModal } from "@/components/merchant/landing-page/add-section-modal";
 import { AddElementModal } from "@/components/merchant/landing-page/add-element-modal";
 import { Badge } from "@/components/ui/badge";
+import {
+  buildStorefrontDisplayPath,
+  buildStorefrontPath,
+} from "@/lib/storefront-urls";
 
 type PreviewDevice = "desktop" | "tablet" | "mobile";
 
@@ -719,22 +723,17 @@ export default function MerchantLandingPageStudio() {
               </Badge>
             </button>
 
-            {/* Storefront live URL with 'calcart' before the button */}
-            <div className="hidden md:inline-flex items-center gap-1.5 ml-1 shrink-0">
-              <span className="text-[11px] font-mono font-semibold text-muted-foreground/80 select-none">
-                calcart
-              </span>
-              <Link
-                href={`/stores/${encodeURIComponent(activeStore.slug)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border bg-card/60 hover:bg-muted text-[11px] font-mono text-muted-foreground hover:text-foreground transition-colors shrink-0 shadow-2xs"
-                title={`Open live published storefront: /calcart/stores/${activeStore.slug}`}
-              >
-                <span>/stores/{activeStore.slug}</span>
-                <ExternalLink className="w-3 h-3 text-primary shrink-0" />
-              </Link>
-            </div>
+            {/* Storefront live URL */}
+            <Link
+              href={buildStorefrontPath(activeStore.slug)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hidden md:inline-flex items-center gap-1.5 ml-1 px-2.5 py-1.5 rounded-lg border border-border bg-card/60 hover:bg-muted text-[11px] font-mono text-muted-foreground hover:text-foreground transition-colors shrink-0 shadow-2xs"
+              title={`Open live published storefront: ${buildStorefrontDisplayPath(activeStore.slug)}`}
+            >
+              <span>{buildStorefrontDisplayPath(activeStore.slug)}</span>
+              <ExternalLink className="w-3 h-3 text-primary shrink-0" />
+            </Link>
 
             {/* Quick Link to dedicated Store Theme */}
             <Link

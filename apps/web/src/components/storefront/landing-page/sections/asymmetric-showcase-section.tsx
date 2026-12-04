@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowUpRight, Flame, Sparkles } from "lucide-react";
+import { resolveStorefrontCmsLink } from "@/lib/storefront-urls";
 import { pickResponsive, usePreviewDevice } from "../responsive";
 import type { StorefrontLandingSectionProps } from "../types";
 
@@ -39,7 +40,6 @@ export function AsymmetricShowcaseSection({
     cfg.spotlightSubtitle ||
     "Engineered with premium materials and precision-finished for a lasting silhouette.";
   const spotlightBadge = cfg.spotlightBadge || "SPOTLIGHT";
-  const spotlightLink = cfg.spotlightLink || `/stores/${encodeURIComponent(storeSlug)}/products`;
   const spotlightImage = cfg.spotlightImage || "";
 
   const secondaryCards = Array.isArray(cfg.secondaryCards) && cfg.secondaryCards.length > 0
@@ -49,21 +49,19 @@ export function AsymmetricShowcaseSection({
           title: "Seasonal Essentials",
           description: "Effortless versatility for daily rituals and modern transit.",
           badge: "NEW ARRIVALS",
-          link: `/stores/${encodeURIComponent(storeSlug)}/products`,
+          link: "/products",
           image: "",
         },
         {
           title: "The Archival Release",
           description: "Limited re-release of our most requested timeless silhouettes.",
           badge: "LIMITED",
-          link: `/stores/${encodeURIComponent(storeSlug)}/products`,
+          link: "/products",
           image: "",
         },
       ];
 
-  const resolvedSpotlightLink = spotlightLink.startsWith("/")
-    ? spotlightLink
-    : `/stores/${encodeURIComponent(storeSlug)}${spotlightLink}`;
+  const resolvedSpotlightLink = resolveStorefrontCmsLink(cfg.spotlightLink, storeSlug, "products");
 
   const secPad = pickResponsive(previewDevice, "px-3", "px-6", "px-3 sm:px-6 lg:px-10 xl:px-14 2xl:px-20");
   const outerGrid = pickResponsive(previewDevice, "grid-cols-1", "grid-cols-1", "grid-cols-1 lg:grid-cols-12");
@@ -127,9 +125,7 @@ export function AsymmetricShowcaseSection({
         {/* Secondary Stacked Cards (5 cols) */}
         <div className={`${secondarySpan} min-w-0 flex flex-col gap-6`}>
           {secondaryCards.slice(0, 2).map((card: SecondaryCardItem, idx: number) => {
-            const cardLink = card.link?.startsWith("/")
-              ? card.link
-              : `/stores/${encodeURIComponent(storeSlug)}${card.link || "/products"}`;
+            const cardLink = resolveStorefrontCmsLink(card.link, storeSlug, "products");
             return (
               <Link
                 key={idx}

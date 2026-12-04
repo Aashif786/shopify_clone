@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowUpRight, Layers } from "lucide-react";
+import { buildStorefrontPath, resolveStorefrontCmsLink } from "@/lib/storefront-urls";
 import { pickResponsive, usePreviewDevice } from "../responsive";
 import type { StorefrontLandingSectionProps } from "../types";
 import { StorefrontImage } from "../../storefront-image";
@@ -36,7 +37,7 @@ export function CollectionShowcaseSection({
   const heading = cfg.heading || "Shop by Category";
   const subtitle = cfg.subtitle || "Browse through our thoughtfully structured collections";
   const columns = Number(cfg.columns) || 3;
-  const viewAllLink = cfg.viewAllLink || `/stores/${encodeURIComponent(storeSlug)}/collections`;
+  const resolvedViewAllLink = resolveStorefrontCmsLink(cfg.viewAllLink, storeSlug, "collections");
   const items = Array.isArray(cfg.items) && cfg.items.length > 0 ? cfg.items : collections;
 
   // Fallback demo items if no collections configured or empty
@@ -116,7 +117,7 @@ export function CollectionShowcaseSection({
         </div>
 
         <Link
-          href={viewAllLink.startsWith("/") ? viewAllLink : `/stores/${encodeURIComponent(storeSlug)}${viewAllLink}`}
+          href={resolvedViewAllLink}
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--landing-primary)] hover:underline"
         >
           <span>All collections</span>
@@ -127,7 +128,7 @@ export function CollectionShowcaseSection({
       <div className={`grid ${gridClass} gap-6`}>
         {(displayCollections as CollectionShowcaseItem[]).map((col: CollectionShowcaseItem, idx: number) => {
           const colSlug = col.slug || col.name?.toLowerCase().replace(/\s+/g, "-") || `category-${idx + 1}`;
-          const href = `/stores/${encodeURIComponent(storeSlug)}/collections/${encodeURIComponent(colSlug)}`;
+          const href = buildStorefrontPath(storeSlug, `collections/${encodeURIComponent(colSlug)}`);
           return (
             <Link
               key={col.id || idx}

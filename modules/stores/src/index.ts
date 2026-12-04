@@ -52,6 +52,7 @@ export {
 export {
   normalizeSlug,
   isValidSlugFormat,
+  isReservedStoreSlug,
   isValidCurrency,
   isValidLocale,
   isValidTimezone,

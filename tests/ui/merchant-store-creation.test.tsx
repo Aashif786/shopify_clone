@@ -249,7 +249,7 @@ describe("Merchant Store Creation UI: Component Rendering & Markup", () => {
   it("renders customer storefront URL preview indicator", () => {
     const html = renderWithProviders(<StoreForm />);
     expect(html).toContain("Customer Storefront URL:");
-    expect(html).toContain("/stores/my-store/products");
+    expect(html).toContain("/stores/my-store");
   });
 
   it("renders cancel button when onCancel prop is provided", () => {

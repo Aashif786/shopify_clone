@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { ApiClientError, apiClient } from "../../../lib/api-client";
+import { resolveAppBrowserHref } from "../../../lib/storefront-urls";
 
 export interface NewsletterSubscribersViewProps {
   storeId: string;
@@ -69,7 +70,7 @@ export function NewsletterSubscribersView({ storeId }: NewsletterSubscribersView
     const url = `/api/v1/stores/${encodeURIComponent(storeId)}/newsletter/subscribers?export=csv${
       status !== "ALL" ? `&status=${status}` : ""
     }${search.trim() ? `&search=${encodeURIComponent(search.trim())}` : ""}`;
-    window.open(url, "_blank");
+    window.open(resolveAppBrowserHref(url), "_blank");
   };
 
   const unsubscribedCount = Math.max(0, total - activeCount);

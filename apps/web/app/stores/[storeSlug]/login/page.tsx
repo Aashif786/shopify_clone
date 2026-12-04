@@ -19,28 +19,27 @@ import {
 } from "@calcart/ui";
 import { AuthShell } from "../../../../src/components/storefront/auth/auth-shell";
 import { apiClient, ApiClientError } from "../../../../src/lib/api-client";
+import {
+  buildStorefrontAuthUrl,
+  resolveAppBrowserHref,
+  resolveSafeStorefrontRedirect,
+} from "../../../../src/lib/storefront-urls";
 
 interface PageProps {
   params: Promise<{ storeSlug: string }>;
 }
 
-function getSafeRedirectUrl(url: string | null | undefined, fallback: string): string {
-  if (!url) return fallback;
-  if (url.startsWith("/") && !url.startsWith("//") && !url.startsWith("/\\")) {
-    return url;
-  }
-  return fallback;
-}
-
 function CustomerLoginForm({ storeSlug }: { storeSlug: string }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const defaultAccountUrl = `/stores/${storeSlug}/account`;
-  const redirectUrl = getSafeRedirectUrl(searchParams?.get("redirect"), defaultAccountUrl);
+  const rawRedirect = searchParams?.get("redirect");
+  const redirectUrl = resolveSafeStorefrontRedirect(rawRedirect, storeSlug, "account");
   const isCheckoutRedirect = redirectUrl.includes("/checkout");
-  const registerHref = isCheckoutRedirect
-    ? `/stores/${encodeURIComponent(storeSlug)}/register?redirect=${encodeURIComponent(redirectUrl)}`
-    : `/stores/${encodeURIComponent(storeSlug)}/register`;
+  const registerHref = buildStorefrontAuthUrl(
+    storeSlug,
+    "register",
+    isCheckoutRedirect ? redirectUrl : undefined,
+  );
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -62,7 +61,7 @@ function CustomerLoginForm({ storeSlug }: { storeSlug: string }) {
       });
 
       if (typeof window !== "undefined") {
-        window.location.href = redirectUrl;
+        window.location.href = resolveAppBrowserHref(redirectUrl);
       } else {
         router.push(redirectUrl);
       }

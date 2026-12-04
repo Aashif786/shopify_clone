@@ -10,6 +10,7 @@ import type { ProductSummaryDTO } from "@calcart/products";
 import { Spinner } from "@calcart/ui";
 import { Heart, Eye, Star } from "lucide-react";
 import { StorefrontImage } from "../storefront-image";
+import { resolveAppBrowserHref } from "../../../lib/storefront-urls";
 import {
   buildProductHref,
   createSingleFlight,
@@ -155,7 +156,7 @@ export function ProductCard({
       if (router) {
         router.push(productHref);
       } else if (typeof window !== "undefined") {
-        window.location.href = productHref;
+        window.location.href = resolveAppBrowserHref(productHref);
       }
       return;
     }

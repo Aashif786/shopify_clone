@@ -32,6 +32,7 @@ import {
   COMMON_LOCALES,
   COMMON_TIMEZONES,
   hasUnsavedSettingsChanges,
+  isReservedStoreSlugInput,
   isValidSlugFormat,
   normalizeSlugInput,
   settingsFormDataToUpdatePayload,
@@ -39,6 +40,10 @@ import {
   validateStoreSettings,
   type StoreSettingsFormData,
 } from "../../../lib/merchant-store-helpers";
+import {
+  buildStorefrontDisplayPath,
+  buildStorefrontPath,
+} from "../../../lib/storefront-urls";
 
 export interface StoreSettingsFormProps {
   store: StoreDetailDTO;
@@ -64,7 +69,7 @@ export function StoreSettingsForm({
     setFormData(updated);
     setFieldErrors({});
     setApiError(null);
-  }, [store.id, store.updatedAt]);
+  }, [store.id, store.slug, store.updatedAt]);
 
   type SlugStatus =
     | { state: "idle" }
@@ -84,7 +89,7 @@ export function StoreSettingsForm({
 
   // Debounced live uniqueness check
   useEffect(() => {
-    if (!slugChanged || !isValidSlugFormat(slugValue)) {
+    if (!slugChanged || !isValidSlugFormat(slugValue) || isReservedStoreSlugInput(slugValue)) {
       setSlugStatus({ state: "idle" });
       return;
     }
@@ -333,7 +338,7 @@ export function StoreSettingsForm({
                 )}
                 {slugChanged && slugStatus.state === "available" && (
                   <p className="mt-1 text-xs text-emerald-600 dark:text-emerald-400">
-                    /{slugValue} is available
+                    {buildStorefrontDisplayPath(slugValue)} is available
                   </p>
                 )}
                 {slugChanged && slugStatus.state === "unavailable" && (
@@ -343,20 +348,20 @@ export function StoreSettingsForm({
             </div>
 
             {/* Storefront preview link */}
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground pt-1">
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground pt-1 flex-wrap">
               <span>Storefront route:</span>
               <Link
-                href={`/stores/${encodeURIComponent(store.slug)}`}
+                href={buildStorefrontPath(store.slug)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 font-mono text-xs text-primary hover:underline"
               >
-                <code>/stores/{store.slug}</code>
+                <code>{buildStorefrontDisplayPath(store.slug)}</code>
                 <ExternalLink className="h-3 w-3" />
               </Link>
               {slugChanged && (
                 <span className="text-[11px] text-amber-600 dark:text-amber-400">
-                  (Save changes to switch link to /stores/{slugValue})
+                  (Save changes to switch link to {buildStorefrontDisplayPath(slugValue || store.slug)})
                 </span>
               )}
             </div>

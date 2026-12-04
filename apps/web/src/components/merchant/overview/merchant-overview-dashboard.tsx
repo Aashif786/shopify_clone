@@ -13,6 +13,10 @@ import type {
 import { hasRoleAtLeast } from "@calcart/tenant";
 import { Alert, Badge, Button } from "@calcart/ui";
 import {
+  buildStorefrontDisplayPath,
+  buildStorefrontPath,
+} from "../../../lib/storefront-urls";
+import {
   Activity,
   ArrowUpRight,
   Boxes,
@@ -479,7 +483,10 @@ export function MerchantOverviewDashboard({
             </span>
             <span>&bull;</span>
             <span>
-              Storefront <code className="font-mono text-foreground">/{store.slug}</code>
+              Storefront{" "}
+              <code className="font-mono text-foreground">
+                {buildStorefrontDisplayPath(store.slug)}
+              </code>
             </span>
             <span>&bull;</span>
             <span>
@@ -516,7 +523,7 @@ export function MerchantOverviewDashboard({
               <span className="hidden sm:inline">Refresh</span>
             </Button>
             <Link
-              href={`/stores/${encodeURIComponent(store.slug)}`}
+              href={buildStorefrontPath(store.slug)}
               target="_blank"
               rel="noopener noreferrer"
               className="btn btn--secondary btn--md gap-1.5"

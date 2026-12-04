@@ -20,6 +20,7 @@ import {
 import { FontLoader } from "./landing-page/font-loader";
 import { usePreviewDevice } from "./landing-page/responsive";
 import type { LandingPageTheme } from "@calcart/stores/landing-page";
+import { buildStorefrontPath, resolveAppBrowserHref } from "../../lib/storefront-urls";
 
 export interface StorefrontNavLink {
   label: string;
@@ -93,11 +94,11 @@ export function StorefrontShell({
     } else if (cartContext?.openDrawer) {
       cartContext.openDrawer();
     } else if (storeSlug) {
-      const cartUrl = `/stores/${encodeURIComponent(storeSlug)}/cart`;
+      const cartUrl = buildStorefrontPath(storeSlug, "cart");
       if (router) {
         router.push(cartUrl);
       } else if (typeof window !== "undefined") {
-        window.location.href = `/calcart${cartUrl}`;
+        window.location.href = resolveAppBrowserHref(cartUrl);
       }
     }
   };

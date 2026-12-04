@@ -7,6 +7,10 @@ import { useStore } from "@/context/store-context";
 import { apiClient, ApiClientError } from "@/lib/api-client";
 import { ThemeEditor } from "@/components/merchant/landing-page/theme-editor";
 import { StorefrontLandingRenderer } from "@/components/storefront/landing-page/storefront-landing-renderer";
+import {
+  buildStorefrontDisplayPath,
+  buildStorefrontPath,
+} from "@/lib/storefront-urls";
 import type {
   LandingPageTheme,
   StorefrontLandingPageConfig,
@@ -195,19 +199,16 @@ export default function MerchantStoreThemePage() {
 
           <div className="flex items-center gap-2 flex-wrap">
             {activeStore && (
-              <div className="hidden sm:flex items-center gap-1.5 mr-1 font-mono text-[11px] text-muted-foreground">
-                <span className="font-semibold text-muted-foreground/80">calcart</span>
-                <Link
-                  href={`/stores/${encodeURIComponent(activeStore.slug)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border bg-card/60 hover:bg-muted text-muted-foreground hover:text-foreground transition-all shadow-2xs"
-                  title="Open live published storefront"
-                >
-                  <span>/stores/{activeStore.slug}</span>
-                  <ExternalLink className="w-3 h-3 text-primary" />
-                </Link>
-              </div>
+              <Link
+                href={buildStorefrontPath(activeStore.slug)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hidden sm:inline-flex items-center gap-1.5 mr-1 px-2.5 py-1.5 rounded-lg border border-border bg-card/60 hover:bg-muted font-mono text-[11px] text-muted-foreground hover:text-foreground transition-all shadow-2xs"
+                title={`Open live published storefront: ${buildStorefrontDisplayPath(activeStore.slug)}`}
+              >
+                <span>{buildStorefrontDisplayPath(activeStore.slug)}</span>
+                <ExternalLink className="w-3 h-3 text-primary" />
+              </Link>
             )}
 
             <Button
