@@ -6,8 +6,13 @@ import { Geist, IBM_Plex_Mono, Manrope } from "next/font/google";
 import { cn } from "@/lib/utils";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
-const manrope = Manrope({ subsets: ["latin"], variable: "--font-display" });
-const ibmPlexMono = IBM_Plex_Mono({ subsets: ["latin"], variable: "--font-mono", weight: ["400", "500", "600"] });
+const manrope = Manrope({ subsets: ["latin"], variable: "--font-display", preload: false });
+const ibmPlexMono = IBM_Plex_Mono({
+  subsets: ["latin"],
+  variable: "--font-mono",
+  weight: ["400", "500", "600"],
+  preload: false,
+});
 
 export const viewport: Viewport = {
   themeColor: "#101116",
