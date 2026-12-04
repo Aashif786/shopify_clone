@@ -37,6 +37,7 @@ import {
 import { Badge } from "@calcart/ui";
 import { hasRoleAtLeast } from "@calcart/tenant";
 import { ThemeModeToggle } from "../theme-mode-toggle";
+import { CalCartLogo } from "../brand/CalCartLogo";
 import { useStore } from "../../context/store-context";
 import { useAuth } from "../../context/auth-context";
 import {
@@ -461,8 +462,12 @@ export function MerchantShell({
             href="/merchant"
             className="mt-rail-brand"
           >
-            <span className="mt-rail-mark">CC</span>
-            <span className="mt-rail-text text-sm font-bold leading-tight">Cal Cart</span>
+            <CalCartLogo
+              size="xs"
+              badgeClassName="mt-rail-mark"
+              wordmarkWrapperClassName="mt-rail-text"
+              wordmarkClassName="text-sm font-bold leading-tight text-foreground"
+            />
           </Link>
           <div className="flex items-center gap-1">
             <button
@@ -676,6 +681,14 @@ export function MerchantShell({
             >
               <Menu size={18} aria-hidden="true" />
             </button>
+
+            <Link
+              href="/merchant"
+              className="inline-flex items-center md:hidden shrink-0"
+              aria-label="Cal Cart Merchant Console"
+            >
+              <CalCartLogo size="xs" showWordmark={false} />
+            </Link>
 
             {/* Breadcrumb Navigation */}
             <div className="orbit-breadcrumb flex items-center gap-2 text-xs text-muted-foreground">

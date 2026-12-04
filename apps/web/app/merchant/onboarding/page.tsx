@@ -27,6 +27,7 @@ import { useAuth } from "../../../src/context/auth-context";
 import { useStore } from "../../../src/context/store-context";
 import { apiClient, ApiClientError } from "../../../src/lib/api-client";
 import { ThemeModeToggle } from "../../../src/components/theme-mode-toggle";
+import { CalCartLogo } from "../../../src/components/brand/CalCartLogo";
 import {
   isReservedStoreSlugInput,
   isValidSlugFormat,
@@ -159,6 +160,9 @@ export default function MerchantOnboardingPage() {
       <div className="w-full max-w-[540px] space-y-6">
         {/* Onboarding Stepper Header */}
         <div className="text-center space-y-3">
+          <div className="flex justify-center">
+            <CalCartLogo size="lg" showWordmark={false} />
+          </div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-muted/60 border border-border/80 text-xs text-muted-foreground">
             <span className="font-medium text-foreground">Step {step} of 3</span>
             <span>•</span>

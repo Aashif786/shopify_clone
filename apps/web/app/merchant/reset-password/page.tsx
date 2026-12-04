@@ -13,6 +13,7 @@ import {
 import { ArrowLeft, Lock, CheckCircle2 } from "lucide-react";
 import { apiClient, ApiClientError } from "../../../src/lib/api-client";
 import { ThemeModeToggle } from "../../../src/components/theme-mode-toggle";
+import { CalCartLogo } from "../../../src/components/brand/CalCartLogo";
 
 function ResetPasswordForm() {
   const router = useRouter();
@@ -78,12 +79,9 @@ function ResetPasswordForm() {
         <div className="relative z-10">
           <Link
             href="/merchant"
-            className="inline-flex items-center gap-2.5 mb-12"
+            className="inline-flex items-center mb-12"
           >
-            <span className="w-8 h-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center text-xs font-black shadow-sm">
-              CC
-            </span>
-            <span className="text-sm font-bold text-foreground tracking-tight">Cal Cart</span>
+            <CalCartLogo size="sm" />
           </Link>
 
           <h2 className="text-2xl font-bold tracking-tight text-foreground mb-3 leading-snug">
@@ -107,11 +105,8 @@ function ResetPasswordForm() {
 
         <div className="w-full max-w-[420px]">
           {/* Mobile brand mark */}
-          <div className="flex items-center gap-2 mb-8 md:hidden">
-            <span className="w-8 h-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center text-xs font-black shadow-sm">
-              CC
-            </span>
-            <span className="text-sm font-bold text-foreground tracking-tight">Cal Cart</span>
+          <div className="flex items-center mb-8 md:hidden">
+            <CalCartLogo size="sm" />
           </div>
 
           <div className="mb-8">

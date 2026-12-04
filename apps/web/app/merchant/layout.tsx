@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { AuthProvider, useAuth } from "../../src/context/auth-context";
 import { StoreProvider } from "../../src/context/store-context";
 import { Spinner } from "@calcart/ui";
+import { CalCartLogo } from "../../src/components/brand/CalCartLogo";
 import "./merchant-theme.css";
 
 const PUBLIC_MERCHANT_ROUTES = [
@@ -36,13 +37,9 @@ function MerchantAuthGuard({ children }: { children: React.ReactNode }) {
   if (isLoading && !isPublicRoute) {
     return (
       <div
-        style={{
-          display: "flex",
-          justifyContent: "center",
-          alignItems: "center",
-          minHeight: "100vh",
-        }}
+        className="flex flex-col justify-center items-center gap-4 min-h-[100dvh] bg-background"
       >
+        <CalCartLogo size="lg" showWordmark={false} />
         <Spinner size="lg" label="Authenticating merchant..." />
       </div>
     );

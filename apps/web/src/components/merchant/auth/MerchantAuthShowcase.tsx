@@ -13,8 +13,8 @@ import {
   Monitor,
   ShieldCheck,
   Smartphone,
-  Store,
 } from "lucide-react";
+import { CalCartLogo } from "../../brand/CalCartLogo";
 
 export interface MerchantAuthShowcaseProps {
   variant: "login" | "register";
@@ -29,7 +29,7 @@ const LOGIN_CAPABILITIES = [
     detail: "Server-verified organization & store permissions",
   },
   {
-    icon: Store,
+    icon: Monitor,
     title: "Studio & storefront live sync",
     detail: "Responsive mobile and desktop page composition",
   },
@@ -283,18 +283,14 @@ export function MerchantAuthShowcase({ variant }: MerchantAuthShowcaseProps) {
 
       {/* Top Brand Header */}
       <div className="relative z-10 flex items-center justify-between gap-3">
-        <Link href="/" className="inline-flex items-center gap-2.5 group focus-visible:outline-none">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-blue-600/25 bg-blue-600/10 text-blue-600 shadow-xs transition-transform duration-200 group-hover:scale-[1.03] dark:border-blue-400/30 dark:bg-blue-500/15 dark:text-blue-400">
-            <Store className="h-4.5 w-4.5" />
-          </span>
-          <div>
-            <span className="text-lg font-semibold tracking-tight text-foreground block leading-none">
-              Cal Cart
-            </span>
-            <span className="text-[11px] font-medium text-muted-foreground mt-1 block">
-              Merchant Platform
-            </span>
-          </div>
+        <Link href="/merchant" className="inline-flex items-center group focus-visible:outline-none">
+          <CalCartLogo
+            size="md"
+            wordmark="Cal Cart"
+            wordmarkClassName="text-lg font-semibold tracking-tight text-foreground leading-none"
+            subtitle="Merchant Platform"
+            badgeClassName="transition-transform duration-200 group-hover:scale-[1.03]"
+          />
         </Link>
 
         <span className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-card/80 px-3 py-1 text-[11px] font-medium text-muted-foreground backdrop-blur-xs">
@@ -381,9 +377,7 @@ export function MerchantAuthMobileBanner({ variant }: MerchantAuthShowcaseProps)
       />
       <div className="relative z-10 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-blue-600/25 bg-blue-600/10 text-blue-600 dark:text-blue-400">
-            <Store className="h-4 w-4" />
-          </span>
+          <CalCartLogo size="sm" showWordmark={false} />
           <div>
             <p className="text-sm font-semibold text-foreground leading-tight">
               {variant === "login" ? "Cal Cart Console" : "Create Merchant Account"}
@@ -403,7 +397,7 @@ export function MerchantAuthMobileBanner({ variant }: MerchantAuthShowcaseProps)
       {/* Compact Flow Strip */}
       <div className="relative z-10 mt-3 grid grid-cols-3 gap-1.5 text-center">
         {[
-          { icon: Store, label: "Storefront" },
+          { icon: Monitor, label: "Storefront" },
           { icon: Layers, label: "Inventory" },
           { icon: CreditCard, label: "Payments" },
         ].map((item) => {

@@ -20,7 +20,7 @@ import {
   PoundSterling,
   JapaneseYen,
   TrendingUp,
-  ShoppingCart,
+  Package,
   Tag,
   RotateCcw,
   Receipt,
@@ -239,7 +239,7 @@ export default function MerchantAnalyticsPage() {
                 priorValue={salesOverview.prior.orderCount}
                 deltaPct={salesOverview.comparison.orderCountDeltaPct}
                 helperText="Non-cancelled verified customer orders"
-                icon={<ShoppingCart size={15} />}
+                icon={<Package size={15} />}
               />
 
               <KpiCard

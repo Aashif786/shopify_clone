@@ -22,6 +22,7 @@ import { useAuth } from "../../../../src/context/auth-context";
 import { useStore } from "../../../../src/context/store-context";
 import { apiClient, ApiClientError } from "../../../../src/lib/api-client";
 import { ThemeModeToggle } from "../../../../src/components/theme-mode-toggle";
+import { CalCartLogo } from "../../../../src/components/brand/CalCartLogo";
 
 interface InvitationData {
   id: string;
@@ -142,8 +143,8 @@ function InvitationAcceptForm() {
 
       <div className="w-full max-w-[480px] space-y-6">
         <div className="text-center space-y-2">
-          <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-primary text-primary-foreground font-bold text-xl shadow-md shadow-primary/20">
-            C
+          <div className="flex justify-center">
+            <CalCartLogo size="lg" showWordmark={false} />
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
             Store Team Invitation
