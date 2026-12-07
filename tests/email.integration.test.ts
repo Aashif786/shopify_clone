@@ -47,7 +47,7 @@ describe("Transactional Email Integration & Delivery System", () => {
     emailService = new EmailService({
       mode: "test",
       appUrl: "https://demo.calcart.com",
-      fromEmail: "Cal Cart <notifications@calcart.com>",
+      fromEmail: "CALCart <notifications@calcart.com>",
     });
     resetEmailService(emailService);
   });
@@ -139,7 +139,7 @@ describe("Transactional Email Integration & Delivery System", () => {
         expiresInMinutes: 60,
       });
 
-      expect(rendered.subject).toContain("Reset your Cal Cart password");
+      expect(rendered.subject).toContain("Reset your CALCart password");
       expect(rendered.html).toContain("Alice Merchant");
       expect(rendered.html).toContain("60 minutes");
       expect(rendered.html).toContain("https://demo.calcart.com/merchant/reset-password?token=xyz");
@@ -232,7 +232,7 @@ describe("Transactional Email Integration & Delivery System", () => {
         expect.objectContaining({
           to: ["merchant@example.com"],
           from: "notifications@calcart.com",
-          subject: expect.stringContaining("Reset your Cal Cart password"),
+          subject: expect.stringContaining("Reset your CALCart password"),
         })
       );
     });
@@ -339,7 +339,7 @@ describe("Transactional Email Integration & Delivery System", () => {
       const captured = emailService.getLastCapturedEmail();
       expect(captured).toBeDefined();
       expect(captured?.to).toBe("merchant.alice@example.com");
-      expect(captured?.subject).toContain("Reset your Cal Cart password");
+      expect(captured?.subject).toContain("Reset your CALCart password");
       expect(captured?.html).toContain("/merchant/reset-password?token=");
 
       // Extract token from email and verify it successfully resets the password
@@ -497,7 +497,7 @@ describe("Transactional Email Integration & Delivery System", () => {
       const inviteEmail = emailService.getLastCapturedEmail();
       expect(inviteEmail?.templateName).toBe("staff_invitation");
       expect(inviteEmail?.to).toBe("colleague@example.com");
-      expect(inviteEmail?.from).toBe("Cal Cart <notifications@calcart.com>");
+      expect(inviteEmail?.from).toBe("CALCart <notifications@calcart.com>");
       expect(inviteEmail?.replyTo).toBe("boss@unverified-domain.example");
       expect(inviteEmail?.subject).toContain("You've been invited to join Nordic Apparel, Co.");
       expect(inviteEmail?.html).toContain("Store Boss");

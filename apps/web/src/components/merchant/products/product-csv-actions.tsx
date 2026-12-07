@@ -166,7 +166,7 @@ function ExportDialog({
       const variants = response.headers.get("X-Export-Variant-Count") ?? "0";
       const truncated = response.headers.get("X-Export-Truncated") === "1";
       const skipped = response.headers.get("X-Export-Skipped") ?? "0";
-      downloadBlob(await response.blob(), "cal-cart-products.csv");
+      downloadBlob(await response.blob(), "calcart-products.csv");
       const notes = [
         `Exported ${count} products and ${variants} variants.`,
         truncated ? "The export stopped at 2000 products." : "",
@@ -512,7 +512,7 @@ function ImportDialog({
           <button
             type="button"
             className="btn btn-sm rounded-lg px-3 py-1.5 text-xs"
-            onClick={() => downloadText(issuesToCsv([...(preview?.errors ?? []), ...(preview?.warnings ?? [])]), "cal-cart-import-issues.csv")}
+            onClick={() => downloadText(issuesToCsv([...(preview?.errors ?? []), ...(preview?.warnings ?? [])]), "calcart-import-issues.csv")}
           >
             Download issue report
           </button>
@@ -552,7 +552,7 @@ function ResultSummary({ result }: { result: CsvImportResult }) {
         <button
           type="button"
           className="mt-2 text-xs font-semibold text-primary"
-          onClick={() => downloadText(outcomesToCsv(failures), "cal-cart-import-failures.csv")}
+          onClick={() => downloadText(outcomesToCsv(failures), "calcart-import-failures.csv")}
         >
           Download failure report
         </button>
@@ -732,7 +732,7 @@ async function downloadTemplate(storeId: string) {
     headers: { "x-store-id": storeId },
   });
   if (!response.ok) return;
-  downloadBlob(await response.blob(), "cal-cart-product-template.csv");
+  downloadBlob(await response.blob(), "calcart-product-template.csv");
 }
 
 async function errorMessage(response: Response): Promise<string> {

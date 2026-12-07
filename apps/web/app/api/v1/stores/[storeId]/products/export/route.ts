@@ -25,7 +25,7 @@ export async function POST(req: Request, context: RouteContext) {
 
     const body = readProductCsvExportBody(await readJsonObject(req));
     const result = await productCsv.exportCsv(ctx.db, storeId, body);
-    return csvAttachment(result.csv, "cal-cart-products.csv", {
+    return csvAttachment(result.csv, "calcart-products.csv", {
       "X-Export-Product-Count": String(result.productCount),
       "X-Export-Variant-Count": String(result.variantCount),
       "X-Export-Truncated": result.truncated ? "1" : "0",

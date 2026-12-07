@@ -2,7 +2,7 @@ export function getOpenApiDocument(): Record<string, unknown> {
   return {
     openapi: "3.1.0",
     info: {
-      title: "Cal Cart Platform API",
+      title: "CALCart Platform API",
       version: "1.0.0",
       description:
         "Modular monolith commerce platform REST API foundation providing thin versioned routes, server-side authentication, tenant isolation, and standardized response envelopes.",

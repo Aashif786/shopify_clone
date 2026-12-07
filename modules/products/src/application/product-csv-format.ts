@@ -205,7 +205,7 @@ export function splitPipeList(raw: string): string[] {
 
 export function buildProductCsvTemplate(): string {
   const comments = [
-    "# Cal Cart product CSV (UTF-8). One row per variant. Repeat the product columns on each variant row, or leave Product ID, Handle, and Title blank to continue the previous product.",
+    "# CALCart product CSV (UTF-8). One row per variant. Repeat the product columns on each variant row, or leave Product ID, Handle, and Title blank to continue the previous product.",
     "# Prices are major units with up to two decimals (19.00). The store saves them as integer minor units.",
     "# Updates match a product by Product ID, then by Handle. Variant rows match by Variant ID, then SKU, then option values, then variant title. A Product ID that is not in this store is rejected. Clear Product ID and Variant ID to create new records.",
     "# Create requires Title and Price. On update, an omitted column keeps the current value. A blank Description, SKU, Compare At Price, Tags, Product Type, Category, Collections, or Image URLs cell clears that value. A blank Price or Available Quantity keeps the current value. 0 sets available stock to zero.",
@@ -444,7 +444,7 @@ function resolveMapping(
             header,
             "warning",
             "IGNORED_COLUMN",
-            `Column "${header}" is not a Cal Cart product field and will be ignored.`,
+            `Column "${header}" is not a CALCart product field and will be ignored.`,
           ),
         );
       }

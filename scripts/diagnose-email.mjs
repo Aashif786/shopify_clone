@@ -68,7 +68,7 @@ if (!loadedAnyEnv) {
 console.log("\n── 1. Configuration Check ───────────────────────────────────────");
 
 const apiKey = process.env.RESEND_API_KEY?.trim();
-const fromEmail = process.env.RESEND_FROM_EMAIL?.trim() || "Cal Cart <onboarding@resend.dev>";
+const fromEmail = process.env.RESEND_FROM_EMAIL?.trim() || "CALCart <onboarding@resend.dev>";
 const appUrl = process.env.APP_URL?.trim() || process.env.NEXT_PUBLIC_APP_URL?.trim() || "http://localhost:3000";
 const nodeEnv = process.env.NODE_ENV || "development";
 
@@ -99,7 +99,7 @@ if (isSandboxSender) {
   console.warn("   to the email address registered with your Resend account.");
   console.warn("   Emails sent to any customer, merchant, or external address will be REJECTED (HTTP 403).");
   console.warn("   👉 To send to any recipient, verify your domain at https://resend.com/domains");
-  console.warn("      and set RESEND_FROM_EMAIL=\"Cal Cart <notifications@yourdomain.com>\".");
+  console.warn("      and set RESEND_FROM_EMAIL=\"CALCart <notifications@yourdomain.com>\".");
 }
 
 // Check APP_URL subpath

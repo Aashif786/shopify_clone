@@ -162,7 +162,7 @@ describe("Order & Gift Card Delivery Workflows (Integration)", { timeout: 120_00
     emailService = new EmailService({
       mode: "test",
       appUrl: "https://demo.calcart.com",
-      fromEmail: "Cal Cart <orders@calcart.com>",
+      fromEmail: "CALCart <orders@calcart.com>",
     });
     resetEmailService(emailService);
     dispatchJob = new NotificationDispatchJob(emailService, outboxRepo);
@@ -466,7 +466,7 @@ describe("Order & Gift Card Delivery Workflows (Integration)", { timeout: 120_00
     // 1. Seed product & gift card variant
     await db.query(
       `INSERT INTO products (id, store_id, title, slug, status)
-       VALUES ($1, $2, 'Cal Cart Gift Card', $3, 'ACTIVE')`,
+       VALUES ($1, $2, 'CALCart Gift Card', $3, 'ACTIVE')`,
       [productId, storeId, `gift-card-${Date.now().toString(36)}`],
     );
     await db.query(
@@ -520,7 +520,7 @@ describe("Order & Gift Card Delivery Workflows (Integration)", { timeout: 120_00
       `INSERT INTO checkout_items (
          id, checkout_id, store_id, variant_id, product_name_snapshot,
          variant_name_snapshot, sku_snapshot, unit_price, quantity, line_total
-       ) VALUES ($1, $2, $3, $4, 'Cal Cart Gift Card', 'USD 50 Gift Card', 'GC-50', 5000, 1, 5000)`,
+       ) VALUES ($1, $2, $3, $4, 'CALCart Gift Card', 'USD 50 Gift Card', 'GC-50', 5000, 1, 5000)`,
       [generateUuidV7(), checkoutId, storeId, variantId],
     );
 

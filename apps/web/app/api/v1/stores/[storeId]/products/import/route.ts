@@ -5,6 +5,7 @@ import {
   type ProductCsvStrategy,
 } from "@calcart/products";
 import { generateUuidV7, IdempotencyRepository, type Database } from "@calcart/db";
+import { EntitlementService } from "@calcart/subscriptions";
 import { hasRoleAtLeast } from "@calcart/tenant";
 import {
   apiError,
@@ -19,6 +20,7 @@ import { ApiHttpError } from "@/lib/api/errors";
 import { readJsonObject, readProductCsvBody } from "@/lib/api/product-csv-request";
 
 const productCsv = new ProductCsvService();
+const entitlementService = new EntitlementService();
 const idempotency = new IdempotencyRepository();
 const IMPORT_SCOPE = "product_csv_import";
 
@@ -82,6 +84,8 @@ export async function POST(req: Request, context: RouteContext) {
       );
     }
     reserved = true;
+
+    await entitlementService.assertWithinProductQuota(ctx.db, storeId, 1);
 
     const result = await productCsv.execute(
       ctx.db,

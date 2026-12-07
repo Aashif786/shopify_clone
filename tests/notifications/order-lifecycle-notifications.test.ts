@@ -48,7 +48,7 @@ describe("Customer Order Lifecycle Notifications (Milestone M2)", { timeout: 120
     emailService = new EmailService({
       mode: "test",
       appUrl: "https://demo.calcart.com",
-      fromEmail: "Cal Cart <orders@calcart.com>",
+      fromEmail: "CALCart <orders@calcart.com>",
     });
     resetEmailService(emailService);
 

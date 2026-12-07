@@ -60,7 +60,7 @@ describe("Application-Wide Email Delivery System", { timeout: 120_000 }, () => {
     emailService = new EmailService({
       mode: "test",
       appUrl: "https://demo.calcart.com",
-      fromEmail: "Cal Cart <orders@calcart.com>",
+      fromEmail: "CALCart <orders@calcart.com>",
     });
     resetEmailService(emailService);
 
@@ -248,10 +248,10 @@ describe("Application-Wide Email Delivery System", { timeout: 120_000 }, () => {
         dashboardUrl: "https://demo.calcart.com/merchant",
       });
 
-      expect(result.html).toContain("Welcome to Cal Cart");
+      expect(result.html).toContain("Welcome to CALCart");
       expect(result.html).toContain("Marcus");
       expect(result.html).toContain("https://demo.calcart.com/merchant");
-      expect(result.text).toContain("Welcome to Cal Cart");
+      expect(result.text).toContain("Welcome to CALCart");
     });
 
     it("categorizes errors correctly as transient vs permanent", () => {
@@ -743,7 +743,7 @@ describe("Application-Wide Email Delivery System", { timeout: 120_000 }, () => {
       const captured = emailService.getCapturedEmails();
       const welcome = captured.find((e) => e.to === "new.merchant@example.com");
       expect(welcome).toBeDefined();
-      expect(welcome?.subject).toContain("Welcome to Cal Cart");
+      expect(welcome?.subject).toContain("Welcome to CALCart");
       expect(welcome?.html).toContain("Elena Rostova");
 
       // Verify that NO outbox row was written for direct in-memory auth dispatch

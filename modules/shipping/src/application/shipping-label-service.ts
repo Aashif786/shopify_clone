@@ -475,7 +475,7 @@ export class ShippingLabelService {
     <!-- Footer -->
     <div class="footer-note">
       Computer generated shipping label. No signature required.<br>
-      Routing powered by Cal Cart Logistics Network. Standard Carrier Terms apply.
+      Routing powered by CALCart Logistics Network. Standard Carrier Terms apply.
     </div>
   </div>
 </body>

@@ -101,7 +101,7 @@ describe("Store Team Invitation Email Delivery & Resend Parity", () => {
       const emailService = new EmailService({
         mode: "resend",
         apiKey: "re_test_key_123456",
-        fromEmail: "Cal Cart <notifications@calcart.com>",
+        fromEmail: "CALCart <notifications@calcart.com>",
         appUrl: "https://app.calcart.com",
       });
       // @ts-expect-error - mocking private client
@@ -121,7 +121,7 @@ describe("Store Team Invitation Email Delivery & Resend Parity", () => {
       expect(mockSend).toHaveBeenCalledTimes(2);
       expect(mockSend).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          from: "Cal Cart <notifications@calcart.com>",
+          from: "CALCart <notifications@calcart.com>",
           replyTo: "unverified@example.com",
         })
       );
@@ -146,7 +146,7 @@ describe("Store Team Invitation Email Delivery & Resend Parity", () => {
       const emailService = new EmailService({
         mode: "resend",
         apiKey: "re_test_key_123456",
-        fromEmail: "Cal Cart <notifications@calcart.com>",
+        fromEmail: "CALCart <notifications@calcart.com>",
       });
       // @ts-expect-error - mocking private client
       emailService.resendClient = { emails: { send: mockSend } };
@@ -183,7 +183,7 @@ describe("Store Team Invitation Email Delivery & Resend Parity", () => {
       const emailService = new EmailService({
         mode: "resend",
         apiKey: "re_secret_token_999",
-        fromEmail: "Cal Cart <onboarding@resend.dev>",
+        fromEmail: "CALCart <onboarding@resend.dev>",
       });
       // @ts-expect-error - mocking private client
       emailService.resendClient = { emails: { send: mockSend } };
@@ -221,7 +221,7 @@ describe("Store Team Invitation Email Delivery & Resend Parity", () => {
       const emailService = new EmailService({
         mode: "resend",
         apiKey: "re_test_key_123456",
-        fromEmail: "Cal Cart <notifications@calcart.com>",
+        fromEmail: "CALCart <notifications@calcart.com>",
         replyToEmail: "support@calcart.com",
       });
       // @ts-expect-error - mocking private client
@@ -240,7 +240,7 @@ describe("Store Team Invitation Email Delivery & Resend Parity", () => {
       expect(result.messageId).toBe("msg_replyto_fallback_ok");
       expect(mockSend).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          from: "Cal Cart <notifications@calcart.com>",
+          from: "CALCart <notifications@calcart.com>",
           replyTo: "support@calcart.com",
         })
       );
@@ -377,6 +377,84 @@ describe("Store Team Invitation Email Delivery & Resend Parity", () => {
             ],
           };
         }
+        // Entitlement / Subscription lookups
+        if (sql.includes("JOIN organizations o ON o.id = s.organization_id")) {
+          return {
+            rowCount: 1,
+            rows: [
+              {
+                store_id: storeId,
+                organization_id: "org-1",
+                store_status: "ACTIVE",
+                store_name: storeName,
+                org_status: "ACTIVE",
+                org_name: "Test Org",
+              },
+            ],
+          };
+        }
+        if (sql.includes("FROM stores s") && sql.includes("COUNT(*)::int AS cnt")) {
+          return { rowCount: 1, rows: [{ cnt: 1 }] };
+        }
+        if (sql.includes("FROM platform_subscriptions ps")) {
+          if (sql.includes("ps.scope = 'STORE'")) {
+            return { rowCount: 0, rows: [] };
+          }
+          return {
+            rowCount: 1,
+            rows: [
+              {
+                id: "sub-1",
+                organization_id: "org-1",
+                store_id: null,
+                plan_id: "a0000000-0000-4000-8000-000000000002",
+                plan_code: "growth",
+                plan_name: "Growth Plan",
+                scope: "ORGANIZATION",
+                status: "ACTIVE",
+                billing_interval: "MONTHLY",
+                source: "BILLING",
+                is_demo: false,
+                current_period_start: new Date(Date.now() - 86_400_000),
+                current_period_end: new Date(Date.now() + 29 * 86_400_000),
+                grace_period_ends_at: new Date(Date.now() + 32 * 86_400_000),
+                cancel_at_period_end: false,
+                canceled_at: null,
+                last_payment_transaction_id: null,
+                created_at: new Date(),
+                updated_at: new Date(),
+              },
+            ],
+          };
+        }
+        if (sql.includes("FROM platform_plans")) {
+          return {
+            rowCount: 1,
+            rows: [
+              {
+                id: "a0000000-0000-4000-8000-000000000002",
+                code: "growth",
+                name: "Growth Plan",
+                description: "Multi-store",
+                billing_scope: "ORGANIZATION",
+                monthly_price_cents: 299900,
+                annual_price_cents: 2999000,
+                currency: "INR",
+                max_stores: 3,
+                max_products_per_store: 1000,
+                transaction_fee_basis_points: 100,
+                trial_days: 0,
+                grace_period_days: 3,
+                is_public: true,
+                sort_order: 2,
+                features: ["storefront", "razorpay_checkout", "custom_domains", "staff_roles"],
+                status: "ACTIVE",
+                created_at: new Date(),
+                updated_at: new Date(),
+              },
+            ],
+          };
+        }
         // Store lookup
         if (sql.includes("FROM stores") && sql.includes("WHERE id = $1")) {
           return {
@@ -439,7 +517,7 @@ describe("Store Team Invitation Email Delivery & Resend Parity", () => {
       const emailService = new EmailService({
         mode: "resend",
         apiKey: "re_live_mock_key_123",
-        fromEmail: "Cal Cart <notifications@verified.calcart.com>",
+        fromEmail: "CALCart <notifications@verified.calcart.com>",
         appUrl: "https://caldimproducts.com/calcart",
       });
       // @ts-expect-error - mocking private Resend client
@@ -464,7 +542,7 @@ describe("Store Team Invitation Email Delivery & Resend Parity", () => {
       expect(mockSend).toHaveBeenNthCalledWith(
         1,
         expect.objectContaining({
-          from: "Cal Cart <notifications@verified.calcart.com>",
+          from: "CALCart <notifications@verified.calcart.com>",
           to: ["owner@gmail.com"],
         })
       );
@@ -496,10 +574,10 @@ describe("Store Team Invitation Email Delivery & Resend Parity", () => {
       expect(mockSend).toHaveBeenNthCalledWith(
         2,
         expect.objectContaining({
-          from: "Cal Cart <notifications@verified.calcart.com>",
+          from: "CALCart <notifications@verified.calcart.com>",
           replyTo: "owner@gmail.com",
           to: ["teammate@example.com"],
-          subject: "You've been invited to join Acme, Inc. (Flagship) on Cal Cart",
+          subject: "You've been invited to join Acme, Inc. (Flagship) on CALCart",
           html: expect.stringContaining(
             "https://caldimproducts.com/calcart/merchant/invitations/accept?token="
           ),
@@ -519,7 +597,7 @@ describe("Store Team Invitation Email Delivery & Resend Parity", () => {
       const emailService = new EmailService({
         mode: "resend",
         apiKey: "re_live_mock_key_123",
-        fromEmail: "Cal Cart <onboarding@resend.dev>",
+        fromEmail: "CALCart <onboarding@resend.dev>",
         appUrl: "https://caldimproducts.com/calcart",
       });
       // @ts-expect-error - mocking private Resend client
@@ -562,7 +640,7 @@ describe("Store Team Invitation Email Delivery & Resend Parity", () => {
       const emailService = new EmailService({
         mode: "resend",
         apiKey: "re_live_mock_key_123",
-        fromEmail: "Cal Cart <notifications@verified.calcart.com>",
+        fromEmail: "CALCart <notifications@verified.calcart.com>",
         appUrl: "https://caldimproducts.com/calcart",
       });
       // @ts-expect-error - mocking private Resend client
@@ -592,7 +670,7 @@ describe("Store Team Invitation Email Delivery & Resend Parity", () => {
       expect(mockSend).toHaveBeenCalledTimes(1);
       expect(mockSend).toHaveBeenCalledWith(
         expect.objectContaining({
-          from: "Cal Cart <notifications@verified.calcart.com>",
+          from: "CALCart <notifications@verified.calcart.com>",
           replyTo: "owner@gmail.com",
           to: ["teammate@example.com"],
           subject: expect.stringContaining("cancelled"),

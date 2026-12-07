@@ -33,6 +33,37 @@ export interface EmailConfig {
   appUrl: string;
 }
 
+export interface PlatformBillingConfig {
+  demoPaymentEnabled: boolean;
+  razorpayKeyId?: string;
+  razorpayKeySecret?: string;
+  razorpayWebhookSecret?: string;
+}
+
+export function getPlatformBillingConfig(
+  env: NodeJS.ProcessEnv = process.env
+): PlatformBillingConfig {
+  const isProtected =
+    env.NODE_ENV === "production" ||
+    env.APP_ENV === "production" ||
+    env.APP_ENV === "staging";
+  return {
+    demoPaymentEnabled: !isProtected && env.DEMO_PAYMENT_ENABLED === "true",
+    razorpayKeyId:
+      env.PLATFORM_RAZORPAY_KEY_ID?.trim() ||
+      env.RAZORPAY_KEY_ID?.trim() ||
+      undefined,
+    razorpayKeySecret:
+      env.PLATFORM_RAZORPAY_KEY_SECRET?.trim() ||
+      env.RAZORPAY_KEY_SECRET?.trim() ||
+      undefined,
+    razorpayWebhookSecret:
+      env.PLATFORM_RAZORPAY_WEBHOOK_SECRET?.trim() ||
+      env.RAZORPAY_WEBHOOK_SECRET?.trim() ||
+      undefined,
+  };
+}
+
 export interface ServerConfig {
   app: AppConfig;
   database: DatabaseConfig;
@@ -142,7 +173,7 @@ export function getServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCon
     },
     email: {
       apiKey: env.RESEND_API_KEY?.trim() || undefined,
-      fromEmail: env.RESEND_FROM_EMAIL?.trim() || "Cal Cart <onboarding@resend.dev>",
+      fromEmail: env.RESEND_FROM_EMAIL?.trim() || "CALCart <onboarding@resend.dev>",
       replyToEmail: env.RESEND_REPLY_TO_EMAIL?.trim() || undefined,
       appUrl: env.APP_URL?.trim() || "http://localhost:3000",
     },
