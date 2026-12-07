@@ -5,14 +5,24 @@ import type {
   PaymentDTO,
   PaymentAttemptDTO,
   RefundDTO,
+  OrderPaymentAttemptSummaryDTO,
+  OrderPaymentSummaryDTO,
 } from "../dto/payment-dto.js";
 
-export type { PaymentDTO, PaymentAttemptDTO, RefundDTO };
+export type {
+  PaymentDTO,
+  PaymentAttemptDTO,
+  RefundDTO,
+  OrderPaymentAttemptSummaryDTO,
+  OrderPaymentSummaryDTO,
+};
 
 export interface CreatePaymentInput {
   storeId: string;
   checkoutId: string;
   provider?: string;
+  isDemo?: boolean;
+  metadata?: Record<string, unknown>;
   idempotencyKey: string;
 }
 
@@ -20,6 +30,8 @@ export interface CreatePaymentAttemptInput {
   storeId: string;
   paymentId: string;
   provider?: string;
+  isDemo?: boolean;
+  metadata?: Record<string, unknown>;
   idempotencyKey?: string;
 }
 
@@ -83,6 +95,8 @@ export function toPaymentDTO(payment: Payment | PaymentRow): PaymentDTO {
       provider: payment.provider,
       capturedAmount: payment.capturedAmount,
       refundedAmount: payment.refundedAmount,
+      isDemo: payment.isDemo,
+      metadata: payment.metadata,
       createdAt: payment.createdAt.toISOString(),
       updatedAt: payment.updatedAt.toISOString(),
     };
@@ -99,6 +113,8 @@ export function toPaymentDTO(payment: Payment | PaymentRow): PaymentDTO {
     provider: payment.provider,
     capturedAmount: Number(payment.captured_amount),
     refundedAmount: Number(payment.refunded_amount),
+    isDemo: Boolean(payment.is_demo || payment.provider.trim().toUpperCase() === "DEMO"),
+    metadata: payment.metadata ?? {},
     createdAt: new Date(payment.created_at).toISOString(),
     updatedAt: new Date(payment.updated_at).toISOString(),
   };
@@ -122,6 +138,8 @@ export function toPaymentAttemptDTO(
       failureCode: attempt.failureCode,
       failureMessage: attempt.failureMessage,
       idempotencyKey: attempt.idempotencyKey,
+      isDemo: attempt.isDemo,
+      metadata: attempt.metadata,
       createdAt: attempt.createdAt.toISOString(),
       updatedAt: attempt.updatedAt.toISOString(),
     };
@@ -141,6 +159,8 @@ export function toPaymentAttemptDTO(
     failureCode: attempt.failure_code,
     failureMessage: attempt.failure_message,
     idempotencyKey: attempt.idempotency_key,
+    isDemo: Boolean(attempt.is_demo || attempt.provider.trim().toUpperCase() === "DEMO"),
+    metadata: attempt.metadata ?? {},
     createdAt: new Date(attempt.created_at).toISOString(),
     updatedAt: new Date(attempt.updated_at).toISOString(),
   };
@@ -159,6 +179,8 @@ export function toRefundDTO(refund: RefundRow): RefundDTO {
     status: refund.status,
     reason: refund.reason,
     idempotencyKey: refund.idempotency_key,
+    isDemo: Boolean(refund.is_demo || refund.provider.trim().toUpperCase() === "DEMO"),
+    metadata: refund.metadata ?? {},
     createdAt: new Date(refund.created_at).toISOString(),
     updatedAt: new Date(refund.updated_at).toISOString(),
   };

@@ -209,3 +209,12 @@ export class AmbiguousRefundPendingError extends PaymentDomainError {
     super(message, "AMBIGUOUS_REFUND_PENDING", 409, details);
   }
 }
+
+export class DemoPaymentDisabledError extends PaymentDomainError {
+  constructor(
+    message: string = "Demo Payment provider is disabled in this environment",
+    details?: unknown,
+  ) {
+    super(message, "DEMO_PAYMENT_DISABLED", 403, details);
+  }
+}

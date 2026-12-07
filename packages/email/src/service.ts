@@ -43,6 +43,8 @@ import {
   type RefundConfirmationProps,
   type RenderedEmail,
 } from "./templates/index.js";
+import { renderSubscriptionInvoiceEmail } from "./templates/subscription-invoice.js";
+import type { SubscriptionInvoiceProps } from "./templates/types.js";
 import {
   buildMerchantDashboardUrl,
   buildMerchantPasswordResetUrl,
@@ -52,7 +54,10 @@ import {
   buildStorefrontPasswordResetUrl,
 } from "./url-builder.js";
 
-import { generateOrderReceiptPdf } from "./receipt-pdf.js";
+import {
+  generateOrderReceiptPdf,
+  generateSubscriptionInvoicePdf,
+} from "./receipt-pdf.js";
 
 export interface EmailAttachment {
   filename: string;
@@ -956,6 +961,50 @@ export class EmailService {
       from: options?.from,
       replyTo: options?.replyTo,
       templateName: "gift_card_delivery",
+    });
+  }
+
+  /**
+   * Organization Subscription Invoice / Billing Lifecycle Email with attached PDF
+   */
+  public async sendSubscriptionInvoice(
+    props: SubscriptionInvoiceProps,
+    options?: StoreEmailSenderOptions,
+  ): Promise<EmailSendResult> {
+    const rendered = renderSubscriptionInvoiceEmail(props);
+
+    let attachments: EmailAttachment[] | undefined;
+    if (
+      props.invoiceNumber &&
+      (props.notificationKind === undefined ||
+        props.notificationKind === "SUBSCRIPTION_INVOICE")
+    ) {
+      try {
+        const pdfBuffer = await generateSubscriptionInvoicePdf(props);
+        attachments = [
+          {
+            filename: `Subscription-Invoice-${props.invoiceNumber.replace(/[^A-Za-z0-9._-]/g, "-")}.pdf`,
+            content: pdfBuffer,
+            contentType: "application/pdf",
+          },
+        ];
+      } catch (err) {
+        console.error(
+          `[EmailService:Warning] Failed to generate subscription invoice PDF for ${props.invoiceNumber}:`,
+          err,
+        );
+      }
+    }
+
+    return this.sendEmail({
+      to: props.to,
+      subject: rendered.subject,
+      html: rendered.html,
+      text: rendered.text,
+      from: options?.from,
+      replyTo: options?.replyTo,
+      templateName: (props.notificationKind || "SUBSCRIPTION_INVOICE").toLowerCase(),
+      attachments,
     });
   }
 }

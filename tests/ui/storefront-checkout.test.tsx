@@ -6,6 +6,7 @@ import { CustomerInformationForm } from "@/components/storefront/checkout/custom
 import { ShippingAddressForm } from "@/components/storefront/checkout/shipping-address-form";
 import { DeliveryMethodSelector } from "@/components/storefront/checkout/delivery-method-selector";
 import { CheckoutSummary } from "@/components/storefront/checkout/checkout-summary";
+import { DemoPaymentPanel } from "@/components/storefront/checkout/demo-payment-panel";
 import { PaymentSection } from "@/components/storefront/checkout/payment-section";
 import type { StorefrontCheckoutDTO } from "@/lib/storefront-checkout-helpers";
 
@@ -377,5 +378,48 @@ describe("Storefront Checkout: PaymentSection Component", () => {
 
     expect(html).toContain("Return to Delivery");
     expect(html).toContain('data-testid="back-to-delivery-btn"');
+    expect(html).not.toContain('data-testid="payment-method-demo"');
+  });
+
+  it("renders Demo Payment option only when demoPaymentEnabled=true and renders scenario panel", () => {
+    const html = renderToStaticMarkup(
+      <PaymentSection
+        checkout={mockCheckoutForPayment}
+        demoPaymentEnabled={true}
+        storeSlug="alpine-outfitters"
+        storeName="Alpine Outfitters"
+        onPaymentVerified={vi.fn()}
+        onBack={vi.fn()}
+      />,
+    );
+
+    expect(html).toContain('data-testid="payment-method-demo"');
+    expect(html).toContain("Demo Payment (Test Mode)");
+
+    const panelHtml = renderToStaticMarkup(
+      <DemoPaymentPanel
+        session={{
+          provider: "DEMO",
+          isDemo: true,
+          providerOrderId: "demo_order_1",
+          amount: 9900,
+          currency: "USD",
+          paymentId: "pay_1234567890abcdef",
+          attemptId: "att_123",
+          sessionToken: "tok_abc",
+          expiresAt: "2026-12-07T15:00:00.000Z",
+          scenarios: ["SUCCESS", "FAIL", "CANCEL"],
+        }}
+        isSubmitting={false}
+        activeScenario={null}
+        onSimulateOutcome={vi.fn()}
+      />,
+    );
+
+    expect(panelHtml).toContain('data-testid="demo-payment-panel"');
+    expect(panelHtml).toContain("Simulate Success");
+    expect(panelHtml).toContain("Simulate Failure");
+    expect(panelHtml).toContain("Simulate Cancel");
+    expect(panelHtml).toContain("Non-Production");
   });
 });

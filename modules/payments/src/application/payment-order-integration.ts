@@ -2,6 +2,7 @@ import {
   type Database,
   type DatabaseClient,
   generateUuidV7,
+  NotificationOutboxRepository,
   OrderRepository,
   PaymentRepository,
   type PaymentRow,
@@ -18,6 +19,7 @@ import {
   TaxService,
   allocateByWeight,
   buildIssueInvoiceInput,
+  type BuildIssueInvoiceOptions,
 } from "@calcart/tax";
 import {
   CheckoutRepository,
@@ -63,6 +65,7 @@ export class PaymentOrderIntegration {
     private readonly taxService: TaxService = new TaxService(),
     private readonly customerService: CustomerService = new CustomerService(),
     private readonly giftCardService: GiftCardService = new GiftCardService(),
+    private readonly notificationOutboxRepo: NotificationOutboxRepository = new NotificationOutboxRepository(),
   ) {}
 
   /**
@@ -298,9 +301,30 @@ export class PaymentOrderIntegration {
       );
     }
 
-    if (Number(checkout.total) !== Number(paymentRow.amount)) {
+    const appliedCards = await this.giftCardService.getCheckoutGiftCards(
+      clientOrDb,
+      storeId,
+      checkout.id,
+    );
+    const giftCardTotal = appliedCards.reduce((acc, c) => acc + c.appliedAmount, 0);
+    const appliedStoreCredit = await this.giftCardService.getCheckoutStoreCredit(
+      clientOrDb,
+      storeId,
+      checkout.id,
+    );
+    const storeCreditTotal = appliedStoreCredit?.appliedAmount ?? 0;
+    const expectedPayable = Math.max(
+      0,
+      Number(checkout.total) - giftCardTotal - storeCreditTotal,
+    );
+
+    if (expectedPayable !== Number(paymentRow.amount)) {
+      const label =
+        giftCardTotal > 0 || storeCreditTotal > 0
+          ? "Checkout payable total"
+          : "Checkout total";
       throw new PurchaseWorkflowBlockedError(
-        `Checkout total (${checkout.total}) does not match payment amount (${paymentRow.amount})`,
+        `${label} (${expectedPayable}) does not match payment amount (${paymentRow.amount})`,
       );
     }
 
@@ -540,7 +564,16 @@ export class PaymentOrderIntegration {
     // `issueInvoiceBestEffort`: when this runs on a pool it is safe to issue
     // here; when it runs inside `finalizeCapturedPurchase`'s transaction the
     // invoice is issued after that transaction commits instead.
-    await this.issueInvoiceBestEffort(clientOrDb, order);
+    await this.issueInvoiceBestEffort(clientOrDb, order, {
+      isDemo:
+        Boolean(paymentRow.is_demo) ||
+        paymentRow.provider.trim().toUpperCase() === "DEMO",
+      paymentProvider: paymentRow.provider,
+      paidAmount: Number(paymentRow.amount),
+      storedValueRedeemed: Math.max(0, order.grandTotal - Number(paymentRow.amount)),
+      giftCardRedeemed: giftCardTotal,
+      storeCreditRedeemed: storeCreditTotal,
+    });
 
     // Auto-issue any digital gift cards purchased in this order
     await this.issuePurchasedGiftCardsBestEffort(
@@ -630,11 +663,12 @@ export class PaymentOrderIntegration {
   private async issueInvoiceBestEffort(
     clientOrDb: Database | DatabaseClient,
     order: OrderDTO,
+    options?: BuildIssueInvoiceOptions,
   ): Promise<void> {
     if (typeof (clientOrDb as Database).withTransaction !== "function") {
       return;
     }
-    const input = buildIssueInvoiceInput(order);
+    const input = buildIssueInvoiceInput(order, options);
     if (input) {
       await this.taxService.tryIssueInvoiceForOrder(clientOrDb, input);
     }
@@ -659,7 +693,15 @@ export class PaymentOrderIntegration {
       );
       // The purchase is committed. Invoice it now, in its own transaction, so
       // an invoicing failure can never undo a paid order.
-      await this.issueInvoiceBestEffort(clientOrDb, workflow.order);
+      await this.issueInvoiceBestEffort(clientOrDb, workflow.order, {
+        isDemo: workflow.payment.isDemo,
+        paymentProvider: workflow.payment.provider,
+        paidAmount: workflow.payment.amount,
+        storedValueRedeemed: Math.max(
+          0,
+          workflow.order.grandTotal - workflow.payment.amount,
+        ),
+      });
       await this.rememberCheckoutAddresses(clientOrDb, workflow.checkout);
       return { status: "completed", workflow };
     } catch (err: unknown) {
@@ -676,7 +718,15 @@ export class PaymentOrderIntegration {
           const retriedWorkflow = await runInTransaction(clientOrDb, (tx) =>
             this.completePurchaseWorkflow(tx, input),
           );
-          await this.issueInvoiceBestEffort(clientOrDb, retriedWorkflow.order);
+          await this.issueInvoiceBestEffort(clientOrDb, retriedWorkflow.order, {
+            isDemo: retriedWorkflow.payment.isDemo,
+            paymentProvider: retriedWorkflow.payment.provider,
+            paidAmount: retriedWorkflow.payment.amount,
+            storedValueRedeemed: Math.max(
+              0,
+              retriedWorkflow.order.grandTotal - retriedWorkflow.payment.amount,
+            ),
+          });
           await this.rememberCheckoutAddresses(clientOrDb, retriedWorkflow.checkout);
           return { status: "completed", workflow: retriedWorkflow };
         } catch (retryErr) {
@@ -773,6 +823,22 @@ export class PaymentOrderIntegration {
       }
 
       // Build trusted checkout snapshot for order creation
+      const taxSnapshot = await this.taxService.getCheckoutTaxSnapshot(
+        tx,
+        storeId,
+        checkout.id,
+      );
+      const snapshotLines =
+        taxSnapshot && taxSnapshot.taxTotal === checkout.taxTotal
+          ? new Map(taxSnapshot.lines.map((line) => [line.lineId, line]))
+          : null;
+      const grossAmounts = checkout.items.map((i) => i.unitPrice * i.quantity);
+      const grossItemTotal = grossAmounts.reduce((sum, gross) => sum + gross, 0);
+      const allocatedDiscounts = allocateByWeight(
+        Math.min(checkout.discountTotal, grossItemTotal),
+        grossAmounts,
+      );
+
       const trustedCheckout = {
         id: checkout.id,
         storeId: checkout.storeId,
@@ -786,16 +852,22 @@ export class PaymentOrderIntegration {
         discountCode: checkout.discountCode,
         shippingTotal: checkout.shippingTotal,
         taxTotal: checkout.taxTotal,
-        total: 0,
-        items: checkout.items.map((i) => ({
-          variantId: i.variantId,
-          productNameSnapshot: i.productNameSnapshot,
-          variantNameSnapshot: i.variantNameSnapshot,
-          skuSnapshot: i.skuSnapshot,
-          unitPrice: i.unitPrice,
-          quantity: i.quantity,
-          lineTotal: i.lineTotal,
-        })),
+        pricesIncludeTax: Boolean(taxSnapshot?.pricesIncludeTax),
+        total: checkout.total,
+        items: checkout.items.map((i, index) => {
+          const snapshotLine = snapshotLines?.get(i.variantId);
+          return {
+            variantId: i.variantId,
+            productNameSnapshot: i.productNameSnapshot,
+            variantNameSnapshot: i.variantNameSnapshot,
+            skuSnapshot: i.skuSnapshot,
+            unitPrice: i.unitPrice,
+            quantity: i.quantity,
+            discountAmount: snapshotLine?.discountAmount ?? allocatedDiscounts[index] ?? 0,
+            taxAmount: snapshotLine?.taxAmount ?? 0,
+            lineTotal: i.lineTotal,
+          };
+        }),
         shippingAddress: checkout.shippingAddress
           ? {
               recipientName:
@@ -971,6 +1043,14 @@ export class PaymentOrderIntegration {
     // inside the workflow transaction silently saved nothing.
     await this.rememberCheckoutAddresses(clientOrDb, workflow.checkout);
 
+    // Issue invoice/receipt for fully stored-value paid order outside the transaction
+    await this.issueInvoiceBestEffort(clientOrDb, workflow.order, {
+      isDemo: false,
+      paymentProvider: "STORED_VALUE",
+      paidAmount: 0,
+      storedValueRedeemed: workflow.order.grandTotal,
+    });
+
     return { order: workflow.order, checkout: workflow.checkout };
   }
 
@@ -1077,6 +1157,7 @@ export class PaymentOrderIntegration {
         discountCode: checkout.discountCode,
         shippingTotal: checkout.shippingTotal,
         taxTotal: checkout.taxTotal,
+        pricesIncludeTax: Boolean(taxSnapshot?.pricesIncludeTax),
         total: payableAmount,
         items: checkout.items.map((i, index) => {
           const snapshotLine = snapshotLines?.get(i.variantId);
@@ -1267,8 +1348,8 @@ export class PaymentOrderIntegration {
     // inside the workflow transaction silently saved nothing.
     await this.rememberCheckoutAddresses(clientOrDb, workflow.checkout);
 
-    // Best-effort invoice generation outside caller transaction
-    await this.issueInvoiceBestEffort(clientOrDb, workflow.order);
+    // Cash on Delivery orders stay UNPAID/PENDING until delivery cash is collected;
+    // invoices/commercial receipts are issued once `markCodPaymentCollected` succeeds.
 
     return { order: workflow.order, checkout: workflow.checkout };
   }
@@ -1280,6 +1361,7 @@ export class PaymentOrderIntegration {
    * 3. Transitions payment row status to CAPTURED, recording captured_amount = amount.
    * 4. Updates order payment_status to PAID with authorized internal privileges.
    * 5. Emits/records status history audit trail.
+   * 6. Issues the official invoice / commercial receipt and queues settled paid receipt email outside tx.
    */
   async markCodPaymentCollected(
     clientOrDb: Database | DatabaseClient,
@@ -1292,7 +1374,7 @@ export class PaymentOrderIntegration {
   ): Promise<{ order: OrderDTO; payment: PaymentDTO | null }> {
     const { storeId, orderId, actorId, reason } = input;
 
-    return runInTransaction(clientOrDb, async (tx) => {
+    const txResult = await runInTransaction(clientOrDb, async (tx) => {
       const order = await this.orderService.getOrderById(tx, storeId, orderId);
       if (!order) {
         throw new PurchaseWorkflowBlockedError(`Order '${orderId}' not found in store '${storeId}'`);
@@ -1305,7 +1387,11 @@ export class PaymentOrderIntegration {
           const checkoutPayments = await this.paymentRepo.findByCheckoutId(tx, storeId, order.checkoutId);
           paymentRow = checkoutPayments[0] ?? null;
         }
-        return { order, payment: paymentRow ? toPaymentDTO(paymentRow) : null };
+        return {
+          order,
+          payment: paymentRow ? toPaymentDTO(paymentRow) : null,
+          newlyCollected: false,
+        };
       }
 
       if (order.paymentStatus === "REFUNDED" || order.status === "CANCELLED") {
@@ -1374,8 +1460,135 @@ export class PaymentOrderIntegration {
         updatedOrder.checkoutId,
       );
 
-      return { order: updatedOrder, payment: updatedPaymentDto };
+      return { order: updatedOrder, payment: updatedPaymentDto, newlyCollected: true };
     });
+
+    await this.issueInvoiceBestEffort(clientOrDb, txResult.order, {
+      isDemo: txResult.payment?.isDemo ?? false,
+      paymentProvider: txResult.payment?.provider ?? "COD",
+      paidAmount: txResult.payment?.amount ?? txResult.order.grandTotal,
+      storedValueRedeemed: Math.max(
+        0,
+        txResult.order.grandTotal - (txResult.payment?.amount ?? txResult.order.grandTotal),
+      ),
+    });
+
+    if (txResult.newlyCollected) {
+      await this.queueCodPaidReceiptBestEffort(
+        clientOrDb,
+        storeId,
+        txResult.order,
+        txResult.payment,
+      );
+    }
+
+    return { order: txResult.order, payment: txResult.payment };
+  }
+
+  private async queueCodPaidReceiptBestEffort(
+    clientOrDb: Database | DatabaseClient,
+    storeId: string,
+    order: OrderDTO,
+    payment: PaymentDTO | null,
+  ): Promise<void> {
+    try {
+      await runInTransaction(clientOrDb, async (tx) => {
+        const storeRes = await tx.query<{ name: string; slug: string }>(
+          `SELECT name, slug FROM stores WHERE id = $1 LIMIT 1`,
+          [storeId],
+        );
+        const storeName = storeRes.rows[0]?.name || "Store";
+        const storeSlug = storeRes.rows[0]?.slug || "";
+
+        const recipientRes = await tx.query<{
+          customer_email: string | null;
+          checkout_email: string | null;
+          customer_first_name: string | null;
+          customer_last_name: string | null;
+          address_name: string | null;
+        }>(
+          `SELECT
+             c.email AS customer_email,
+             ch.email AS checkout_email,
+             c.first_name AS customer_first_name,
+             c.last_name AS customer_last_name,
+             oa.name AS address_name
+           FROM orders o
+           LEFT JOIN customers c ON c.id = o.customer_id
+           LEFT JOIN checkouts ch ON ch.id = o.checkout_id
+           LEFT JOIN order_addresses oa ON oa.order_id = o.id AND oa.type = 'SHIPPING'
+           WHERE o.id = $1 AND o.store_id = $2
+           LIMIT 1`,
+          [order.id, storeId],
+        );
+        const recRow = recipientRes.rows[0];
+        const recipientEmail =
+          recRow?.customer_email || recRow?.checkout_email || null;
+        const recipientName =
+          recRow?.address_name ||
+          [recRow?.customer_first_name, recRow?.customer_last_name]
+            .filter(Boolean)
+            .join(" ") ||
+          null;
+
+        const shippingAddr =
+          order.addresses?.find((a) => a.type === "SHIPPING") ??
+          order.addresses?.find((a) => a.type === "BILLING") ??
+          null;
+
+        await this.notificationOutboxRepo.create(tx, {
+          id: generateUuidV7(),
+          storeId,
+          notificationType: "ORDER_CONFIRMATION",
+          recipientEmail,
+          referenceType: "order",
+          referenceId: order.id,
+          idempotencyKey: `order_paid_receipt:${order.id}`,
+          payload: {
+            storeId,
+            storeName,
+            storeSlug,
+            orderId: order.id,
+            orderNumber: order.orderNumber,
+            currency: order.currency,
+            subtotal: order.subtotal,
+            discountTotal: order.discountTotal,
+            shippingTotal: order.shippingTotal,
+            taxTotal: order.taxTotal,
+            grandTotal: order.grandTotal,
+            paymentStatus: "PAID",
+            paymentProvider: payment?.provider ?? "COD",
+            isDemo: payment?.isDemo ?? false,
+            recipientEmail,
+            recipientName,
+            items: (order.items || []).map((item) => ({
+              name: item.productNameSnapshot,
+              variantTitle: item.variantNameSnapshot,
+              sku: item.skuSnapshot,
+              quantity: item.quantity,
+              unitPrice: item.unitPrice,
+              lineTotal: item.lineTotal,
+            })),
+            shippingAddress: shippingAddr
+              ? {
+                  name: shippingAddr.name,
+                  addressLine1: shippingAddr.addressLine1,
+                  addressLine2: shippingAddr.addressLine2,
+                  city: shippingAddr.city,
+                  state: shippingAddr.state,
+                  postalCode: shippingAddr.postalCode,
+                  country: shippingAddr.country,
+                }
+              : null,
+          },
+        });
+      });
+    } catch (err) {
+      console.error(
+        `[markCodPaymentCollected] Failed to queue settled receipt notification for order '${order.id}':`,
+        err,
+      );
+    }
   }
 
   /**

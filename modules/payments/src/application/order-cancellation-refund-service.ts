@@ -7,7 +7,9 @@ import {
 import { OrderStatusService } from "@calcart/orders";
 import { RefundService } from "./refund-service.js";
 import type { PaymentProvider } from "../providers/payment-provider.js";
+import { DemoPaymentProvider } from "../providers/demo-provider.js";
 import { RazorpayTimeoutError } from "../providers/razorpay-types.js";
+import { isDemoPaymentEnabled } from "./payment-environment.js";
 import { toRefundDTO, type RefundDTO } from "./dtos.js";
 
 export interface ProcessCancellationRefundInput {
@@ -193,6 +195,8 @@ export class OrderCancellationRefundService {
       paymentRow.currency,
       refundDTO,
       reason,
+      paymentRow.provider,
+      paymentRow.is_demo,
     );
   }
 
@@ -204,6 +208,8 @@ export class OrderCancellationRefundService {
     currency: string,
     refundDTO: RefundDTO,
     reason?: string,
+    paymentProvider?: string,
+    isDemoPayment?: boolean,
   ): Promise<ProcessCancellationRefundResult> {
     if (refundDTO.status === "SUCCEEDED") {
       return {
@@ -249,7 +255,36 @@ export class OrderCancellationRefundService {
       };
     }
 
-    if (!this.provider?.createRefund) {
+    const isDemo =
+      Boolean(refundDTO.isDemo) ||
+      Boolean(isDemoPayment) ||
+      paymentProvider?.trim().toUpperCase() === "DEMO";
+
+    let activeProvider: PaymentProvider | undefined = this.provider;
+    if (isDemo) {
+      if (!isDemoPaymentEnabled()) {
+        return {
+          status: "PENDING",
+          refundId: refundDTO.id,
+          amount: refundDTO.amount,
+          currency: refundDTO.currency,
+          paymentId: refundDTO.paymentId,
+          reason:
+            "Demo payment refunds are disabled in this environment. The refund stays pending.",
+        };
+      }
+      activeProvider =
+        this.provider?.isDemo || this.provider?.name.toUpperCase() === "DEMO"
+          ? this.provider
+          : new DemoPaymentProvider();
+    } else if (
+      activeProvider?.isDemo ||
+      activeProvider?.name.toUpperCase() === "DEMO"
+    ) {
+      activeProvider = undefined;
+    }
+
+    if (!activeProvider?.createRefund) {
       return {
         status: "PENDING",
         refundId: refundDTO.id,
@@ -289,6 +324,8 @@ export class OrderCancellationRefundService {
         currency,
         toRefundDTO(current),
         reason,
+        paymentProvider,
+        isDemoPayment,
       );
     }
 
@@ -301,7 +338,7 @@ export class OrderCancellationRefundService {
     const providerPaymentId = capturedAttempt?.provider_payment_id ?? paymentId;
 
     try {
-      const providerResult = await this.provider.createRefund({
+      const providerResult = await activeProvider.createRefund({
         paymentId,
         providerPaymentId,
         amount: claimed.amount,

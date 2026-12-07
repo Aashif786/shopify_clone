@@ -15,6 +15,8 @@ export interface PaymentDTO {
   provider: string;
   capturedAmount: number;
   refundedAmount: number;
+  isDemo?: boolean;
+  metadata?: Record<string, unknown>;
   createdAt: string;
   updatedAt: string;
 }
@@ -33,6 +35,8 @@ export interface PaymentAttemptDTO {
   failureCode: string | null;
   failureMessage: string | null;
   idempotencyKey: string | null;
+  isDemo?: boolean;
+  metadata?: Record<string, unknown>;
   createdAt: string;
   updatedAt: string;
 }
@@ -49,6 +53,39 @@ export interface RefundDTO {
   status: RefundStatus;
   reason: string | null;
   idempotencyKey: string | null;
+  isDemo?: boolean;
+  metadata?: Record<string, unknown>;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface OrderPaymentAttemptSummaryDTO {
+  id: string;
+  attemptNumber: number;
+  provider: string;
+  providerOrderId: string | null;
+  providerPaymentId: string | null;
+  amount: number;
+  currency: string;
+  status: PaymentAttemptStatus;
+  failureCode: string | null;
+  failureMessage: string | null;
+  isDemo: boolean;
+  metadata: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OrderPaymentSummaryDTO {
+  paymentId: string;
+  provider: string;
+  status: PaymentStatus;
+  amount: number;
+  capturedAmount: number;
+  refundedAmount: number;
+  currency: string;
+  isDemo: boolean;
+  reconciliationReason: string | null;
+  metadata: Record<string, unknown>;
+  attempts: OrderPaymentAttemptSummaryDTO[];
 }

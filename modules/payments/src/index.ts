@@ -24,6 +24,7 @@ export * from "./application/store-payment-gateway-service.js";
 // Providers
 export * from "./providers/payment-provider.js";
 export * from "./providers/razorpay-provider.js";
+export * from "./providers/demo-provider.js";
 export * from "./providers/razorpay-signature.js";
 export * from "./providers/razorpay-types.js";
 export * from "./infrastructure/razorpay-client.js";

@@ -50,6 +50,8 @@ export interface PaymentRow {
   captured_amount: string | number | bigint;
   refunded_amount: string | number | bigint;
   reconciliation_reason?: string | null;
+  is_demo?: boolean;
+  metadata?: Record<string, unknown>;
   created_at: Date;
   updated_at: Date;
 }
@@ -69,6 +71,8 @@ export interface PaymentAttemptRow {
   failure_code: string | null;
   failure_message: string | null;
   idempotency_key: string | null;
+  is_demo?: boolean;
+  metadata?: Record<string, unknown>;
   created_at: Date;
   updated_at: Date;
 }
@@ -100,6 +104,8 @@ export interface RefundRow {
   status: RefundStatus;
   reason: string | null;
   idempotency_key: string | null;
+  is_demo?: boolean;
+  metadata?: Record<string, unknown>;
   created_at: Date;
   updated_at: Date;
 }

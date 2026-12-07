@@ -26,6 +26,8 @@ export interface PaymentAttemptProps {
   failureCode?: string | null;
   failureMessage?: string | null;
   idempotencyKey?: string | null;
+  isDemo?: boolean;
+  metadata?: Record<string, unknown>;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -45,6 +47,8 @@ export class PaymentAttempt {
   private _failureCode: string | null;
   private _failureMessage: string | null;
   private readonly _idempotencyKey: string | null;
+  private readonly _isDemo: boolean;
+  private readonly _metadata: Record<string, unknown>;
   private readonly _createdAt: Date;
   private _updatedAt: Date;
 
@@ -67,6 +71,8 @@ export class PaymentAttempt {
     this._failureCode = props.failureCode ?? null;
     this._failureMessage = props.failureMessage ?? null;
     this._idempotencyKey = props.idempotencyKey ?? null;
+    this._isDemo = Boolean(props.isDemo || props.provider.trim().toUpperCase() === "DEMO");
+    this._metadata = props.metadata ?? (this._isDemo ? { isDemo: true } : {});
     this._createdAt = props.createdAt;
     this._updatedAt = props.updatedAt;
   }
@@ -82,20 +88,26 @@ export class PaymentAttempt {
     amount: number;
     currency: string;
     idempotencyKey?: string | null;
+    isDemo?: boolean;
+    metadata?: Record<string, unknown>;
   }): PaymentAttempt {
     const now = new Date();
+    const provider = props.provider ?? "razorpay";
+    const isDemo = Boolean(props.isDemo || provider.trim().toUpperCase() === "DEMO");
     return new PaymentAttempt({
       id: props.id ?? generateUuidV7(),
       paymentId: props.paymentId,
       storeId: props.storeId,
       attemptNumber: props.attemptNumber,
-      provider: props.provider ?? "razorpay",
+      provider,
       providerOrderId: props.providerOrderId ?? null,
       providerPaymentId: props.providerPaymentId ?? null,
       amount: props.amount,
       currency: props.currency,
       status: "INITIATED",
       idempotencyKey: props.idempotencyKey ?? null,
+      isDemo,
+      metadata: props.metadata ?? (isDemo ? { isDemo: true } : {}),
       createdAt: now,
       updatedAt: now,
     });
@@ -159,6 +171,14 @@ export class PaymentAttempt {
 
   get idempotencyKey(): string | null {
     return this._idempotencyKey;
+  }
+
+  get isDemo(): boolean {
+    return this._isDemo;
+  }
+
+  get metadata(): Record<string, unknown> {
+    return this._metadata;
   }
 
   get createdAt(): Date {

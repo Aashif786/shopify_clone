@@ -9,7 +9,11 @@ export type NotificationType =
   | "RETURN_APPROVED"
   | "RETURN_REJECTED"
   | "ABANDONED_CART_RECOVERY"
-  | "GIFT_CARD_DELIVERY";
+  | "GIFT_CARD_DELIVERY"
+  | "SUBSCRIPTION_INVOICE"
+  | "SUBSCRIPTION_EXPIRING"
+  | "SUBSCRIPTION_PAYMENT_FAILED"
+  | "STORE_SUSPENDED";
 
 export type NotificationOutboxStatus = "PENDING" | "PROCESSING" | "SENT" | "FAILED";
 
@@ -23,7 +27,8 @@ export type NotificationErrorCategory =
 
 export interface NotificationOutboxRow {
   id: string;
-  store_id: string;
+  store_id: string | null;
+  organization_id?: string | null;
   notification_type: NotificationType;
   recipient_email: string | null;
   reference_type: string;

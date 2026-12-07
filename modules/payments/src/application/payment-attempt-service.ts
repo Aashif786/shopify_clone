@@ -60,6 +60,14 @@ export class PaymentAttemptService {
 
       const latestNumber = await this.attemptRepo.getLatestAttemptNumber(tx, input.paymentId);
       const nextNumber = latestNumber + 1;
+      const attemptProvider = input.provider ?? paymentRow.provider;
+      const isDemo = Boolean(
+        input.isDemo ||
+          paymentRow.is_demo ||
+          attemptProvider.trim().toUpperCase() === "DEMO",
+      );
+      const metadata =
+        input.metadata ?? paymentRow.metadata ?? (isDemo ? { isDemo: true, simulated: true } : {});
 
       const attempt = PaymentAttempt.create({
         paymentId: input.paymentId,
@@ -67,8 +75,10 @@ export class PaymentAttemptService {
         attemptNumber: nextNumber,
         amount: Number(paymentRow.amount),
         currency: paymentRow.currency,
-        provider: input.provider ?? paymentRow.provider,
+        provider: attemptProvider,
         idempotencyKey: input.idempotencyKey,
+        isDemo,
+        metadata,
       });
 
       const row = await this.attemptRepo.create(tx, {
@@ -81,6 +91,8 @@ export class PaymentAttemptService {
         provider: attempt.provider,
         status: attempt.status,
         idempotencyKey: attempt.idempotencyKey,
+        isDemo: attempt.isDemo,
+        metadata: attempt.metadata,
       });
 
       return toPaymentAttemptDTO(row);

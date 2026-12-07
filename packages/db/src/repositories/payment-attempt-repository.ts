@@ -5,17 +5,25 @@ import type {
   PaymentAttemptStatus,
 } from "../schema/payments.js";
 
+export interface CreatePaymentAttemptRepositoryInput extends CreatePaymentAttemptRowInput {
+  isDemo?: boolean;
+  metadata?: Record<string, unknown>;
+}
+
 export class PaymentAttemptRepository {
   async create(
     client: DatabaseClient,
-    input: CreatePaymentAttemptRowInput,
+    input: CreatePaymentAttemptRepositoryInput,
   ): Promise<PaymentAttemptRow> {
+    const isDemo = Boolean(input.isDemo);
+    const metadata = input.metadata ?? (isDemo ? { isDemo: true } : {});
     const res = await client.query<PaymentAttemptRow>(
       `INSERT INTO payment_attempts (
          id, payment_id, store_id, attempt_number, provider,
          provider_order_id, provider_payment_id, provider_signature,
-         amount, currency, status, failure_code, failure_message, idempotency_key
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+         amount, currency, status, failure_code, failure_message, idempotency_key,
+         is_demo, metadata
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16::jsonb)
        RETURNING *`,
       [
         input.id,
@@ -32,6 +40,8 @@ export class PaymentAttemptRepository {
         input.failureCode ?? null,
         input.failureMessage ?? null,
         input.idempotencyKey ?? null,
+        isDemo,
+        JSON.stringify(metadata),
       ],
     );
     const row = res.rows[0];
@@ -118,6 +128,7 @@ export class PaymentAttemptRepository {
       providerPaymentId?: string | null;
       providerSignature?: string | null;
       providerOrderId?: string | null;
+      metadata?: Record<string, unknown>;
     },
   ): Promise<PaymentAttemptRow | null> {
     const setClauses = ["status = $3", "updated_at = NOW()"];
@@ -147,6 +158,11 @@ export class PaymentAttemptRepository {
     if (patch?.providerOrderId !== undefined) {
       setClauses.push(`provider_order_id = $${paramIndex++}`);
       values.push(patch.providerOrderId);
+    }
+
+    if (patch?.metadata !== undefined) {
+      setClauses.push(`metadata = COALESCE(metadata, '{}'::jsonb) || $${paramIndex++}::jsonb`);
+      values.push(JSON.stringify(patch.metadata));
     }
 
     const res = await client.query<PaymentAttemptRow>(

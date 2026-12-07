@@ -9,6 +9,7 @@ import {
   type EmailAddress,
   type EmailOrderItem,
   type EmailSendResult,
+  type SubscriptionNotificationKind,
 } from "@calcart/email";
 
 export interface NotificationDispatchJobOptions {
@@ -175,7 +176,13 @@ export class NotificationDispatchJob {
         }
       }
 
-      const sendResult = await this.dispatchByNotificationType(row, rawEmail, storeSender);
+      const enrichedPayload = await this.enrichPayloadFromDatabase(database, row);
+      const sendResult = await this.dispatchByNotificationType(
+        row,
+        rawEmail,
+        storeSender,
+        enrichedPayload,
+      );
 
       if (sendResult.success) {
         await this.outboxRepo.markSent(database, row.id, sendResult.messageId);
@@ -194,12 +201,91 @@ export class NotificationDispatchJob {
     }
   }
 
+  private async enrichPayloadFromDatabase(
+    database: Database,
+    row: NotificationOutboxRow,
+  ): Promise<Record<string, unknown>> {
+    const basePayload = { ...((row.payload ?? {}) as Record<string, unknown>) };
+
+    if (row.notification_type === "ORDER_CONFIRMATION" && row.store_id) {
+      const orderId = (basePayload.orderId as string) || row.reference_id;
+      try {
+        const res = await database.query<{
+          payment_status: string | null;
+          payment_provider: string | null;
+          is_demo: boolean | null;
+          invoice_number: string | null;
+          document_type: string | null;
+        }>(
+          `SELECT
+             o.payment_status,
+             p.provider AS payment_provider,
+             COALESCE(p.is_demo, ti.is_demo, FALSE) AS is_demo,
+             ti.invoice_number,
+             ti.document_type
+           FROM orders o
+           LEFT JOIN payments p ON p.id = o.payment_id AND p.store_id = o.store_id
+           LEFT JOIN tax_invoices ti ON ti.order_id = o.id AND ti.store_id = o.store_id
+           WHERE o.id = $1 AND o.store_id = $2
+           LIMIT 1`,
+          [orderId, row.store_id],
+        );
+        const info = res.rows[0];
+        if (info) {
+          if (info.payment_status && !basePayload.paymentStatus) {
+            basePayload.paymentStatus = info.payment_status;
+          }
+          if (info.payment_provider && !basePayload.paymentProvider) {
+            basePayload.paymentProvider = info.payment_provider;
+          }
+          if (typeof info.is_demo === "boolean" && basePayload.isDemo === undefined) {
+            basePayload.isDemo = info.is_demo;
+          }
+          if (info.invoice_number && !basePayload.invoiceNumber) {
+            basePayload.invoiceNumber = info.invoice_number;
+          }
+          if (info.document_type && !basePayload.documentType) {
+            basePayload.documentType = info.document_type;
+          }
+        }
+      } catch {
+        // Fail-open when partial mock DBs omit joined payment/tax tables
+      }
+      return basePayload;
+    }
+
+    if (
+      row.notification_type === "SUBSCRIPTION_INVOICE" ||
+      row.notification_type === "SUBSCRIPTION_EXPIRING" ||
+      row.notification_type === "SUBSCRIPTION_PAYMENT_FAILED" ||
+      row.notification_type === "STORE_SUSPENDED"
+    ) {
+      const orgId = row.organization_id || (basePayload.organizationId as string | undefined);
+      if (orgId && !basePayload.organizationName) {
+        try {
+          const orgRes = await database.query<{ name: string }>(
+            `SELECT name FROM organizations WHERE id = $1 LIMIT 1`,
+            [orgId],
+          );
+          if (orgRes.rows[0]?.name) {
+            basePayload.organizationName = orgRes.rows[0].name;
+          }
+        } catch {
+          // Optional lookup
+        }
+      }
+    }
+
+    return basePayload;
+  }
+
   private async dispatchByNotificationType(
     row: NotificationOutboxRow,
     recipientEmail: string,
     sender?: { from?: string; replyTo?: string },
+    enrichedPayload?: Record<string, unknown>,
   ): Promise<EmailSendResult> {
-    const p = (row.payload ?? {}) as Record<string, unknown>;
+    const p = enrichedPayload ?? ((row.payload ?? {}) as Record<string, unknown>);
 
     switch (row.notification_type) {
       case "ORDER_CONFIRMATION":
@@ -219,6 +305,13 @@ export class NotificationDispatchJob {
           taxTotal: (p.taxTotal as number) ?? 0,
           grandTotal: (p.grandTotal as number) ?? 0,
           shippingAddress: (p.shippingAddress as EmailAddress) || null,
+          paymentStatus: (p.paymentStatus as string) || undefined,
+          paymentProvider: (p.paymentProvider as string) || null,
+          isDemo: typeof p.isDemo === "boolean" ? p.isDemo : undefined,
+          invoiceNumber: (p.invoiceNumber as string) || null,
+          documentType: (p.documentType as string) || undefined,
+          storedValueRedeemed:
+            typeof p.storedValueRedeemed === "number" ? p.storedValueRedeemed : undefined,
         }, sender);
 
       case "ORDER_FULFILLMENT":
@@ -372,6 +465,47 @@ export class NotificationDispatchJob {
           message: (p.message as string) || undefined,
           expiresAt: (p.expiresAt as string) || null,
           storeUrl: (p.storeUrl as string) || undefined,
+        }, sender);
+
+      case "SUBSCRIPTION_INVOICE":
+      case "SUBSCRIPTION_EXPIRING":
+      case "SUBSCRIPTION_PAYMENT_FAILED":
+      case "STORE_SUSPENDED":
+        return this.emailService.sendSubscriptionInvoice({
+          to: recipientEmail,
+          organizationId:
+            row.organization_id || (p.organizationId as string) || row.reference_id,
+          organizationName: (p.organizationName as string) || undefined,
+          recipientName: (p.recipientName as string) || undefined,
+          notificationKind: row.notification_type as SubscriptionNotificationKind,
+          invoiceNumber:
+            (p.invoiceNumber as string) ||
+            (p.subscriptionInvoiceNumber as string) ||
+            row.reference_id,
+          planName: (p.planName as string) || (p.planCode as string) || "CALCart Plan",
+          billingCycle: (p.billingCycle as string) || undefined,
+          currency: (p.currency as string) || "INR",
+          subtotalAmount:
+            typeof p.subtotalAmount === "number" ? p.subtotalAmount : undefined,
+          taxAmount: typeof p.taxAmount === "number" ? p.taxAmount : undefined,
+          totalAmount:
+            (p.totalAmount as number) ??
+            (p.amount as number) ??
+            0,
+          status: (p.status as string) || undefined,
+          paymentProvider: (p.paymentProvider as string) || null,
+          isDemo: Boolean(p.isDemo),
+          periodStart: (p.periodStart as string | Date) || null,
+          periodEnd: (p.periodEnd as string | Date) || null,
+          issuedAt: (p.issuedAt as string | Date) || row.created_at,
+          dueAt: (p.dueAt as string | Date) || null,
+          failureReason: (p.failureReason as string) || (p.reason as string) || null,
+          billingPortalUrl: (p.billingPortalUrl as string) || undefined,
+          sellerName: (p.sellerName as string) || undefined,
+          sellerGstin: (p.sellerGstin as string) || null,
+          sellerAddress: (p.sellerAddress as string) || null,
+          buyerGstin: (p.buyerGstin as string) || null,
+          buyerAddress: (p.buyerAddress as string) || null,
         }, sender);
 
       default:

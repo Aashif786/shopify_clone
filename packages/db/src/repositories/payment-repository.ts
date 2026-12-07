@@ -5,16 +5,24 @@ import type {
   PaymentStatus,
 } from "../schema/payments.js";
 
+export interface CreatePaymentRepositoryInput extends CreatePaymentRowInput {
+  isDemo?: boolean;
+  metadata?: Record<string, unknown>;
+}
+
 export class PaymentRepository {
   async create(
     client: DatabaseClient,
-    input: CreatePaymentRowInput,
+    input: CreatePaymentRepositoryInput,
   ): Promise<PaymentRow> {
+    const isDemo = Boolean(input.isDemo);
+    const metadata = input.metadata ?? (isDemo ? { isDemo: true } : {});
     const res = await client.query<PaymentRow>(
       `INSERT INTO payments (
          id, store_id, checkout_id, order_id, amount, currency,
-         status, provider, captured_amount, refunded_amount
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         status, provider, captured_amount, refunded_amount,
+         is_demo, metadata
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb)
        RETURNING *`,
       [
         input.id,
@@ -27,6 +35,8 @@ export class PaymentRepository {
         input.provider ?? "razorpay",
         (input.capturedAmount ?? 0).toString(),
         (input.refundedAmount ?? 0).toString(),
+        isDemo,
+        JSON.stringify(metadata),
       ],
     );
     const row = res.rows[0];
@@ -97,6 +107,8 @@ export class PaymentRepository {
       capturedAmount?: bigint | number;
       refundedAmount?: bigint | number;
       orderId?: string | null;
+      isDemo?: boolean;
+      metadata?: Record<string, unknown>;
     },
   ): Promise<PaymentRow | null> {
     const setClauses = ["status = $3", "updated_at = NOW()"];
@@ -116,6 +128,16 @@ export class PaymentRepository {
     if (patch?.orderId !== undefined) {
       setClauses.push(`order_id = $${paramIndex++}`);
       values.push(patch.orderId);
+    }
+
+    if (patch?.isDemo !== undefined) {
+      setClauses.push(`is_demo = $${paramIndex++}`);
+      values.push(patch.isDemo);
+    }
+
+    if (patch?.metadata !== undefined) {
+      setClauses.push(`metadata = COALESCE(metadata, '{}'::jsonb) || $${paramIndex++}::jsonb`);
+      values.push(JSON.stringify(patch.metadata));
     }
 
     const res = await client.query<PaymentRow>(

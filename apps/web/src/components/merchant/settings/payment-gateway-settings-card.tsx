@@ -24,6 +24,7 @@ import {
   EyeOff,
   RefreshCw,
   Zap,
+  FlaskConical,
 } from "lucide-react";
 import { apiClient } from "../../../lib/api-client";
 
@@ -39,6 +40,7 @@ export function PaymentGatewaySettingsCard({
   const isReadOnly = userRole === "staff";
 
   const [config, setConfig] = useState<MerchantRazorpayConfigDTO | null>(null);
+  const [demoPaymentEnabled, setDemoPaymentEnabled] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -55,10 +57,11 @@ export function PaymentGatewaySettingsCard({
     setIsLoading(true);
     setError(null);
     try {
-      const res = await apiClient.get<MerchantRazorpayConfigDTO>(
-        `/api/v1/stores/${storeId}/payments/gateways/razorpay`
-      );
+      const res = await apiClient.get<
+        MerchantRazorpayConfigDTO & { demoPaymentEnabled?: boolean }
+      >(`/api/v1/stores/${storeId}/payments/gateways/razorpay`);
       setConfig(res);
+      setDemoPaymentEnabled(Boolean(res.demoPaymentEnabled));
       setKeyId(res.keyId || "");
       setKeySecret("");
       setWebhookSecret("");
@@ -228,6 +231,31 @@ export function PaymentGatewaySettingsCard({
                   <ExternalLink className="h-3 w-3" />
                 </a>
               </div>
+            </div>
+
+            {/* Server-Controlled Demo Payment Isolation Notice */}
+            <div
+              data-testid="demo-payment-isolation-notice"
+              className="rounded-xl border border-amber-500/25 bg-amber-50/60 dark:bg-amber-950/20 p-4 text-xs space-y-1.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 font-medium text-amber-900 dark:text-amber-200">
+                  <FlaskConical className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                  <span>Demo Payment Mode (Server-Environment Gated)</span>
+                </div>
+                <Badge
+                  variant={demoPaymentEnabled ? "warning" : "neutral"}
+                  size="sm"
+                >
+                  {demoPaymentEnabled ? "Enabled (Non-Prod)" : "Disabled"}
+                </Badge>
+              </div>
+              <p className="text-amber-900/80 dark:text-amber-200/80 leading-relaxed">
+                Demo payments are controlled exclusively by the server environment (
+                <code className="font-mono">DEMO_PAYMENT_ENABLED</code>) and are always blocked in
+                production and staging. Simulated transactions never alter your Razorpay
+                credentials or live GST invoice sequences.
+              </p>
             </div>
 
             {/* Inputs Grid */}

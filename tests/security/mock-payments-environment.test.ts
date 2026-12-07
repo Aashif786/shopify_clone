@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  assertDemoPaymentEnabled,
+  DemoPaymentDisabledError,
+  isDemoPaymentEnabled,
   isMockPaymentTransportEnabled,
   isProductionEnvironment,
   isSimulatedRefundSuccessAllowed,
@@ -7,7 +10,7 @@ import {
 } from "@calcart/payments";
 import { getRazorpayProvider } from "../../apps/web/src/lib/payment-provider-helper.js";
 
-const ENV_KEYS = ["NODE_ENV", "APP_ENV", "MOCK_PAYMENTS", "RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET"] as const;
+const ENV_KEYS = ["NODE_ENV", "APP_ENV", "MOCK_PAYMENTS", "DEMO_PAYMENT_ENABLED", "RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET"] as const;
 
 function snapshotEnv(): Map<(typeof ENV_KEYS)[number], string | undefined> {
   return new Map(ENV_KEYS.map((key) => [key, process.env[key]]));
@@ -146,5 +149,31 @@ describe("mock payment environment policy", () => {
     } finally {
       globalThis.fetch = originalFetch;
     }
+  });
+
+  it("keeps Demo Payment fail-closed by default and in production/staging even when DEMO_PAYMENT_ENABLED=true", () => {
+    useEnv({ NODE_ENV: "development", APP_ENV: "development", DEMO_PAYMENT_ENABLED: undefined });
+    expect(isDemoPaymentEnabled()).toBe(false);
+    expect(() => assertDemoPaymentEnabled()).toThrow(DemoPaymentDisabledError);
+
+    useEnv({ NODE_ENV: "production", APP_ENV: undefined, DEMO_PAYMENT_ENABLED: "true" });
+    expect(isDemoPaymentEnabled()).toBe(false);
+    expect(() => assertDemoPaymentEnabled()).toThrow(DemoPaymentDisabledError);
+
+    useEnv({ NODE_ENV: "development", APP_ENV: "production", DEMO_PAYMENT_ENABLED: "true" });
+    expect(isDemoPaymentEnabled()).toBe(false);
+    expect(() => assertDemoPaymentEnabled()).toThrow(DemoPaymentDisabledError);
+
+    useEnv({ NODE_ENV: "development", APP_ENV: "staging", DEMO_PAYMENT_ENABLED: "true" });
+    expect(isDemoPaymentEnabled()).toBe(false);
+    expect(() => assertDemoPaymentEnabled()).toThrow(DemoPaymentDisabledError);
+
+    useEnv({ NODE_ENV: "production", APP_ENV: "demo", DEMO_PAYMENT_ENABLED: "true" });
+    expect(isDemoPaymentEnabled()).toBe(false);
+    expect(() => assertDemoPaymentEnabled()).toThrow(DemoPaymentDisabledError);
+
+    useEnv({ NODE_ENV: "test", APP_ENV: "development", DEMO_PAYMENT_ENABLED: "true" });
+    expect(isDemoPaymentEnabled()).toBe(true);
+    expect(() => assertDemoPaymentEnabled()).not.toThrow();
   });
 });

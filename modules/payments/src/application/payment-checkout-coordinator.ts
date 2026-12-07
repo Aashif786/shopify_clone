@@ -27,6 +27,7 @@ import {
   type PaymentDTO,
 } from "./dtos.js";
 import { toCheckoutDTO, type CheckoutDTO } from "@calcart/checkout";
+import { assertDemoPaymentEnabled } from "./payment-environment.js";
 import { computeRequestHash, runInTransaction } from "./payment-service.js";
 
 export interface InitializePaymentForCheckoutInput {
@@ -34,6 +35,8 @@ export interface InitializePaymentForCheckoutInput {
   checkoutId: string;
   idempotencyKey?: string;
   provider?: string;
+  isDemo?: boolean;
+  metadata?: Record<string, unknown>;
 }
 
 export interface InitializePaymentForCheckoutResult {
@@ -106,9 +109,17 @@ export class PaymentCheckoutCoordinator {
     clientOrDb: Database | DatabaseClient,
     input: InitializePaymentForCheckoutInput,
   ): Promise<InitializePaymentForCheckoutResult> {
+    const requestedProvider = input.provider ?? "razorpay";
+    const isDemo = Boolean(
+      input.isDemo || requestedProvider.trim().toUpperCase() === "DEMO",
+    );
+    if (isDemo) {
+      assertDemoPaymentEnabled();
+    }
+
     const requestHash = computeRequestHash({
       checkoutId: input.checkoutId,
-      provider: input.provider ?? "razorpay",
+      provider: requestedProvider,
     });
 
     // 1. Optional Idempotency Check & Reservation
@@ -254,45 +265,75 @@ export class PaymentCheckoutCoordinator {
         );
 
         if (activePayment) {
-          // If already active, check if this is an idempotent retry
-          const attempts = await this.attemptRepo.findByPaymentId(
-            tx,
-            input.storeId,
-            activePayment.id,
-          );
-          const latestAttempt = attempts[attempts.length - 1];
-
-          if (latestAttempt) {
-            const checkoutEntity = await this.checkoutRepo.findWithItems(
-              tx,
-              input.storeId,
-              input.checkoutId,
-            );
-            const result: InitializePaymentForCheckoutResult = {
-              payment: toPaymentDTO(activePayment),
-              attempt: toPaymentAttemptDTO(latestAttempt),
-              checkout: checkoutEntity ? toCheckoutDTO(checkoutEntity) : (rawCheckout as unknown as CheckoutDTO),
-              isExisting: true,
-            };
-
-            if (input.idempotencyKey) {
-              await this.idempotencyRepo.complete(
+          const sameProvider =
+            activePayment.provider.trim().toUpperCase() === requestedProvider.trim().toUpperCase();
+          if (!sameProvider) {
+            if (activePayment.status === "CREATED" || activePayment.status === "PENDING") {
+              await this.paymentRepo.updateStatus(tx, input.storeId, activePayment.id, "CANCELLED");
+              const priorAttempts = await this.attemptRepo.findByPaymentId(
                 tx,
                 input.storeId,
-                "payments:checkout-init",
-                input.idempotencyKey,
-                200,
-                result as unknown as Record<string, unknown>,
                 activePayment.id,
               );
+              for (const priorAttempt of priorAttempts) {
+                if (
+                  priorAttempt.status === "INITIATED" ||
+                  priorAttempt.status === "PENDING"
+                ) {
+                  await this.attemptRepo.updateStatus(
+                    tx,
+                    input.storeId,
+                    priorAttempt.id,
+                    "CANCELLED",
+                  );
+                }
+              }
+            } else {
+              throw new PaymentActiveConflictError(
+                `An active '${activePayment.provider}' payment '${activePayment.id}' already exists in status '${activePayment.status}' for checkout '${input.checkoutId}'`,
+              );
+            }
+          } else {
+            // If already active with same provider, check if this is an idempotent retry
+            const attempts = await this.attemptRepo.findByPaymentId(
+              tx,
+              input.storeId,
+              activePayment.id,
+            );
+            const latestAttempt = attempts[attempts.length - 1];
+
+            if (latestAttempt) {
+              const checkoutEntity = await this.checkoutRepo.findWithItems(
+                tx,
+                input.storeId,
+                input.checkoutId,
+              );
+              const result: InitializePaymentForCheckoutResult = {
+                payment: toPaymentDTO(activePayment),
+                attempt: toPaymentAttemptDTO(latestAttempt),
+                checkout: checkoutEntity ? toCheckoutDTO(checkoutEntity) : (rawCheckout as unknown as CheckoutDTO),
+                isExisting: true,
+              };
+
+              if (input.idempotencyKey) {
+                await this.idempotencyRepo.complete(
+                  tx,
+                  input.storeId,
+                  "payments:checkout-init",
+                  input.idempotencyKey,
+                  200,
+                  result as unknown as Record<string, unknown>,
+                  activePayment.id,
+                );
+              }
+
+              return result;
             }
 
-            return result;
+            throw new PaymentActiveConflictError(
+              `An active payment '${activePayment.id}' already exists for checkout '${input.checkoutId}'`,
+            );
           }
-
-          throw new PaymentActiveConflictError(
-            `An active payment '${activePayment.id}' already exists for checkout '${input.checkoutId}'`,
-          );
         }
 
         // 5. Transition Checkout OPEN -> PAYMENT_PENDING
@@ -306,12 +347,15 @@ export class PaymentCheckoutCoordinator {
         }
 
         // 6. Create Local Payment Record
+        const metadata = input.metadata ?? (isDemo ? { isDemo: true, simulated: true } : {});
         const payment = Payment.create({
           storeId: input.storeId,
           checkoutId: input.checkoutId,
           amount: payableTotal,
           currency: rawCheckout.currency,
-          provider: input.provider ?? "razorpay",
+          provider: requestedProvider,
+          isDemo,
+          metadata,
         });
 
         const paymentRow = await this.paymentRepo.create(tx, {
@@ -324,6 +368,8 @@ export class PaymentCheckoutCoordinator {
           provider: payment.provider,
           capturedAmount: payment.capturedAmount,
           refundedAmount: payment.refundedAmount,
+          isDemo: payment.isDemo,
+          metadata: payment.metadata,
         });
 
         // 7. Create Immutable Payment Attempt Record
@@ -335,6 +381,8 @@ export class PaymentCheckoutCoordinator {
           currency: payment.currency,
           provider: payment.provider,
           idempotencyKey: input.idempotencyKey,
+          isDemo: payment.isDemo,
+          metadata: payment.metadata,
         });
 
         const attemptRow = await this.attemptRepo.create(tx, {
@@ -347,6 +395,8 @@ export class PaymentCheckoutCoordinator {
           provider: attempt.provider,
           status: attempt.status,
           idempotencyKey: attempt.idempotencyKey,
+          isDemo: attempt.isDemo,
+          metadata: attempt.metadata,
         });
 
         // Load hydrated checkout DTO

@@ -5,6 +5,21 @@ export const MAX_INVOICE_NUMBER_LENGTH = 16;
 
 export const INVOICE_PREFIX = "INV";
 
+export type TaxDocumentType = "TAX_INVOICE" | "COMMERCIAL_RECEIPT";
+
+export type TaxDocumentSeries =
+  | "TAX_INVOICE"
+  | "COMMERCIAL_RECEIPT"
+  | "DEMO_TAX_INVOICE"
+  | "DEMO_RECEIPT";
+
+const SERIES_PREFIX: Record<TaxDocumentSeries, string> = {
+  TAX_INVOICE: "INV",
+  COMMERCIAL_RECEIPT: "REC",
+  DEMO_TAX_INVOICE: "DINV",
+  DEMO_RECEIPT: "DREC",
+};
+
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 
 /**
@@ -33,17 +48,31 @@ export function financialYearLabel(code: string): string {
 }
 
 /**
+ * Formats a sequence number as `<PREFIX>/<fy>/<6-digit serial>`, e.g.
+ * `INV/2627/000001`, `REC/2627/000001`, `DINV/2627/000001`, `DREC/2627/000001`.
+ * Anything longer than 16 characters is refused rather than truncated.
+ */
+export function formatDocumentNumber(
+  financialYear: string,
+  sequence: number,
+  series: TaxDocumentSeries = "TAX_INVOICE",
+): string {
+  if (!Number.isInteger(sequence) || sequence < 1) {
+    throw new Error("Invoice sequence must be a positive integer");
+  }
+  const prefix = SERIES_PREFIX[series] ?? INVOICE_PREFIX;
+  const number = `${prefix}/${financialYear}/${String(sequence).padStart(6, "0")}`;
+  if (number.length > MAX_INVOICE_NUMBER_LENGTH) {
+    throw new InvoiceNumberExhaustedError();
+  }
+  return number;
+}
+
+/**
  * Formats a sequence number as `INV/<fy>/<6-digit serial>`, e.g.
  * `INV/2627/000001`. A serial past 999,999 widens to seven digits, which is
  * exactly 16 characters; anything longer is refused rather than truncated.
  */
 export function formatInvoiceNumber(financialYear: string, sequence: number): string {
-  if (!Number.isInteger(sequence) || sequence < 1) {
-    throw new Error("Invoice sequence must be a positive integer");
-  }
-  const number = `${INVOICE_PREFIX}/${financialYear}/${String(sequence).padStart(6, "0")}`;
-  if (number.length > MAX_INVOICE_NUMBER_LENGTH) {
-    throw new InvoiceNumberExhaustedError();
-  }
-  return number;
+  return formatDocumentNumber(financialYear, sequence, "TAX_INVOICE");
 }

@@ -1,5 +1,8 @@
 import type { Database, DatabaseClient } from "@calcart/db";
 import {
+  assertDemoPaymentEnabled,
+  DemoPaymentProvider,
+  isDemoPaymentEnabled,
   isMockPaymentTransportEnabled,
   isProductionEnvironment,
   isTestOrDemoEnvironment,
@@ -10,6 +13,9 @@ import {
 import { ApiHttpError } from "./api";
 
 export {
+  assertDemoPaymentEnabled,
+  DemoPaymentProvider,
+  isDemoPaymentEnabled,
   isMockPaymentTransportEnabled,
   isProductionEnvironment,
   isTestOrDemoEnvironment,
@@ -210,6 +216,24 @@ export async function tryGetRazorpayProviderForStore(
 ): Promise<RazorpayPaymentProvider | undefined> {
   try {
     return await getRazorpayProviderForStore(clientOrDb, storeId);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Authoritatively resolves the isolated Demo Payment provider.
+ * Fail-closed: throws DemoPaymentDisabledError (HTTP 403) unless DEMO_PAYMENT_ENABLED=true
+ * and runtime is non-production and non-staging.
+ */
+export function getDemoPaymentProvider(): DemoPaymentProvider {
+  assertDemoPaymentEnabled();
+  return new DemoPaymentProvider();
+}
+
+export function tryGetDemoPaymentProvider(): DemoPaymentProvider | undefined {
+  try {
+    return getDemoPaymentProvider();
   } catch {
     return undefined;
   }

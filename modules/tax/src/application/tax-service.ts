@@ -13,7 +13,9 @@ import {
 } from "../domain/gstin.js";
 import {
   financialYearCode,
+  formatDocumentNumber,
   formatInvoiceNumber,
+  type TaxDocumentSeries,
 } from "../domain/invoice-number.js";
 import {
   CheckoutTaxNotCurrentError,
@@ -39,6 +41,7 @@ import type {
   GstProfileDTO,
   InvoiceParty,
   IssueInvoiceInput,
+  IssueInvoiceLineInput,
   ProductTaxProfileDTO,
   SetProductTaxProfileInput,
   SnapshotSeller,
@@ -184,6 +187,9 @@ function toInvoiceDTO(row: TaxInvoiceRow, lines: TaxInvoiceLineRow[]): TaxInvoic
     storeId: row.store_id,
     orderId: row.order_id,
     invoiceNumber: row.invoice_number,
+    documentType: row.document_type ?? "TAX_INVOICE",
+    isDemo: Boolean(row.is_demo),
+    metadata: row.metadata ?? {},
     financialYear: row.financial_year,
     issuedAt: row.issued_at.toISOString(),
     currency: row.currency,
@@ -223,6 +229,15 @@ function toInvoiceDTO(row: TaxInvoiceRow, lines: TaxInvoiceLineRow[]): TaxInvoic
   };
 }
 
+export interface BuildIssueInvoiceOptions {
+  isDemo?: boolean;
+  paymentProvider?: string | null;
+  paidAmount?: number;
+  storedValueRedeemed?: number;
+  giftCardRedeemed?: number;
+  storeCreditRedeemed?: number;
+}
+
 /** Structural view of an order, so this module never imports `modules/orders`. */
 export interface InvoiceableOrder {
   id: string;
@@ -230,9 +245,26 @@ export interface InvoiceableOrder {
   orderNumber: string;
   checkoutId: string | null;
   currency: string;
+  subtotal?: number;
+  discountTotal?: number;
+  taxTotal?: number;
   shippingTotal: number;
   grandTotal: number;
-  items?: Array<{ id: string; variantId: string | null }>;
+  pricesIncludeTax?: boolean;
+  isDemo?: boolean;
+  paymentProvider?: string | null;
+  items?: Array<{
+    id: string;
+    variantId: string | null;
+    productNameSnapshot?: string;
+    variantNameSnapshot?: string | null;
+    skuSnapshot?: string | null;
+    quantity?: number;
+    unitPrice?: number;
+    discountAmount?: number;
+    taxAmount?: number;
+    lineTotal?: number;
+  }>;
   addresses?: Array<{
     type: string;
     name: string;
@@ -251,7 +283,10 @@ export interface InvoiceableOrder {
  * because the shipping address decides the place of supply, with billing as
  * the fallback. Returns null for an order that never came from a checkout.
  */
-export function buildIssueInvoiceInput(order: InvoiceableOrder): IssueInvoiceInput | null {
+export function buildIssueInvoiceInput(
+  order: InvoiceableOrder,
+  options?: BuildIssueInvoiceOptions,
+): IssueInvoiceInput | null {
   if (!order.checkoutId) return null;
 
   const address =
@@ -281,9 +316,38 @@ export function buildIssueInvoiceInput(order: InvoiceableOrder): IssueInvoiceInp
       };
 
   const orderItemIdsByLineId: Record<string, string> = {};
+  const lines: IssueInvoiceLineInput[] = [];
   for (const item of order.items ?? []) {
     if (item.variantId) {
       orderItemIdsByLineId[item.variantId] = item.id;
+    }
+    if (typeof item.quantity === "number" && typeof item.unitPrice === "number") {
+      const baseName = item.productNameSnapshot?.trim() || "Item";
+      const variantPart = item.variantNameSnapshot?.trim();
+      const description =
+        variantPart && variantPart !== "Default Title"
+          ? `${baseName} - ${variantPart}`
+          : baseName;
+      const lineTotal =
+        typeof item.lineTotal === "number"
+          ? item.lineTotal
+          : Math.max(
+              0,
+              item.unitPrice * item.quantity -
+                (item.discountAmount ?? 0) +
+                (item.taxAmount ?? 0),
+            );
+      lines.push({
+        orderItemId: item.id,
+        variantId: item.variantId,
+        description,
+        hsnCode: null,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+        discount: item.discountAmount ?? 0,
+        taxAmount: item.taxAmount ?? 0,
+        lineTotal,
+      });
     }
   }
 
@@ -293,8 +357,19 @@ export function buildIssueInvoiceInput(order: InvoiceableOrder): IssueInvoiceInp
     checkoutId: order.checkoutId,
     orderNumber: order.orderNumber,
     currency: order.currency,
+    subtotal: order.subtotal,
+    discountTotal: order.discountTotal,
+    taxTotal: order.taxTotal,
     shippingTotal: order.shippingTotal,
     grandTotal: order.grandTotal,
+    pricesIncludeTax: order.pricesIncludeTax,
+    isDemo: options?.isDemo ?? order.isDemo ?? false,
+    paymentProvider: options?.paymentProvider ?? order.paymentProvider ?? null,
+    paidAmount: options?.paidAmount,
+    storedValueRedeemed: options?.storedValueRedeemed,
+    giftCardRedeemed: options?.giftCardRedeemed,
+    storeCreditRedeemed: options?.storeCreditRedeemed,
+    lines: lines.length > 0 ? lines : undefined,
     orderItemIdsByLineId,
     buyer,
   };
@@ -743,8 +818,12 @@ export class TaxService {
     }
 
     const effectiveDiscount = Math.min(checkout.discountTotal, checkout.subtotal);
-    const taxedShipping =
-      snapshot.lines.find((line) => line.lineId === SHIPPING_LINE_ID)?.taxableValue ?? 0;
+    const shippingLine = snapshot.lines.find((line) => line.lineId === SHIPPING_LINE_ID);
+    const taxedShipping = shippingLine
+      ? snapshot.prices_include_tax
+        ? shippingLine.grossAmount
+        : shippingLine.taxableValue
+      : 0;
     if (
       toNumber(snapshot.tax_total) !== checkout.taxTotal ||
       toNumber(snapshot.subtotal) !== checkout.subtotal ||
@@ -772,13 +851,33 @@ export class TaxService {
     return toInvoiceDTO(row, lines);
   }
 
+  async listGstFilingInvoices(
+    client: Client,
+    storeId: string,
+    options?: {
+      financialYear?: string;
+      from?: Date;
+      to?: Date;
+      limit?: number;
+      offset?: number;
+    },
+  ): Promise<TaxInvoiceDTO[]> {
+    const rows = await this.repo.listGstFilingInvoices(client, storeId, options);
+    const results: TaxInvoiceDTO[] = [];
+    for (const row of rows) {
+      const lines = await this.repo.findInvoiceLines(client, storeId, row.id);
+      results.push(toInvoiceDTO(row, lines));
+    }
+    return results;
+  }
+
   /**
-   * Issues the GST invoice for a paid order, built from the checkout's frozen
-   * tax snapshot. Idempotent: an order has at most one invoice, and a repeat
-   * or concurrent call returns the existing one.
+   * Issues the official financial document for a paid order:
+   * - TAX_INVOICE (`INV/<fy>/<seq>` or demo `DINV/<fy>/<seq>`) when a frozen GST snapshot exists.
+   * - COMMERCIAL_RECEIPT (`REC/<fy>/<seq>` or demo `DREC/<fy>/<seq>`) when tax is not enabled on the store.
    *
-   * Returns null when the order has no snapshot, i.e. the store did not have
-   * tax enabled when the customer checked out.
+   * Idempotent: an order has at most one document, and repeat or concurrent calls return it.
+   * Demo and non-GST documents use `tax_document_sequences`, keeping live GST Rule 46 sequences gapless.
    */
   async issueInvoiceForOrder(
     client: Client,
@@ -796,89 +895,258 @@ export class TaxService {
           return toInvoiceDTO(existing, lines);
         }
 
-        const snapshot = await this.repo.findSnapshot(tx, input.storeId, input.checkoutId);
-        if (!snapshot) {
+        const isDemo =
+          Boolean(input.isDemo) ||
+          input.paymentProvider?.trim().toUpperCase() === "DEMO";
+        const documentMetadata: Record<string, unknown> = {
+          orderNumber: input.orderNumber,
+          paymentProvider: input.paymentProvider ?? null,
+          paidAmount: input.paidAmount ?? input.grandTotal,
+          storedValueRedeemed: input.storedValueRedeemed ?? 0,
+          giftCardRedeemed: input.giftCardRedeemed ?? 0,
+          storeCreditRedeemed: input.storeCreditRedeemed ?? 0,
+          simulated: isDemo,
+        };
+
+        const snapshot = input.checkoutId
+          ? await this.repo.findSnapshot(tx, input.storeId, input.checkoutId)
+          : null;
+
+        if (snapshot) {
+          const taxable = toNumber(snapshot.taxable_total);
+          const tax = toNumber(snapshot.tax_total);
+          const shippingLine = snapshot.lines.find(
+            (line) => line.lineId === SHIPPING_LINE_ID,
+          );
+          const itemisedShipping = shippingLine
+            ? snapshot.prices_include_tax
+              ? shippingLine.grossAmount
+              : shippingLine.taxableValue
+            : 0;
+          const unitemisedShipping = input.shippingTotal - itemisedShipping;
+          if (unitemisedShipping < 0 || taxable + tax + unitemisedShipping !== input.grandTotal) {
+            throw new TaxDomainError(
+              `Invoice totals (${taxable} + ${tax} + ${unitemisedShipping}) do not reconcile with the order total ${input.grandTotal}`,
+              "INVOICE_TOTAL_MISMATCH",
+              500,
+            );
+          }
+
+          const issuedAt = input.issuedAt ?? new Date();
+          const financialYear = financialYearCode(issuedAt);
+          const series: TaxDocumentSeries = isDemo
+            ? "DEMO_TAX_INVOICE"
+            : "TAX_INVOICE";
+          const sequence =
+            series === "TAX_INVOICE"
+              ? await this.repo.nextInvoiceSequence(tx, input.storeId, financialYear)
+              : await this.repo.nextDocumentSequence(
+                  tx,
+                  input.storeId,
+                  financialYear,
+                  series,
+                );
+          const invoiceNumber =
+            series === "TAX_INVOICE"
+              ? formatInvoiceNumber(financialYear, sequence)
+              : formatDocumentNumber(financialYear, sequence, series);
+
+          const invoiceId = generateUuidV7();
+          const placeOfSupplyName = gstStateName(snapshot.place_of_supply_code);
+
+          const row = await this.repo.insertInvoice(tx, {
+            id: invoiceId,
+            storeId: input.storeId,
+            orderId: input.orderId,
+            invoiceNumber,
+            documentType: "TAX_INVOICE",
+            isDemo,
+            metadata: documentMetadata,
+            financialYear,
+            sequenceNumber: sequence,
+            issuedAt,
+            currency: input.currency,
+            supplyType: snapshot.supply_type,
+            pricesIncludeTax: Boolean(snapshot.prices_include_tax),
+            placeOfSupplyCode: snapshot.place_of_supply_code,
+            placeOfSupplyName,
+            seller: snapshot.seller,
+            buyer: input.buyer,
+            subtotal: toNumber(snapshot.subtotal),
+            discountTotal: toNumber(snapshot.discount_total),
+            taxableTotal: taxable,
+            cgstTotal: toNumber(snapshot.cgst_total),
+            sgstTotal: toNumber(snapshot.sgst_total),
+            igstTotal: toNumber(snapshot.igst_total),
+            taxTotal: tax,
+            shippingTotal: unitemisedShipping,
+            grandTotal: input.grandTotal,
+          });
+
+          const lineRows: TaxInvoiceLineRow[] = [];
+          let lineNumber = 0;
+          for (const line of snapshot.lines) {
+            lineNumber += 1;
+            lineRows.push(
+              await this.repo.insertInvoiceLine(tx, {
+                id: generateUuidV7(),
+                invoiceId,
+                storeId: input.storeId,
+                lineNumber,
+                orderItemId: input.orderItemIdsByLineId?.[line.lineId] ?? null,
+                description: line.description,
+                hsnCode: line.hsnCode,
+                quantity: line.quantity,
+                unitPrice: line.unitPrice,
+                discount: line.discountAmount,
+                taxableValue: line.taxableValue,
+                gstRateBps: line.rateBps,
+                cgst: line.cgst,
+                sgst: line.sgst,
+                igst: line.igst,
+                lineTotal: line.taxableValue + line.taxAmount,
+              }),
+            );
+          }
+
+          return toInvoiceDTO(row, lineRows);
+        }
+
+        // No snapshot: only issue COMMERCIAL_RECEIPT when the store does not have GST enabled
+        // and the order genuinely belongs to `input.storeId`.
+        const settings = await this.repo.findSettings(tx, input.storeId);
+        if (settings?.is_enabled) {
           return null;
         }
 
-        const taxable = toNumber(snapshot.taxable_total);
-        const tax = toNumber(snapshot.tax_total);
-        // Shipping the snapshot taxed is already inside `taxable` as a line of
-        // its own. Only shipping NOT itemised there (a snapshot from before
-        // shipping was taxed) is carried separately.
-        const itemisedShipping =
-          snapshot.lines.find((line) => line.lineId === SHIPPING_LINE_ID)?.taxableValue ?? 0;
-        const unitemisedShipping = input.shippingTotal - itemisedShipping;
-        if (unitemisedShipping < 0 || taxable + tax + unitemisedShipping !== input.grandTotal) {
-          // An invoice that does not add up to what was charged must never be
-          // issued; failing loudly is safer than a wrong legal document.
-          throw new TaxDomainError(
-            `Invoice totals (${taxable} + ${tax} + ${unitemisedShipping}) do not reconcile with the order total ${input.grandTotal}`,
-            "INVOICE_TOTAL_MISMATCH",
-            500,
-          );
+        const orderRow = await this.repo.findOrderForInvoice(
+          tx,
+          input.storeId,
+          input.orderId,
+        );
+        if (!orderRow) {
+          return null;
         }
+
+        const subtotal = input.subtotal ?? toNumber(orderRow.subtotal);
+        const discountTotal = input.discountTotal ?? toNumber(orderRow.discount_total);
+        const shippingTotal = input.shippingTotal ?? toNumber(orderRow.shipping_total);
+        const grandTotal = input.grandTotal ?? toNumber(orderRow.grand_total);
+        const netMerchandise = Math.max(0, subtotal - discountTotal);
 
         const issuedAt = input.issuedAt ?? new Date();
         const financialYear = financialYearCode(issuedAt);
-        const sequence = await this.repo.nextInvoiceSequence(
+        const receiptSeries: Exclude<TaxDocumentSeries, "TAX_INVOICE"> = isDemo
+          ? "DEMO_RECEIPT"
+          : "COMMERCIAL_RECEIPT";
+        const sequence = await this.repo.nextDocumentSequence(
           tx,
           input.storeId,
           financialYear,
+          receiptSeries,
         );
-        const invoiceNumber = formatInvoiceNumber(financialYear, sequence);
+        const invoiceNumber = formatDocumentNumber(
+          financialYear,
+          sequence,
+          receiptSeries,
+        );
+
+        const storeName =
+          (await this.repo.findStoreName(tx, input.storeId)) ?? "Merchant Store";
+        const seller: SnapshotSeller = {
+          legalName: settings?.legal_name?.trim() || storeName,
+          gstin: settings?.gstin?.trim() || "",
+          stateCode: settings?.state_code?.trim() || "",
+          stateName: settings?.state_code ? gstStateName(settings.state_code) : null,
+          addressLine1: settings?.address_line1?.trim() || "",
+          addressLine2: settings?.address_line2?.trim() || null,
+          city: settings?.city?.trim() || "",
+          postalCode: settings?.postal_code?.trim() || "",
+        };
 
         const invoiceId = generateUuidV7();
-        const placeOfSupplyName = gstStateName(snapshot.place_of_supply_code);
-
         const row = await this.repo.insertInvoice(tx, {
           id: invoiceId,
           storeId: input.storeId,
           orderId: input.orderId,
           invoiceNumber,
+          documentType: "COMMERCIAL_RECEIPT",
+          isDemo,
+          metadata: documentMetadata,
           financialYear,
           sequenceNumber: sequence,
           issuedAt,
-          currency: input.currency,
-          supplyType: snapshot.supply_type,
-          pricesIncludeTax: Boolean(snapshot.prices_include_tax),
-          placeOfSupplyCode: snapshot.place_of_supply_code,
-          placeOfSupplyName,
-          seller: snapshot.seller,
+          currency: input.currency || orderRow.currency,
+          supplyType: "INTRA_STATE",
+          pricesIncludeTax: Boolean(input.pricesIncludeTax),
+          placeOfSupplyCode: null,
+          placeOfSupplyName: input.buyer.state ?? null,
+          seller,
           buyer: input.buyer,
-          subtotal: toNumber(snapshot.subtotal),
-          discountTotal: toNumber(snapshot.discount_total),
-          taxableTotal: taxable,
-          cgstTotal: toNumber(snapshot.cgst_total),
-          sgstTotal: toNumber(snapshot.sgst_total),
-          igstTotal: toNumber(snapshot.igst_total),
-          taxTotal: tax,
-          shippingTotal: unitemisedShipping,
-          grandTotal: input.grandTotal,
+          subtotal,
+          discountTotal,
+          taxableTotal: netMerchandise,
+          cgstTotal: 0,
+          sgstTotal: 0,
+          igstTotal: 0,
+          taxTotal: 0,
+          shippingTotal,
+          grandTotal,
         });
+
+        let rawLines = input.lines ?? [];
+        if (rawLines.length === 0) {
+          const orderItems = await this.repo.findOrderItemsForInvoice(
+            tx,
+            input.storeId,
+            input.orderId,
+          );
+          rawLines = orderItems.map((item) => {
+            const base = item.product_name_snapshot?.trim() || "Item";
+            const variant = item.variant_name_snapshot?.trim();
+            const description =
+              variant && variant !== "Default Title" ? `${base} - ${variant}` : base;
+            return {
+              orderItemId: item.id,
+              variantId: item.variant_id,
+              description,
+              hsnCode: null,
+              quantity: Number(item.quantity),
+              unitPrice: toNumber(item.unit_price),
+              discount: toNumber(item.discount_amount),
+              taxAmount: toNumber(item.tax_amount),
+              lineTotal: toNumber(item.line_total),
+            };
+          });
+        }
 
         const lineRows: TaxInvoiceLineRow[] = [];
         let lineNumber = 0;
-        for (const line of snapshot.lines) {
+        for (const item of rawLines) {
           lineNumber += 1;
+          const discount = Math.max(0, item.discount ?? 0);
+          const gross = Math.max(0, item.unitPrice * item.quantity);
+          const taxableValue = Math.max(0, gross - discount);
           lineRows.push(
             await this.repo.insertInvoiceLine(tx, {
               id: generateUuidV7(),
               invoiceId,
               storeId: input.storeId,
               lineNumber,
-              orderItemId: input.orderItemIdsByLineId?.[line.lineId] ?? null,
-              description: line.description,
-              hsnCode: line.hsnCode,
-              quantity: line.quantity,
-              unitPrice: line.unitPrice,
-              discount: line.discountAmount,
-              taxableValue: line.taxableValue,
-              gstRateBps: line.rateBps,
-              cgst: line.cgst,
-              sgst: line.sgst,
-              igst: line.igst,
-              lineTotal: line.taxableValue + line.taxAmount,
+              orderItemId:
+                item.orderItemId ??
+                (item.variantId ? input.orderItemIdsByLineId?.[item.variantId] ?? null : null),
+              description: item.description,
+              hsnCode: item.hsnCode ?? null,
+              quantity: item.quantity,
+              unitPrice: item.unitPrice,
+              discount,
+              taxableValue,
+              gstRateBps: 0,
+              cgst: 0,
+              sgst: 0,
+              igst: 0,
+              lineTotal: item.lineTotal ?? taxableValue,
             }),
           );
         }

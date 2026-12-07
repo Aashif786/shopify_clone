@@ -1,5 +1,6 @@
 import { StorePaymentGatewayService } from "@calcart/payments";
 import { hasRoleAtLeast } from "@calcart/tenant";
+import { isDemoPaymentEnabled } from "@/lib/payment-provider-helper";
 import {
   ApiHttpError,
   apiSuccess,
@@ -32,7 +33,13 @@ export async function GET(req: Request, context: RouteContext) {
 
     const config = await gatewayService.getStoreRazorpayConfig(ctx.db, storeId);
 
-    return apiSuccess(config, { requestId, status: 200 });
+    return apiSuccess(
+      {
+        ...config,
+        demoPaymentEnabled: isDemoPaymentEnabled(),
+      },
+      { requestId, status: 200 },
+    );
   } catch (error) {
     return handleApiError(error, requestId);
   }

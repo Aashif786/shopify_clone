@@ -5,16 +5,24 @@ import type {
   RefundStatus,
 } from "../schema/payments.js";
 
+export interface CreateRefundRepositoryInput extends CreateRefundRowInput {
+  isDemo?: boolean;
+  metadata?: Record<string, unknown>;
+}
+
 export class RefundRepository {
   async create(
     client: DatabaseClient,
-    input: CreateRefundRowInput,
+    input: CreateRefundRepositoryInput,
   ): Promise<RefundRow> {
+    const isDemo = Boolean(input.isDemo);
+    const metadata = input.metadata ?? (isDemo ? { isDemo: true } : {});
     const res = await client.query<RefundRow>(
       `INSERT INTO refunds (
          id, store_id, payment_id, order_id, provider,
-         provider_refund_id, amount, currency, status, reason, idempotency_key
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+         provider_refund_id, amount, currency, status, reason, idempotency_key,
+         is_demo, metadata
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb)
        RETURNING *`,
       [
         input.id,
@@ -28,6 +36,8 @@ export class RefundRepository {
         input.status ?? "PENDING",
         input.reason ?? null,
         input.idempotencyKey ?? null,
+        isDemo,
+        JSON.stringify(metadata),
       ],
     );
     const row = res.rows[0];

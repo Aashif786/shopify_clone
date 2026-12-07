@@ -1,3 +1,5 @@
+import { DemoPaymentDisabledError } from "../domain/payment-errors.js";
+
 /**
  * Production and staging never run mock payment behaviour.
  * NODE_ENV=production stays protected even when APP_ENV is demo.
@@ -36,6 +38,30 @@ export function isTestOrDemoEnvironment(
     env.APP_ENV === "development" ||
     env.APP_ENV === "demo"
   );
+}
+
+/**
+ * Explicit simulated Demo Payment provider gate.
+ * Off by default (`DEMO_PAYMENT_ENABLED=false`) and strictly forbidden in
+ * production or staging even when DEMO_PAYMENT_ENABLED=true is set.
+ */
+export function isDemoPaymentEnabled(
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  if (isProtectedPaymentEnvironment(env)) return false;
+  return env.DEMO_PAYMENT_ENABLED === "true";
+}
+
+/** Fails closed when Demo Payment is disabled or the runtime is production/staging. */
+export function assertDemoPaymentEnabled(
+  env: NodeJS.ProcessEnv = process.env,
+): void {
+  if (!isDemoPaymentEnabled(env)) {
+    const reason = isProtectedPaymentEnvironment(env)
+      ? "Demo Payment is strictly forbidden in production and staging environments."
+      : "Demo Payment is disabled. Set DEMO_PAYMENT_ENABLED=true outside production/staging to enable it.";
+    throw new DemoPaymentDisabledError(reason);
+  }
 }
 
 /**

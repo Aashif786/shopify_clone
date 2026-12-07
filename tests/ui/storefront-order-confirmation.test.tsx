@@ -167,4 +167,18 @@ describe("Storefront Order Confirmation: OrderConfirmation Component", () => {
     expect(html).toContain("ORD-2026-1001");
     expect(html).not.toContain("Shipping Address");
   });
+
+  it("renders isolated Demo / Simulated banner when isDemo is true", () => {
+    const html = renderToStaticMarkup(
+      <OrderConfirmation
+        order={mockOrder}
+        storeSlug="alpine-outfitters"
+        storeName="Alpine Outfitters"
+        isDemo={true}
+      />,
+    );
+
+    expect(html).toContain('data-testid="order-demo-banner"');
+    expect(html).toContain("Demo / Simulated Payment");
+  });
 });

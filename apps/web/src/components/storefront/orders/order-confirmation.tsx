@@ -1,25 +1,45 @@
 "use client";
 
 import Link from "next/link";
-import React from "react";
+import React, { useEffect, useState } from "react";
 import type { OrderDTO } from "@calcart/orders";
 import { formatStorePrice } from "../products/product-card";
 import { Badge, Card, CardContent } from "@calcart/ui";
-import { CheckCircle2, PackageCheck, Truck } from "lucide-react";
+import { CheckCircle2, FlaskConical, PackageCheck, Truck } from "lucide-react";
 import { motion } from "framer-motion";
 import { Reveal } from "../motion/storefront-motion";
+import { OrderInvoiceLink } from "../../shared/order-invoice-link";
 
 export interface OrderConfirmationProps {
   order: OrderDTO;
   storeSlug: string;
   storeName: string;
+  guestToken?: string | null;
+  isDemo?: boolean;
 }
 
 export function OrderConfirmation({
   order,
   storeSlug,
   storeName,
+  guestToken = null,
+  isDemo = false,
 }: OrderConfirmationProps) {
+  const [resolvedGuestToken, setResolvedGuestToken] = useState<string | null>(guestToken);
+
+  useEffect(() => {
+    if (guestToken) {
+      setResolvedGuestToken(guestToken);
+      return;
+    }
+    if (typeof window !== "undefined") {
+      const fromUrl = new URLSearchParams(window.location.search).get("guestToken");
+      const fromStorage = window.localStorage.getItem(`sc_${storeSlug}_guest_token`);
+      if (fromUrl || fromStorage) {
+        setResolvedGuestToken(fromUrl || fromStorage);
+      }
+    }
+  }, [guestToken, storeSlug]);
   const currency = order.currency || "USD";
   const catalogHref = `/stores/${encodeURIComponent(storeSlug)}/products`;
 
@@ -49,6 +69,15 @@ export function OrderConfirmation({
             ? `Your payment has been verified. A confirmation email has been sent from ${storeName}.`
             : "Your order has been recorded and payment verification is in progress."}
         </p>
+        {isDemo && (
+          <div
+            data-testid="order-demo-banner"
+            className="mt-5 inline-flex items-center gap-2 rounded-[var(--ds-radius-card,0)] border border-amber-500/40 bg-amber-500/10 px-3.5 py-2 text-xs font-semibold text-amber-800 dark:text-amber-300"
+          >
+            <FlaskConical size={14} aria-hidden="true" />
+            <span>Demo / Simulated Payment — Non-production test order (no live charge)</span>
+          </div>
+        )}
       </div>
 
       {/* 2. Order Breakdown Grid */}
@@ -180,6 +209,13 @@ export function OrderConfirmation({
                   </span>
                 </div>
               </div>
+              <OrderInvoiceLink
+                invoicePath={`/api/v1/storefront/${encodeURIComponent(storeSlug)}/orders/${encodeURIComponent(order.id)}/invoice`}
+                paymentStatus={order.paymentStatus}
+                guestToken={resolvedGuestToken}
+                variant="section"
+                testId="confirmation-invoice-link"
+              />
             </CardContent>
           </Card>
           </Reveal>

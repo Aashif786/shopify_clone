@@ -100,6 +100,12 @@ export interface OrderConfirmationProps {
   grandTotal: number;
   shippingAddress?: EmailAddress | null;
   orderUrl?: string;
+  paymentStatus?: string;
+  paymentProvider?: string | null;
+  isDemo?: boolean;
+  invoiceNumber?: string | null;
+  documentType?: "TAX_INVOICE" | "COMMERCIAL_RECEIPT" | string;
+  storedValueRedeemed?: number;
 }
 
 export interface OrderFulfillmentProps {
@@ -267,4 +273,39 @@ export interface GiftCardDeliveryProps {
   currency: string;
   expiresAt?: string | null;
   storeUrl?: string;
+}
+
+export type SubscriptionNotificationKind =
+  | "SUBSCRIPTION_INVOICE"
+  | "SUBSCRIPTION_EXPIRING"
+  | "SUBSCRIPTION_PAYMENT_FAILED"
+  | "STORE_SUSPENDED";
+
+export interface SubscriptionInvoiceProps {
+  to: string;
+  organizationId: string;
+  organizationName?: string;
+  recipientName?: string;
+  notificationKind?: SubscriptionNotificationKind;
+  invoiceNumber: string;
+  planName: string;
+  billingCycle?: "MONTHLY" | "YEARLY" | string;
+  currency: string;
+  subtotalAmount?: number;
+  taxAmount?: number;
+  totalAmount: number;
+  status?: string;
+  paymentProvider?: string | null;
+  isDemo?: boolean;
+  periodStart?: Date | string | null;
+  periodEnd?: Date | string | null;
+  issuedAt?: Date | string | null;
+  dueAt?: Date | string | null;
+  failureReason?: string | null;
+  billingPortalUrl?: string;
+  sellerName?: string;
+  sellerGstin?: string | null;
+  sellerAddress?: string | null;
+  buyerGstin?: string | null;
+  buyerAddress?: string | null;
 }

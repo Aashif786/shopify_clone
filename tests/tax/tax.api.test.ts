@@ -521,7 +521,7 @@ describe("Tax API endpoints (GAP-11)", { timeout: 60_000 }, () => {
     expect((await second.json()).data.id).toBe(issued.id);
   });
 
-  it("has no invoice for an unpaid order or a store that charges no tax", async () => {
+  it("has no invoice for an unpaid order, and issues a commercial receipt for a paid non-tax order", async () => {
     const taxed = await createStoreWithOwner("owner-unpaid@test.com");
     await enableTax(taxed.store.id);
     const a = await seedProduct(taxed.store.id, 10_000);
@@ -547,14 +547,20 @@ describe("Tax API endpoints (GAP-11)", { timeout: 60_000 }, () => {
     const b = await seedProduct(plain.store.id, 10_000);
     const plainCheckout = await guestCheckout(plain.store.id, b.variantId);
     const plainOrder = await payOrder(plain.store.id, plainCheckout);
-    const none = await getMerchantInvoice(
-      req(`https://app.test/api/v1/stores/${plain.store.id}/orders/${plainOrder.id}/invoice`, {
-        cookie: plain.user.cookie,
-      }),
+    const receiptRes = await getMerchantInvoice(
+      req(
+        `https://app.test/api/v1/stores/${plain.store.id}/orders/${plainOrder.id}/invoice?format=json`,
+        {
+          cookie: plain.user.cookie,
+        },
+      ),
       { params: Promise.resolve({ storeId: plain.store.id, orderId: plainOrder.id }) },
     );
-    expect(none.status).toBe(404);
-    expect((await none.json()).error.code).toBe("INVOICE_NOT_AVAILABLE");
+    expect(receiptRes.status).toBe(200);
+    const receiptData = (await receiptRes.json()).data;
+    expect(receiptData.documentType).toBe("COMMERCIAL_RECEIPT");
+    expect(receiptData.invoiceNumber).toMatch(/^REC\/\d{4}\/000001$/);
+    expect(receiptData.taxTotal).toBe(0);
   });
 
   it("hides a store's invoices from another store's members and from anonymous callers", async () => {

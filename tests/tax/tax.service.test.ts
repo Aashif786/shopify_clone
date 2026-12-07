@@ -647,8 +647,19 @@ describe("Tax service integration (GAP-11)", { timeout: 120_000, hookTimeout: 12
     expect(items.reduce((s, i) => s + i.discountAmount, 0)).toBe(1_000);
     expect(items.every((i) => i.taxAmount === 0)).toBe(true);
     expect(items.reduce((s, i) => s + i.lineTotal, 0)).toBe(order.grandTotal);
-    // A tax-disabled store gets no invoice.
-    expect(await taxService.getInvoiceByOrderId(db, storeId, order.id)).toBeNull();
+
+    // Unified invoicing issues a non-GST commercial receipt without touching GST sequences.
+    const doc = await taxService.getInvoiceByOrderId(db, storeId, order.id);
+    expect(doc).not.toBeNull();
+    expect(doc!.documentType).toBe("COMMERCIAL_RECEIPT");
+    expect(doc!.isDemo).toBe(false);
+    expect(doc!.invoiceNumber).toMatch(/^REC\/\d{4}\/000001$/);
+    expect(doc!.taxTotal).toBe(0);
+    expect(doc!.grandTotal).toBe(order.grandTotal);
+    const gstSeq = await db.query(`SELECT COUNT(*)::int AS c FROM tax_invoice_sequences WHERE store_id = $1`, [
+      storeId,
+    ]);
+    expect(gstSeq.rows[0].c).toBe(0);
   });
 
   it("issues a numbered GST invoice for a paid order, built from the frozen snapshot", async () => {
@@ -1010,5 +1021,28 @@ describe("Tax service integration (GAP-11)", { timeout: 120_000, hookTimeout: 12
       storeB,
     ]);
     expect(leaked.rows[0].c).toBe(0);
+  });
+
+  it("excludes demo invoices and commercial receipts from GST filing exports", async () => {
+    const db = await setupDb();
+    const storeId = await seedStore(db, "gst-export");
+    await enableTax(db, storeId, { defaultGstRateBps: 1800 });
+    const { variantId } = await seedProduct(db, storeId, 10_000);
+
+    const { order: liveOrder } = await paidTaxedOrder(db, storeId, variantId, 1, MAHARASHTRA);
+    const demoCheckout = await checkoutWith(db, storeId, variantId, 1, MAHARASHTRA);
+    const demoPaymentId = await capture(db, storeId, demoCheckout.id);
+    await db.query(`UPDATE payments SET provider = 'DEMO', is_demo = TRUE WHERE id = $1`, [
+      demoPaymentId,
+    ]);
+    const demoWorkflow = await finalize(db, storeId, demoPaymentId);
+
+    const demoDoc = await taxService.getInvoiceByOrderId(db, storeId, demoWorkflow.order.id);
+    expect(demoDoc).not.toBeNull();
+    expect(demoDoc!.isDemo).toBe(true);
+    expect(demoDoc!.invoiceNumber).toMatch(/^DINV\/\d{4}\/000001$/);
+
+    const liveFiling = await taxService.listGstFilingInvoices(db, storeId);
+    expect(liveFiling.map((d) => d.orderId)).toEqual([liveOrder.id]);
   });
 });

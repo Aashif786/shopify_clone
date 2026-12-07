@@ -9,7 +9,14 @@ export function renderOrderConfirmationEmail(
   const orderNumber = escapeHtml(props.orderNumber);
   const name = props.recipientName ? escapeHtml(props.recipientName) : "there";
   const currency = props.currency.toUpperCase();
-  const subject = `Order Confirmation: ${props.orderNumber} from ${props.storeName}`;
+  const isDemo = Boolean(props.isDemo);
+  const normalizedStatus = (props.paymentStatus || "").trim().toUpperCase();
+  const statusDisplay = normalizedStatus
+    ? props.paymentProvider?.trim().toUpperCase() === "COD" && normalizedStatus === "PENDING"
+      ? "Pending (Cash on Delivery)"
+      : normalizedStatus.replace(/_/g, " ")
+    : null;
+  const subject = `${isDemo ? "[DEMO] " : ""}Order Confirmation: ${props.orderNumber} from ${props.storeName}`;
 
   // Build items HTML
   const itemsHtml = props.items
@@ -74,7 +81,14 @@ export function renderOrderConfirmationEmail(
     }
   }
 
+  const demoHtmlBanner = isDemo
+    ? `<div style="margin: 0 0 16px 0; padding: 10px 14px; background-color: #fef3c7; border: 1px dashed #d97706; border-radius: 6px; color: #78350f; font-size: 13px; font-weight: 600;">
+        SIMULATED / DEMO PAYMENT — Non-production test order. No live money was charged.
+       </div>`
+    : "";
+
   const contentHtml = `
+    ${demoHtmlBanner}
     <p>Hello ${name},</p>
     <p>Thank you for your order! We've received order <strong>#${orderNumber}</strong> and are preparing it for shipment.</p>
 
@@ -88,6 +102,8 @@ export function renderOrderConfirmationEmail(
           <td style="font-size: 13px; color: #71717a; padding-top: 4px;">Order Date:</td>
           <td align="right" style="font-size: 13px; color: #52525b; padding-top: 4px;">${formatDate(props.orderDate ?? new Date())}</td>
         </tr>
+        ${statusDisplay ? `<tr><td style="font-size: 13px; color: #71717a; padding-top: 4px;">Payment Status:</td><td align="right" style="font-size: 13px; font-weight: 600; color: #18181b; padding-top: 4px;">${escapeHtml(statusDisplay)}</td></tr>` : ""}
+        ${props.invoiceNumber ? `<tr><td style="font-size: 13px; color: #71717a; padding-top: 4px;">Document Number:</td><td align="right" style="font-size: 13px; font-weight: 600; color: #18181b; padding-top: 4px;">${escapeHtml(props.invoiceNumber)}</td></tr>` : ""}
       </table>
     </div>
 
@@ -134,13 +150,13 @@ export function renderOrderConfirmationEmail(
     footerSubtext: "Questions about your order? Reply directly to this email for customer support.",
   });
 
-  const text = `Order Confirmation: #${props.orderNumber}
+  const text = `${isDemo ? "[DEMO / SIMULATED ORDER - NOT A LIVE CHARGE]\n\n" : ""}Order Confirmation: #${props.orderNumber}
 ${props.storeName}
 
 Hello ${props.recipientName || "there"},
 
 Thank you for your order! We've received order #${props.orderNumber} and are preparing it for shipment.
-
+${statusDisplay ? `Payment Status: ${statusDisplay}\n` : ""}${props.invoiceNumber ? `Document Number: ${props.invoiceNumber}\n` : ""}
 Items:
 ${itemsText}
 

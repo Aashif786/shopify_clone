@@ -20,10 +20,12 @@ import {
   PaymentNotFoundError,
 } from "../domain/payment-errors.js";
 import type { PaymentStatus } from "../domain/payment-state.js";
+import { assertDemoPaymentEnabled } from "./payment-environment.js";
 import {
   toPaymentAttemptDTO,
   toPaymentDTO,
   type CreatePaymentInput,
+  type OrderPaymentSummaryDTO,
   type PaymentCreationResultDTO,
   type PaymentDTO,
 } from "./dtos.js";
@@ -88,9 +90,15 @@ export class PaymentService {
     clientOrDb: Database | DatabaseClient,
     input: CreatePaymentInput,
   ): Promise<PaymentCreationResultDTO> {
+    const requestedProvider = input.provider ?? "razorpay";
+    const isDemo = Boolean(input.isDemo || requestedProvider.trim().toUpperCase() === "DEMO");
+    if (isDemo) {
+      assertDemoPaymentEnabled();
+    }
+
     const requestHash = computeRequestHash({
       checkoutId: input.checkoutId,
-      provider: input.provider ?? "razorpay",
+      provider: requestedProvider,
     });
 
     // 1. Idempotency Check & Atomic Reservation
@@ -230,7 +238,9 @@ export class PaymentService {
           checkoutId: input.checkoutId,
           amount: payableTotal,
           currency: checkout.currency,
-          provider: input.provider ?? "razorpay",
+          provider: requestedProvider,
+          isDemo,
+          metadata: input.metadata ?? (isDemo ? { isDemo: true, simulated: true } : {}),
         });
 
         const paymentRow = await this.paymentRepo.create(tx, {
@@ -243,6 +253,8 @@ export class PaymentService {
           provider: payment.provider,
           capturedAmount: payment.capturedAmount,
           refundedAmount: payment.refundedAmount,
+          isDemo: payment.isDemo,
+          metadata: payment.metadata,
         });
 
         // 5. Create Payment Attempt (immutable snapshot of amount and currency)
@@ -254,6 +266,8 @@ export class PaymentService {
           currency: payment.currency,
           provider: payment.provider,
           idempotencyKey: input.idempotencyKey,
+          isDemo: payment.isDemo,
+          metadata: payment.metadata,
         });
 
         const attemptRow = await this.attemptRepo.create(tx, {
@@ -266,6 +280,8 @@ export class PaymentService {
           provider: attempt.provider,
           status: attempt.status,
           idempotencyKey: attempt.idempotencyKey,
+          isDemo: attempt.isDemo,
+          metadata: attempt.metadata,
         });
 
         const result: PaymentCreationResultDTO = {
@@ -341,6 +357,74 @@ export class PaymentService {
   ): Promise<PaymentDTO[]> {
     const rows = await this.paymentRepo.findByCheckoutId(clientOrDb, storeId, checkoutId);
     return rows.map(toPaymentDTO);
+  }
+
+  async getOrderPaymentSummary(
+    client: Database | DatabaseClient,
+    storeId: string,
+    orderId: string,
+  ): Promise<OrderPaymentSummaryDTO | null> {
+    let row = await this.paymentRepo.findByOrderId(client, storeId, orderId);
+
+    if (!row) {
+      const orderRes = await client.query<{
+        payment_id: string | null;
+        checkout_id: string | null;
+      }>(
+        `SELECT payment_id, checkout_id FROM orders WHERE id = $1 AND store_id = $2 LIMIT 1`,
+        [orderId, storeId],
+      );
+      const orderRow = orderRes.rows[0];
+      if (!orderRow) {
+        return null;
+      }
+      if (orderRow.payment_id) {
+        row = await this.paymentRepo.findById(client, storeId, orderRow.payment_id);
+      } else if (orderRow.checkout_id) {
+        const byCheckout = await this.paymentRepo.findByCheckoutId(
+          client,
+          storeId,
+          orderRow.checkout_id,
+        );
+        row = byCheckout[0] ?? null;
+      }
+    }
+
+    if (!row) {
+      return null;
+    }
+
+    const attempts = await this.attemptRepo.findByPaymentId(client, storeId, row.id);
+    const isDemo = Boolean(row.is_demo || row.provider.trim().toUpperCase() === "DEMO");
+
+    return {
+      paymentId: row.id,
+      provider: row.provider,
+      status: row.status,
+      amount: Number(row.amount),
+      capturedAmount: Number(row.captured_amount),
+      refundedAmount: Number(row.refunded_amount),
+      currency: row.currency,
+      isDemo,
+      reconciliationReason: row.reconciliation_reason ?? null,
+      metadata: row.metadata ?? {},
+      attempts: attempts.map((attempt) => ({
+        id: attempt.id,
+        attemptNumber: attempt.attempt_number,
+        provider: attempt.provider,
+        providerOrderId: attempt.provider_order_id,
+        providerPaymentId: attempt.provider_payment_id,
+        amount: Number(attempt.amount),
+        currency: attempt.currency,
+        status: attempt.status,
+        failureCode: attempt.failure_code,
+        failureMessage: attempt.failure_message,
+        isDemo: Boolean(attempt.is_demo || attempt.provider.trim().toUpperCase() === "DEMO"),
+        metadata: attempt.metadata ?? {},
+        createdAt: new Date(attempt.created_at).toISOString(),
+        updatedAt: new Date(attempt.updated_at).toISOString(),
+      })),
+    };
   }
 
   async updatePaymentStatus(

@@ -168,6 +168,17 @@ export class PaymentWebhookProcessor {
       const storeId = refundRow.store_id;
       const paymentId = refundRow.payment_id;
 
+      if (refundRow.is_demo || refundRow.provider.trim().toUpperCase() === "DEMO") {
+        return {
+          status: "IGNORED",
+          providerEventId,
+          eventType,
+          paymentId,
+          storeId,
+          message: "Demo payment refunds cannot be updated by external gateway webhooks",
+        };
+      }
+
       if (eventType === "refund.processed") {
         if (refundRow.status === "SUCCEEDED") {
           return {
@@ -286,6 +297,17 @@ export class PaymentWebhookProcessor {
       throw new WebhookEntityNotFoundError(
         `No local payment attempt found for Razorpay payment '${paymentEntity.id}' or order '${paymentEntity.order_id ?? ""}'`,
       );
+    }
+
+    if (attemptRow.is_demo || attemptRow.provider.trim().toUpperCase() === "DEMO") {
+      return {
+        status: "IGNORED",
+        providerEventId,
+        eventType,
+        paymentId: attemptRow.payment_id,
+        storeId: attemptRow.store_id,
+        message: "Demo payment attempts cannot be mutated by external gateway webhooks",
+      };
     }
 
     const storeId = attemptRow.store_id;

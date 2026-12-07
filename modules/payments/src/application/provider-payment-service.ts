@@ -15,7 +15,11 @@ import {
 } from "../domain/payment-errors.js";
 import { Payment } from "../domain/payment.js";
 import { PaymentAttempt } from "../domain/payment-attempt.js";
-import { RazorpayPaymentProvider } from "../providers/razorpay-provider.js";
+import type { PaymentProvider } from "../providers/payment-provider.js";
+import {
+  DemoPaymentProvider,
+  type DemoPaymentScenario,
+} from "../providers/demo-provider.js";
 import { RazorpayApiError, RazorpayTimeoutError } from "../providers/razorpay-types.js";
 import { OrderService, type OrderDTO } from "@calcart/orders";
 import {
@@ -25,10 +29,14 @@ import {
   type PaymentDTO,
 } from "./dtos.js";
 import type {
+  DemoSessionDTO,
   RazorpayOrderDTO,
   VerifyRazorpayCallbackInput,
 } from "../dto/razorpay-dto.js";
-import { isMockPaymentTransportEnabled } from "./payment-environment.js";
+import {
+  assertDemoPaymentEnabled,
+  isMockPaymentTransportEnabled,
+} from "./payment-environment.js";
 import { runInTransaction } from "./payment-service.js";
 import { PaymentOrderIntegration } from "./payment-order-integration.js";
 
@@ -38,14 +46,94 @@ export interface ProcessedPaymentCallbackResult {
   requiresReconciliation?: boolean;
 }
 
+export interface VerifyDemoPaymentCallbackInput {
+  storeId: string;
+  checkoutId?: string;
+  paymentId: string;
+  attemptId: string;
+  demoOrderId: string;
+  demoToken: string;
+  scenario: DemoPaymentScenario;
+}
+
 export class ProviderPaymentService {
   constructor(
-    private readonly provider: RazorpayPaymentProvider,
+    private readonly provider: PaymentProvider,
     private readonly paymentRepo: PaymentRepository = new PaymentRepository(),
     private readonly attemptRepo: PaymentAttemptRepository = new PaymentAttemptRepository(),
     private readonly orderIntegration: PaymentOrderIntegration = new PaymentOrderIntegration(),
     private readonly orderService: OrderService = new OrderService(),
   ) {}
+
+  private getClientKey(): string {
+    return this.provider.getClientKey?.() ?? "";
+  }
+
+  private assertProviderAlignment(paymentProvider: string, paymentIsDemo?: boolean): boolean {
+    const isPaymentDemo = Boolean(
+      paymentIsDemo || paymentProvider.trim().toUpperCase() === "DEMO",
+    );
+    const isProviderDemo = Boolean(
+      this.provider.isDemo || this.provider.name.trim().toUpperCase() === "DEMO",
+    );
+    if (isPaymentDemo !== isProviderDemo) {
+      throw new PaymentValidationError(
+        `Provider mismatch: payment uses '${paymentProvider}', which is incompatible with '${this.provider.name}'`,
+      );
+    }
+    if (isProviderDemo) {
+      assertDemoPaymentEnabled();
+    }
+    return isProviderDemo;
+  }
+
+  private async issueAndPersistDemoSession(
+    clientOrDb: Database | DatabaseClient,
+    storeId: string,
+    paymentId: string,
+    attemptId: string,
+    providerOrderId: string,
+    amount: number,
+    currency: string,
+    nextStatus?: "PENDING",
+  ): Promise<DemoSessionDTO> {
+    if (!(this.provider instanceof DemoPaymentProvider)) {
+      throw new PaymentValidationError("Demo session requested on non-demo provider");
+    }
+    const { demoToken, demoTokenHash } = this.provider.issueSessionChallenge({
+      paymentId,
+      attemptId,
+      providerOrderId,
+      amount,
+      currency,
+    });
+    await runInTransaction(clientOrDb, async (tx) => {
+      await this.attemptRepo.updateStatus(
+        tx,
+        storeId,
+        attemptId,
+        nextStatus ?? "PENDING",
+        {
+          providerOrderId,
+          metadata: { isDemo: true, simulated: true, demoTokenHash },
+        },
+      );
+      if (nextStatus === "PENDING") {
+        const currentPayment = await this.paymentRepo.findById(tx, storeId, paymentId);
+        if (currentPayment?.status === "CREATED") {
+          await this.paymentRepo.updateStatus(tx, storeId, paymentId, "PENDING");
+        }
+      }
+    });
+    return {
+      providerOrderId,
+      demoToken,
+      amount,
+      currency,
+      paymentId,
+      attemptId,
+    };
+  }
 
   async createProviderOrder(
     clientOrDb: Database | DatabaseClient,
@@ -74,6 +162,11 @@ export class ProviderPaymentService {
         `Payment attempt '${attemptId}' not found for payment '${paymentId}' in store '${storeId}'`,
       );
     }
+
+    const isDemoProvider = this.assertProviderAlignment(
+      paymentRow.provider,
+      paymentRow.is_demo,
+    );
 
     if (
       paymentRow.status === "FAILED" ||
@@ -105,6 +198,30 @@ export class ProviderPaymentService {
     const isMockPermitted = isMockPaymentTransportEnabled();
     const isMockOrder = attemptRow.provider_order_id?.toLowerCase().startsWith("order_mock_");
 
+    if (isDemoProvider && attemptRow.provider_order_id) {
+      const demoSession = await this.issueAndPersistDemoSession(
+        clientOrDb,
+        storeId,
+        paymentId,
+        attemptId,
+        attemptRow.provider_order_id,
+        Number(attemptRow.amount),
+        attemptRow.currency,
+        "PENDING",
+      );
+      return {
+        providerOrderId: attemptRow.provider_order_id,
+        amount: Number(attemptRow.amount),
+        currency: attemptRow.currency,
+        razorpayKeyId: this.getClientKey(),
+        paymentId,
+        attemptId,
+        provider: "DEMO",
+        isDemo: true,
+        demoSession,
+      };
+    }
+
     if (attemptRow.provider_order_id && (!isMockOrder || isMockPermitted)) {
       if (!isMockOrder && this.provider.getOrder) {
         try {
@@ -115,9 +232,11 @@ export class ProviderPaymentService {
               providerOrderId: attemptRow.provider_order_id,
               amount: Number(attemptRow.amount),
               currency: attemptRow.currency,
-              razorpayKeyId: this.provider.keyId,
+              razorpayKeyId: this.getClientKey(),
               paymentId,
               attemptId,
+              provider: paymentRow.provider,
+              isDemo: false,
               alreadyCaptured: recon.payment.status === "CAPTURED",
               orderId: recon.order?.id,
             };
@@ -126,9 +245,11 @@ export class ProviderPaymentService {
             providerOrderId: attemptRow.provider_order_id,
             amount: Number(attemptRow.amount),
             currency: attemptRow.currency,
-            razorpayKeyId: this.provider.keyId,
+            razorpayKeyId: this.getClientKey(),
             paymentId,
             attemptId,
+            provider: paymentRow.provider,
+            isDemo: false,
           };
         } catch (err) {
           if (
@@ -149,7 +270,7 @@ export class ProviderPaymentService {
               attemptNumber: nextAttemptNum,
               amount: Number(paymentRow.amount),
               currency: paymentRow.currency,
-              provider: "razorpay",
+              provider: paymentRow.provider || this.provider.name,
             });
             const newAttemptRow = await this.attemptRepo.create(clientOrDb, {
               id: newAttempt.id,
@@ -167,9 +288,11 @@ export class ProviderPaymentService {
               providerOrderId: attemptRow.provider_order_id,
               amount: Number(attemptRow.amount),
               currency: attemptRow.currency,
-              razorpayKeyId: this.provider.keyId,
+              razorpayKeyId: this.getClientKey(),
               paymentId,
               attemptId,
+              provider: paymentRow.provider,
+              isDemo: false,
             };
           }
         }
@@ -178,9 +301,11 @@ export class ProviderPaymentService {
           providerOrderId: attemptRow.provider_order_id,
           amount: Number(attemptRow.amount),
           currency: attemptRow.currency,
-          razorpayKeyId: this.provider.keyId,
+          razorpayKeyId: this.getClientKey(),
           paymentId,
           attemptId,
+          provider: paymentRow.provider,
+          isDemo: false,
         };
       }
     }
@@ -202,14 +327,16 @@ export class ProviderPaymentService {
           providerOrderId: recoveredOrder.providerOrderId,
           amount: recoveredOrder.amount,
           currency: recoveredOrder.currency,
-          razorpayKeyId: this.provider.keyId,
+          razorpayKeyId: this.getClientKey(),
           paymentId,
           attemptId,
+          provider: paymentRow.provider,
+          isDemo: false,
         };
       }
     }
 
-    // 2. Call Razorpay API outside database transaction
+    // 2. Call Provider API outside database transaction
     let orderResult;
     try {
       orderResult = await this.provider.createOrder({
@@ -235,6 +362,30 @@ export class ProviderPaymentService {
       throw error;
     }
 
+    if (isDemoProvider) {
+      const demoSession = await this.issueAndPersistDemoSession(
+        clientOrDb,
+        storeId,
+        paymentId,
+        attemptId,
+        orderResult.providerOrderId,
+        orderResult.amount,
+        orderResult.currency,
+        "PENDING",
+      );
+      return {
+        providerOrderId: orderResult.providerOrderId,
+        amount: orderResult.amount,
+        currency: orderResult.currency,
+        razorpayKeyId: this.getClientKey(),
+        paymentId,
+        attemptId,
+        provider: "DEMO",
+        isDemo: true,
+        demoSession,
+      };
+    }
+
     // 3. Persist provider order ID in database transaction
     await runInTransaction(clientOrDb, async (tx) => {
       await this.attemptRepo.updateStatus(tx, storeId, attemptId, "PENDING", {
@@ -250,9 +401,11 @@ export class ProviderPaymentService {
       providerOrderId: orderResult.providerOrderId,
       amount: orderResult.amount,
       currency: orderResult.currency,
-      razorpayKeyId: this.provider.keyId,
+      razorpayKeyId: this.getClientKey(),
       paymentId,
       attemptId,
+      provider: paymentRow.provider,
+      isDemo: false,
     };
   }
 
@@ -302,6 +455,16 @@ export class ProviderPaymentService {
     if (input.checkoutId && paymentRow.checkout_id !== input.checkoutId) {
       throw new PaymentValidationError(
         `Payment '${input.paymentId}' is associated with checkout '${paymentRow.checkout_id}', not '${input.checkoutId}'`,
+      );
+    }
+
+    const isDemoProvider = this.assertProviderAlignment(
+      paymentRow.provider,
+      paymentRow.is_demo,
+    );
+    if (isDemoProvider) {
+      throw new PaymentValidationError(
+        "Demo payments must be verified through the Demo Payment verification workflow",
       );
     }
 
@@ -512,6 +675,214 @@ export class ProviderPaymentService {
     return result;
   }
 
+  async verifyAndProcessDemoCallback(
+    clientOrDb: Database | DatabaseClient,
+    input: VerifyDemoPaymentCallbackInput,
+  ): Promise<ProcessedPaymentCallbackResult> {
+    assertDemoPaymentEnabled();
+    if (!(this.provider instanceof DemoPaymentProvider)) {
+      throw new PaymentValidationError("ProviderPaymentService requires DemoPaymentProvider");
+    }
+
+    if (!input.storeId?.trim() || !input.paymentId?.trim() || !input.attemptId?.trim()) {
+      throw new PaymentValidationError("storeId, paymentId, and attemptId are required");
+    }
+    if (!input.demoOrderId?.trim() || !input.demoToken?.trim()) {
+      throw new PaymentValidationError("demoOrderId and demoToken are required");
+    }
+    if (input.scenario !== "SUCCESS" && input.scenario !== "FAIL" && input.scenario !== "CANCEL") {
+      throw new PaymentValidationError("Demo scenario must be SUCCESS, FAIL, or CANCEL");
+    }
+
+    const paymentRow = await this.paymentRepo.findById(clientOrDb, input.storeId, input.paymentId);
+    if (!paymentRow) {
+      const anyStore = await clientOrDb.query<{ store_id: string }>(
+        `SELECT store_id FROM payments WHERE id = $1`,
+        [input.paymentId],
+      );
+      if (anyStore.rows.length > 0 && anyStore.rows[0]?.store_id !== input.storeId) {
+        throw new CrossStorePaymentAccessError(
+          `Payment '${input.paymentId}' does not belong to store '${input.storeId}'`,
+        );
+      }
+      throw new PaymentNotFoundError(
+        `Payment '${input.paymentId}' not found in store '${input.storeId}'`,
+      );
+    }
+
+    if (input.checkoutId && paymentRow.checkout_id !== input.checkoutId) {
+      throw new PaymentValidationError(
+        `Payment '${input.paymentId}' is associated with checkout '${paymentRow.checkout_id}', not '${input.checkoutId}'`,
+      );
+    }
+
+    const isPaymentDemo = Boolean(
+      paymentRow.is_demo || paymentRow.provider.trim().toUpperCase() === "DEMO",
+    );
+    if (!isPaymentDemo) {
+      throw new PaymentValidationError(
+        `Payment '${input.paymentId}' is not a Demo Payment session`,
+      );
+    }
+
+    const attemptRow = await this.attemptRepo.findById(clientOrDb, input.storeId, input.attemptId);
+    if (!attemptRow || attemptRow.payment_id !== input.paymentId) {
+      throw new PaymentAttemptNotFoundError(
+        `Payment attempt '${input.attemptId}' not found for payment '${input.paymentId}'`,
+      );
+    }
+
+    if (!attemptRow.provider_order_id) {
+      throw new PaymentValidationError(
+        `Payment attempt '${input.attemptId}' has no associated demo order ID`,
+      );
+    }
+    if (input.demoOrderId.trim() !== attemptRow.provider_order_id.trim()) {
+      throw new PaymentValidationError(
+        `Callback order ID '${input.demoOrderId}' does not match attempt demo order ID '${attemptRow.provider_order_id}'`,
+      );
+    }
+
+    const expectedHash =
+      typeof attemptRow.metadata?.demoTokenHash === "string"
+        ? attemptRow.metadata.demoTokenHash
+        : null;
+    if (!this.provider.verifySessionChallenge(input.demoToken, expectedHash)) {
+      throw new PaymentValidationError("Invalid or expired Demo Payment session token");
+    }
+
+    const simulated = this.provider.simulateScenarioPayment({
+      providerOrderId: attemptRow.provider_order_id,
+      amount: Number(attemptRow.amount),
+      currency: attemptRow.currency,
+      scenario: input.scenario,
+    });
+    const simulatedAt = new Date().toISOString();
+
+    const result = await runInTransaction(clientOrDb, async (tx) => {
+      const lockedPayment = await this.paymentRepo.findByIdForUpdate(
+        tx,
+        input.storeId,
+        input.paymentId,
+      );
+      if (!lockedPayment) {
+        throw new PaymentNotFoundError(`Payment '${input.paymentId}' not found`);
+      }
+
+      const lockedAttempt = await this.attemptRepo.findById(tx, input.storeId, input.attemptId);
+      if (!lockedAttempt) {
+        throw new PaymentAttemptNotFoundError(`Attempt '${input.attemptId}' not found`);
+      }
+
+      const payment = Payment.reconstitute({
+        id: lockedPayment.id,
+        storeId: lockedPayment.store_id,
+        checkoutId: lockedPayment.checkout_id,
+        orderId: lockedPayment.order_id,
+        amount: Number(lockedPayment.amount),
+        currency: lockedPayment.currency,
+        status: lockedPayment.status,
+        provider: lockedPayment.provider,
+        capturedAmount: Number(lockedPayment.captured_amount),
+        refundedAmount: Number(lockedPayment.refunded_amount),
+        isDemo: true,
+        metadata: lockedPayment.metadata ?? { isDemo: true },
+        createdAt: new Date(lockedPayment.created_at),
+        updatedAt: new Date(lockedPayment.updated_at),
+      });
+
+      const attempt = PaymentAttempt.reconstitute({
+        id: lockedAttempt.id,
+        paymentId: lockedAttempt.payment_id,
+        storeId: lockedAttempt.store_id,
+        attemptNumber: lockedAttempt.attempt_number,
+        provider: lockedAttempt.provider,
+        providerOrderId: lockedAttempt.provider_order_id,
+        providerPaymentId: lockedAttempt.provider_payment_id,
+        providerSignature: lockedAttempt.provider_signature,
+        amount: Number(lockedAttempt.amount),
+        currency: lockedAttempt.currency,
+        status: lockedAttempt.status,
+        failureCode: lockedAttempt.failure_code,
+        failureMessage: lockedAttempt.failure_message,
+        idempotencyKey: lockedAttempt.idempotency_key,
+        isDemo: true,
+        metadata: lockedAttempt.metadata ?? { isDemo: true },
+        createdAt: new Date(lockedAttempt.created_at),
+        updatedAt: new Date(lockedAttempt.updated_at),
+      });
+
+      const simMetadata = {
+        isDemo: true,
+        simulated: true,
+        demoScenario: input.scenario,
+        simulatedAt,
+      };
+
+      if (!payment.isCaptured() && payment.status !== "REFUNDED") {
+        if (input.scenario === "SUCCESS") {
+          payment.markCaptured(simulated.result.amount);
+          attempt.markCaptured(simulated.providerPaymentId, simulated.signature);
+        } else if (input.scenario === "CANCEL") {
+          payment.markCancelled();
+          attempt.markCancelled();
+        } else {
+          payment.markFailed();
+          attempt.markFailed(
+            simulated.result.errorCode ?? "DEMO_PAYMENT_FAILED",
+            simulated.result.errorMessage ?? "Simulated payment failure in Demo Payment mode.",
+          );
+        }
+      }
+
+      const updatedPaymentRow = await this.paymentRepo.updateStatus(
+        tx,
+        input.storeId,
+        payment.id,
+        payment.status,
+        {
+          capturedAmount: payment.capturedAmount,
+          isDemo: true,
+          metadata: simMetadata,
+        },
+      );
+
+      const updatedAttemptRow = await this.attemptRepo.updateStatus(
+        tx,
+        input.storeId,
+        attempt.id,
+        attempt.status,
+        {
+          providerPaymentId: attempt.providerPaymentId ?? simulated.providerPaymentId,
+          providerSignature: attempt.providerSignature ?? simulated.signature,
+          failureCode:
+            input.scenario === "CANCEL"
+              ? "DEMO_PAYMENT_CANCELLED"
+              : attempt.failureCode,
+          failureMessage:
+            input.scenario === "CANCEL"
+              ? "Simulated payment was cancelled before capture."
+              : attempt.failureMessage,
+          metadata: simMetadata,
+        },
+      );
+
+      return {
+        payment: toPaymentDTO(updatedPaymentRow ?? lockedPayment),
+        attempt: toPaymentAttemptDTO(updatedAttemptRow ?? lockedAttempt),
+      };
+    });
+
+    if (result.payment.status === "CAPTURED") {
+      await this.orderIntegration.finalizeCapturedPurchase(clientOrDb, {
+        storeId: input.storeId,
+        paymentId: input.paymentId,
+      });
+    }
+
+    return result;
+  }
+
   async reconcilePaymentWithGateway(
     clientOrDb: Database | DatabaseClient,
     storeId: string,
@@ -550,6 +921,15 @@ export class ProviderPaymentService {
         payment: toPaymentDTO(paymentRow),
         attempt: toPaymentAttemptDTO(latestAttempt),
         order,
+      };
+    }
+
+    // Demo payments are never reconciled against external Razorpay APIs.
+    if (paymentRow.is_demo || paymentRow.provider.trim().toUpperCase() === "DEMO") {
+      return {
+        reconciled: false,
+        payment: toPaymentDTO(paymentRow),
+        attempt: toPaymentAttemptDTO(latestAttempt),
       };
     }
 

@@ -71,6 +71,8 @@ export interface PaymentProps {
   provider: string;
   capturedAmount: number;
   refundedAmount: number;
+  isDemo?: boolean;
+  metadata?: Record<string, unknown>;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -86,6 +88,8 @@ export class Payment {
   private readonly _provider: string;
   private _capturedAmount: number;
   private _refundedAmount: number;
+  private readonly _isDemo: boolean;
+  private readonly _metadata: Record<string, unknown>;
   private readonly _createdAt: Date;
   private _updatedAt: Date;
 
@@ -110,6 +114,8 @@ export class Payment {
       throw new RefundExceedsCapturedAmountError();
     }
     this._refundedAmount = ref;
+    this._isDemo = Boolean(props.isDemo || props.provider.trim().toUpperCase() === "DEMO");
+    this._metadata = props.metadata ?? (this._isDemo ? { isDemo: true } : {});
 
     this._createdAt = props.createdAt;
     this._updatedAt = props.updatedAt;
@@ -123,8 +129,12 @@ export class Payment {
     amount: number;
     currency: string;
     provider?: string;
+    isDemo?: boolean;
+    metadata?: Record<string, unknown>;
   }): Payment {
     const now = new Date();
+    const provider = props.provider ?? "razorpay";
+    const isDemo = Boolean(props.isDemo || provider.trim().toUpperCase() === "DEMO");
     return new Payment({
       id: props.id ?? generateUuidV7(),
       storeId: props.storeId,
@@ -133,9 +143,11 @@ export class Payment {
       amount: props.amount,
       currency: props.currency,
       status: "CREATED",
-      provider: props.provider ?? "razorpay",
+      provider,
       capturedAmount: 0,
       refundedAmount: 0,
+      isDemo,
+      metadata: props.metadata ?? (isDemo ? { isDemo: true } : {}),
       createdAt: now,
       updatedAt: now,
     });
@@ -183,6 +195,14 @@ export class Payment {
 
   get refundedAmount(): number {
     return this._refundedAmount;
+  }
+
+  get isDemo(): boolean {
+    return this._isDemo;
+  }
+
+  get metadata(): Record<string, unknown> {
+    return this._metadata;
   }
 
   get createdAt(): Date {

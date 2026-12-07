@@ -53,6 +53,8 @@ export interface ProviderRefundResult {
 
 export interface PaymentProvider {
   readonly name: string;
+  readonly isDemo?: boolean;
+  getClientKey?(): string;
   createOrder(input: CreateProviderOrderInput): Promise<ProviderOrderResult>;
   getPayment(providerPaymentId: string): Promise<ProviderPaymentResult>;
   verifyPaymentSignature(input: VerifySignatureInput): boolean;

@@ -1,3 +1,12 @@
+export interface DemoSessionDTO {
+  providerOrderId: string;
+  demoToken: string;
+  amount: number;
+  currency: string;
+  paymentId: string;
+  attemptId: string;
+}
+
 export interface RazorpayOrderDTO {
   providerOrderId: string;
   amount: number;
@@ -5,6 +14,9 @@ export interface RazorpayOrderDTO {
   razorpayKeyId: string;
   paymentId: string;
   attemptId: string;
+  provider?: string;
+  isDemo?: boolean;
+  demoSession?: DemoSessionDTO;
   alreadyCaptured?: boolean;
   orderId?: string;
 }

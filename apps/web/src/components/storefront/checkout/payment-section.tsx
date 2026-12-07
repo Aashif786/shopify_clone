@@ -5,11 +5,17 @@ import type { StorefrontCheckoutDTO } from "../../../lib/storefront-checkout-hel
 import { formatStorePrice } from "../products/product-card";
 import { apiClient } from "../../../lib/api-client";
 import { Alert, Spinner } from "@calcart/ui";
-import { Lock, ShieldCheck, CreditCard, Banknote, CheckCircle2, Truck } from "lucide-react";
+import { Lock, ShieldCheck, CreditCard, Banknote, CheckCircle2, Truck, FlaskConical } from "lucide-react";
+import {
+  DemoPaymentPanel,
+  type DemoPaymentScenario,
+  type DemoPaymentSessionDTO,
+} from "./demo-payment-panel";
 
 export interface PaymentSectionProps {
   checkout: StorefrontCheckoutDTO;
   guestToken?: string | null;
+  demoPaymentEnabled?: boolean;
   storeSlug: string;
   storeName: string;
   onPaymentVerified: (orderId: string, orderNumber: string) => void;
@@ -18,6 +24,7 @@ export interface PaymentSectionProps {
 
 interface InitPaymentResponse {
   alreadyCompleted?: boolean;
+  demoPaymentEnabled?: boolean;
   order?: {
     id: string;
     orderNumber: string;
@@ -26,6 +33,7 @@ interface InitPaymentResponse {
   } | null;
   payment?: { id: string; amount: number; currency: string; status: string };
   attempt?: { id: string; status: string };
+  demoSession?: DemoPaymentSessionDTO;
   razorpayOrder?: {
     providerOrderId: string;
     amount: number;
@@ -39,6 +47,9 @@ interface InitPaymentResponse {
 
 interface VerifyPaymentResponse {
   verified: boolean;
+  isDemo?: boolean;
+  outcome?: string;
+  failureReason?: string | null;
   paymentStatus: string;
   order: {
     id: string;
@@ -51,6 +62,7 @@ interface VerifyPaymentResponse {
 interface PaymentStatusResponse {
   status: string;
   canRetry: boolean;
+  demoPaymentEnabled?: boolean;
   order: {
     id: string;
     orderNumber: string;
@@ -91,18 +103,39 @@ function loadRazorpayCheckoutScript(): Promise<boolean> {
 export function PaymentSection({
   checkout,
   guestToken,
+  demoPaymentEnabled,
   storeSlug,
   storeName,
   onPaymentVerified,
   onBack,
 }: PaymentSectionProps) {
-  const [selectedMethod, setSelectedMethod] = useState<"RAZORPAY" | "COD">("RAZORPAY");
+  const initialDemoFlag = Boolean(
+    demoPaymentEnabled ??
+      (checkout as unknown as { demoPaymentEnabled?: boolean }).demoPaymentEnabled,
+  );
+  const [isDemoEnabled, setIsDemoEnabled] = useState<boolean>(initialDemoFlag);
+  const [selectedMethod, setSelectedMethod] = useState<"RAZORPAY" | "COD" | "DEMO">("RAZORPAY");
+  const [demoSession, setDemoSession] = useState<DemoPaymentSessionDTO | null>(null);
+  const [activeDemoScenario, setActiveDemoScenario] = useState<DemoPaymentScenario | null>(null);
+
+  useEffect(() => {
+    const nextDemo = Boolean(
+      demoPaymentEnabled ??
+        (checkout as unknown as { demoPaymentEnabled?: boolean }).demoPaymentEnabled,
+    );
+    if (nextDemo) {
+      setIsDemoEnabled(true);
+    }
+  }, [checkout, demoPaymentEnabled]);
 
   useEffect(() => {
     if (checkout.isCodAvailable === false && selectedMethod === "COD") {
       setSelectedMethod("RAZORPAY");
     }
-  }, [checkout.isCodAvailable, selectedMethod]);
+    if (!isDemoEnabled && selectedMethod === "DEMO") {
+      setSelectedMethod("RAZORPAY");
+    }
+  }, [checkout.isCodAvailable, isDemoEnabled, selectedMethod]);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -159,6 +192,10 @@ export function PaymentSection({
         );
 
         if (!isMountedRef.current) return;
+
+        if (typeof statusRes.demoPaymentEnabled === "boolean") {
+          setIsDemoEnabled(statusRes.demoPaymentEnabled);
+        }
 
         if (statusRes.status === "CAPTURED" && statusRes.order) {
           notifyPaymentVerified(statusRes.order.id, statusRes.order.orderNumber);
@@ -220,6 +257,10 @@ export function PaymentSection({
 
         if (!isMountedRef.current) return;
 
+        if (typeof statusRes.demoPaymentEnabled === "boolean") {
+          setIsDemoEnabled(statusRes.demoPaymentEnabled);
+        }
+
         if (statusRes.status === "CAPTURED" && statusRes.order) {
           notifyPaymentVerified(statusRes.order.id, statusRes.order.orderNumber);
         } else if (statusRes.status === "REQUIRES_RECONCILIATION" || statusRes.status === "PENDING") {
@@ -244,12 +285,15 @@ export function PaymentSection({
     setError(null);
 
     const isCod = checkout.total > 0 && selectedMethod === "COD";
+    const isDemo = checkout.total > 0 && selectedMethod === "DEMO";
     setStatusMessage(
       isCod
         ? "Placing your Cash on Delivery order..."
-        : checkout.total === 0
-        ? "Confirming order..."
-        : "Initializing secure payment session..."
+        : isDemo
+          ? "Starting Demo Payment session..."
+          : checkout.total === 0
+            ? "Confirming order..."
+            : "Initializing secure payment session...",
     );
 
     try {
@@ -267,7 +311,7 @@ export function PaymentSection({
       // 1. Initialize payment session or complete COD on server
       const initRes = await apiClient.post<InitPaymentResponse>(
         `/api/v1/storefront/${encodeURIComponent(storeSlug)}/checkout/${encodeURIComponent(checkout.id)}/payment`,
-        { method: isCod ? "COD" : "RAZORPAY" },
+        { method: isCod ? "COD" : isDemo ? "DEMO" : "RAZORPAY" },
         { headers: payHeaders, timeoutMs: 20000 },
       );
 
@@ -284,6 +328,16 @@ export function PaymentSection({
 
       if (isCod) {
         throw new Error("Unable to place Cash on Delivery order. Please try again.");
+      }
+
+      if (isDemo) {
+        if (!initRes.demoSession) {
+          throw new Error("Unable to initialize Demo Payment session. Please try again.");
+        }
+        setDemoSession(initRes.demoSession);
+        setIsProcessing(false);
+        setStatusMessage(null);
+        return;
       }
 
       const { razorpayOrder } = initRes;
@@ -416,6 +470,64 @@ export function PaymentSection({
     }
   };
 
+  const handleDemoSimulate = async (scenario: DemoPaymentScenario) => {
+    if (!demoSession || isProcessing) return;
+    setIsProcessing(true);
+    setActiveDemoScenario(scenario);
+    setError(null);
+    setStatusMessage("Processing simulated demo payment outcome...");
+
+    try {
+      const verifyHeaders: Record<string, string> = {};
+      const token =
+        guestToken ||
+        (checkout as unknown as { guestToken?: string }).guestToken ||
+        (typeof window !== "undefined"
+          ? localStorage.getItem(`sc_${storeSlug}_guest_token`)
+          : null);
+      if (token) {
+        verifyHeaders["x-guest-token"] = token;
+      }
+
+      const verifyRes = await apiClient.post<VerifyPaymentResponse>(
+        `/api/v1/storefront/${encodeURIComponent(storeSlug)}/checkout/${encodeURIComponent(checkout.id)}/payment/verify`,
+        {
+          method: "DEMO",
+          paymentId: demoSession.paymentId,
+          attemptId: demoSession.attemptId,
+          demoOrderId: demoSession.providerOrderId,
+          demoToken: demoSession.sessionToken,
+          sessionToken: demoSession.sessionToken,
+          scenario,
+        },
+        { headers: verifyHeaders, timeoutMs: 15000 },
+      );
+
+      setDemoSession(null);
+
+      if (verifyRes.verified && verifyRes.order) {
+        notifyPaymentVerified(verifyRes.order.id, verifyRes.order.orderNumber);
+        return;
+      }
+
+      setIsProcessing(false);
+      setStatusMessage(null);
+      setError(
+        verifyRes.failureReason ||
+          (scenario === "CANCEL"
+            ? "Demo payment was cancelled. You can choose another payment method or retry."
+            : "Simulated payment failed. You can safely retry or pick another method."),
+      );
+    } catch (err: unknown) {
+      setIsProcessing(false);
+      setStatusMessage(null);
+      const msg = err instanceof Error ? err.message : "Failed to verify Demo Payment outcome";
+      setError(msg);
+    } finally {
+      setActiveDemoScenario(null);
+    }
+  };
+
   return (
     <div className="checkout-form payment-section card rounded-[var(--ds-radius-card,0)] border border-[color:var(--at-hairline)] bg-transparent p-6 sm:p-8 space-y-6" data-testid="payment-section">
       <div className="checkout-form-header space-y-1">
@@ -516,6 +628,58 @@ export function PaymentSection({
             </div>
           </div>
 
+          {/* Option 1b: Demo Payment (Non-Production Server-Enabled Only) */}
+          {isDemoEnabled && (
+            <div
+              role="radio"
+              aria-checked={selectedMethod === "DEMO"}
+              tabIndex={0}
+              onClick={() => !isProcessing && setSelectedMethod("DEMO")}
+              onKeyDown={(e) => {
+                if ((e.key === "Enter" || e.key === " ") && !isProcessing) {
+                  e.preventDefault();
+                  setSelectedMethod("DEMO");
+                }
+              }}
+              className={`group relative p-4 rounded-[var(--ds-radius-card,0)] border transition-all cursor-pointer select-none ${
+                selectedMethod === "DEMO"
+                  ? "border-amber-500 bg-amber-500/5 ring-1 ring-amber-500/20"
+                  : "border-[color:var(--at-hairline)] bg-background/40 hover:border-amber-500/40 hover:bg-background/80"
+              }`}
+              data-testid="payment-method-demo"
+            >
+              <div className="flex flex-col items-start gap-3 sm:flex-row sm:justify-between">
+                <div className="flex min-w-0 items-start gap-3">
+                  <div className="pt-0.5">
+                    <div
+                      className={`w-5 h-5 rounded-full border flex items-center justify-center transition-colors ${
+                        selectedMethod === "DEMO"
+                          ? "border-amber-600 bg-amber-600 text-white"
+                          : "border-muted-foreground/40 bg-background"
+                      }`}
+                    >
+                      {selectedMethod === "DEMO" && (
+                        <div className="w-2 h-2 rounded-full bg-white" />
+                      )}
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <FlaskConical className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                      <span className="font-bold text-sm text-foreground">Demo Payment (Test Mode)</span>
+                    </div>
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      Simulate payment success, failure, or cancellation without external credentials or real charges.
+                    </p>
+                  </div>
+                </div>
+                <span className="ml-8 shrink-0 sm:ml-0 badge badge--warning badge--sm inline-flex items-center gap-1 px-2.5 py-0.5 rounded-[var(--ds-radius-badge,9999px)] text-[11px] font-semibold bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/25">
+                  Simulated
+                </span>
+              </div>
+            </div>
+          )}
+
           {/* Option 2: Cash on Delivery (COD) */}
           {checkout.isCodAvailable !== false ? (
             <div
@@ -578,6 +742,19 @@ export function PaymentSection({
         </div>
       )}
 
+      {demoSession && (
+        <DemoPaymentPanel
+          session={demoSession}
+          isSubmitting={isProcessing}
+          activeScenario={activeDemoScenario}
+          onSimulateOutcome={handleDemoSimulate}
+          onDismiss={() => {
+            setDemoSession(null);
+            setError(null);
+          }}
+        />
+      )}
+
       {/* Amount Due Review */}
       <div className="payment-amount-review flex items-baseline justify-between py-4 border-y border-[color:var(--at-hairline)]">
         <div>
@@ -585,52 +762,62 @@ export function PaymentSection({
           {checkout.total > 0 && selectedMethod === "COD" && (
             <span className="text-[11px] text-muted-foreground">Payable upon delivery at doorstep</span>
           )}
+          {checkout.total > 0 && selectedMethod === "DEMO" && (
+            <span className="text-[11px] text-amber-700 dark:text-amber-400">Simulated demo transaction — no real charge</span>
+          )}
         </div>
         <span className="font-extrabold text-2xl tracking-tight text-foreground" data-testid="payment-total-amount">
           {formatStorePrice(checkout.total, checkout.currency)}
         </span>
       </div>
 
-      <div className="checkout-actions-row flex items-center justify-between pt-4 border-t border-[color:var(--at-hairline)]">
-        <button
-          type="button"
-          className="btn btn-outline btn-sm checkout-back-btn rounded-[var(--ds-radius-btn,0)] px-4 py-2 text-xs font-semibold text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5"
-          onClick={onBack}
-          disabled={isProcessing}
-          data-testid="back-to-delivery-btn"
-        >
-          <span>← Return to Delivery</span>
-        </button>
-        <button
-          type="button"
-          className="checkout-submit-btn ds-btn ds-btn-primary"
-          onClick={handlePay}
-          disabled={isProcessing}
-          data-testid="pay-now-button"
-        >
-          {isProcessing ? (
-            <>
-              <Spinner size="sm" />
-              <span>Processing...</span>
-            </>
-          ) : checkout.total === 0 ? (
-            <>
-              <CheckCircle2 size={16} />
-              <span>Complete Order</span>
-            </>
-          ) : selectedMethod === "COD" ? (
-            <>
-              <Truck size={16} />
-              <span>Place Cash on Delivery Order</span>
-            </>
-          ) : (
-            <>
-              <Lock size={15} />
-              <span>Pay {formatStorePrice(checkout.total, checkout.currency)}</span>
-            </>
-          )}
-        </button>
-      </div>
+      {!demoSession && (
+        <div className="checkout-actions-row flex items-center justify-between pt-4 border-t border-[color:var(--at-hairline)]">
+          <button
+            type="button"
+            className="btn btn-outline btn-sm checkout-back-btn rounded-[var(--ds-radius-btn,0)] px-4 py-2 text-xs font-semibold text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5"
+            onClick={onBack}
+            disabled={isProcessing}
+            data-testid="back-to-delivery-btn"
+          >
+            <span>← Return to Delivery</span>
+          </button>
+          <button
+            type="button"
+            className="checkout-submit-btn ds-btn ds-btn-primary"
+            onClick={handlePay}
+            disabled={isProcessing}
+            data-testid="pay-now-button"
+          >
+            {isProcessing ? (
+              <>
+                <Spinner size="sm" />
+                <span>Processing...</span>
+              </>
+            ) : checkout.total === 0 ? (
+              <>
+                <CheckCircle2 size={16} />
+                <span>Complete Order</span>
+              </>
+            ) : selectedMethod === "COD" ? (
+              <>
+                <Truck size={16} />
+                <span>Place Cash on Delivery Order</span>
+              </>
+            ) : selectedMethod === "DEMO" ? (
+              <>
+                <FlaskConical size={15} />
+                <span>Start Demo Payment ({formatStorePrice(checkout.total, checkout.currency)})</span>
+              </>
+            ) : (
+              <>
+                <Lock size={15} />
+                <span>Pay {formatStorePrice(checkout.total, checkout.currency)}</span>
+              </>
+            )}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

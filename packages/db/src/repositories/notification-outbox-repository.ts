@@ -62,6 +62,50 @@ export class NotificationOutboxRepository {
     return res.rows[0] ?? null;
   }
 
+  async createForOrganization(
+    client: DatabaseClient,
+    input: {
+      id?: string;
+      organizationId: string;
+      notificationType: NotificationOutboxRow["notification_type"];
+      recipientEmail?: string | null;
+      referenceType: string;
+      referenceId: string;
+      idempotencyKey: string;
+      payload: Record<string, unknown>;
+      maxAttempts?: number;
+      nextRetryAt?: Date;
+    },
+  ): Promise<NotificationOutboxRow | null> {
+    const id = input.id ?? generateUuidV7();
+    const maxAttempts = input.maxAttempts ?? 5;
+    const nextRetryAt = input.nextRetryAt ?? new Date();
+
+    const res = await client.query<NotificationOutboxRow>(
+      `INSERT INTO notification_outbox (
+         id, store_id, organization_id, notification_type, recipient_email,
+         reference_type, reference_id, idempotency_key, payload,
+         status, attempts, max_attempts, next_retry_at, created_at, updated_at
+       ) VALUES ($1, NULL, $2, $3, $4, $5, $6, $7, $8, 'PENDING', 0, $9, $10, NOW(), NOW())
+       ON CONFLICT (organization_id, idempotency_key) WHERE store_id IS NULL DO NOTHING
+       RETURNING *`,
+      [
+        id,
+        input.organizationId,
+        input.notificationType,
+        input.recipientEmail ?? null,
+        input.referenceType,
+        input.referenceId,
+        input.idempotencyKey,
+        JSON.stringify(input.payload),
+        maxAttempts,
+        nextRetryAt,
+      ],
+    );
+
+    return res.rows[0] ?? null;
+  }
+
   async findById(
     client: DatabaseClient,
     id: string,

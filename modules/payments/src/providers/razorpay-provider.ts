@@ -18,9 +18,14 @@ export interface RazorpayProviderConfig {
 
 export class RazorpayPaymentProvider implements PaymentProvider {
   readonly name = "razorpay";
+  readonly isDemo = false;
   readonly keyId: string;
   private readonly keySecret: string;
   private readonly client: RazorpayClient;
+
+  getClientKey(): string {
+    return this.keyId;
+  }
 
   constructor(config: RazorpayProviderConfig) {
     if (!config.keyId || !config.keyId.trim()) {

@@ -1,4 +1,5 @@
 import type { GstCalculation, GstLineResult, SupplyType } from "../domain/gst-calculation.js";
+import type { TaxDocumentType } from "../domain/invoice-number.js";
 
 export interface TaxSettingsDTO {
   storeId: string;
@@ -183,6 +184,9 @@ export interface TaxInvoiceDTO {
   storeId: string;
   orderId: string;
   invoiceNumber: string;
+  documentType: TaxDocumentType;
+  isDemo: boolean;
+  metadata: Record<string, unknown>;
   financialYear: string;
   issuedAt: string;
   currency: string;
@@ -204,15 +208,38 @@ export interface TaxInvoiceDTO {
   lines: TaxInvoiceLineDTO[];
 }
 
+export interface IssueInvoiceLineInput {
+  orderItemId?: string | null;
+  variantId?: string | null;
+  description: string;
+  hsnCode?: string | null;
+  quantity: number;
+  unitPrice: number;
+  discount?: number;
+  taxAmount?: number;
+  lineTotal: number;
+}
+
 export interface IssueInvoiceInput {
   storeId: string;
   orderId: string;
-  checkoutId: string;
+  checkoutId: string | null;
   orderNumber: string;
   currency: string;
+  subtotal?: number;
+  discountTotal?: number;
+  taxTotal?: number;
   shippingTotal: number;
   grandTotal: number;
   pricesIncludeTax?: boolean;
+  isDemo?: boolean;
+  paymentProvider?: string | null;
+  paidAmount?: number;
+  storedValueRedeemed?: number;
+  giftCardRedeemed?: number;
+  storeCreditRedeemed?: number;
+  /** Optional explicit order lines when issuing a commercial receipt without a GST snapshot. */
+  lines?: IssueInvoiceLineInput[];
   /** Order line ids by checkout line key, so invoice lines can link back. */
   orderItemIdsByLineId?: Record<string, string>;
   buyer: InvoiceParty;

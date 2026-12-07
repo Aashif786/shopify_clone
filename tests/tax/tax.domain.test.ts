@@ -7,6 +7,7 @@ import {
   determineSupply,
   financialYearCode,
   financialYearLabel,
+  formatDocumentNumber,
   formatGstRate,
   formatInvoiceNumber,
   gstStateName,
@@ -471,6 +472,9 @@ describe("Tax domain: invoice rendering", () => {
       storeId: "store-1",
       orderId: "order-1",
       invoiceNumber: "INV/2627/000001",
+      documentType: "TAX_INVOICE",
+      isDemo: false,
+      metadata: {},
       financialYear: "2627",
       issuedAt: "2026-11-05T06:30:00.000Z",
       currency: "INR",
@@ -611,5 +615,57 @@ describe("Tax domain: invoice rendering", () => {
   it("omits the amount in words for a non-INR invoice", () => {
     const html = renderTaxInvoiceHtml(invoice({ currency: "USD" }));
     expect(html).not.toContain("Amount in words");
+  });
+
+  it("formats isolated document numbers within the 16-character Rule 46 ceiling", () => {
+    expect(formatDocumentNumber("2627", 1, "COMMERCIAL_RECEIPT")).toBe("REC/2627/000001");
+    expect(formatDocumentNumber("2627", 42, "DEMO_TAX_INVOICE")).toBe("DINV/2627/000042");
+    expect(formatDocumentNumber("2627", 7, "DEMO_RECEIPT")).toBe("DREC/2627/000007");
+    expect(formatDocumentNumber("2627", 999_999, "DEMO_TAX_INVOICE")).toBe("DINV/2627/999999");
+    expect(() => formatDocumentNumber("2627", 1_000_000, "DEMO_TAX_INVOICE")).toThrow(
+      InvoiceNumberExhaustedError,
+    );
+  });
+
+  it("extracts tax-inclusive shipping GST while maintaining CGST === SGST and exact minor-unit sum", () => {
+    const calc = calculateGst({
+      sellerStateCode: "27",
+      destination: { country: "India", state: "Maharashtra" },
+      lines: [line({ unitPrice: 10_000, quantity: 1, rateBps: 1800 })],
+      discountTotal: 0,
+      shippingAmount: 1_000,
+      pricesIncludeTax: true,
+    });
+    expect(calc.cgstTotal).toBe(calc.sgstTotal);
+    expect(calc.taxableTotal + calc.taxTotal).toBe(11_000);
+    const shippingLine = calc.lines.find((l) => l.lineId === "__shipping__")!;
+    expect(shippingLine.grossAmount).toBe(1_000);
+    expect(shippingLine.cgst).toBe(shippingLine.sgst);
+    expect(shippingLine.taxableValue + shippingLine.taxAmount).toBe(1_000);
+  });
+
+  it("renders commercial receipts without GST columns and watermarks demo invoices", () => {
+    const receiptHtml = renderTaxInvoiceHtml(
+      invoice({
+        invoiceNumber: "REC/2627/000001",
+        documentType: "COMMERCIAL_RECEIPT",
+        cgstTotal: 0,
+        sgstTotal: 0,
+        taxTotal: 0,
+        grandTotal: 10_000,
+      }),
+    );
+    expect(receiptHtml).toContain("COMMERCIAL RECEIPT");
+    expect(receiptHtml).toContain("REC/2627/000001");
+    expect(receiptHtml).not.toContain("<strong>GSTIN:</strong>");
+
+    const demoHtml = renderTaxInvoiceHtml(
+      invoice({
+        invoiceNumber: "DINV/2627/000001",
+        isDemo: true,
+      }),
+    );
+    expect(demoHtml).toContain("SIMULATED / DEMO PAYMENT");
+    expect(demoHtml).toContain("DINV/2627/000001");
   });
 });

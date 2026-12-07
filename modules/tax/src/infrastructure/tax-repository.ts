@@ -1,5 +1,6 @@
 import type { Database, DatabaseClient } from "@calcart/db";
 import type { SupplyType } from "../domain/gst-calculation.js";
+import type { TaxDocumentSeries, TaxDocumentType } from "../domain/invoice-number.js";
 import type {
   InvoiceParty,
   SnapshotLine,
@@ -76,6 +77,9 @@ export interface TaxInvoiceRow {
   store_id: string;
   order_id: string;
   invoice_number: string;
+  document_type: TaxDocumentType;
+  is_demo: boolean;
+  metadata: Record<string, unknown>;
   financial_year: string;
   sequence_number: number;
   issued_at: Date;
@@ -157,6 +161,9 @@ export interface InsertInvoiceData {
   storeId: string;
   orderId: string;
   invoiceNumber: string;
+  documentType?: TaxDocumentType;
+  isDemo?: boolean;
+  metadata?: Record<string, unknown>;
   financialYear: string;
   sequenceNumber: number;
   issuedAt: Date;
@@ -578,19 +585,124 @@ export class TaxRepository {
     return Number(res.rows[0]!.last_number);
   }
 
+  async nextDocumentSequence(
+    client: Client,
+    storeId: string,
+    financialYear: string,
+    series: Exclude<TaxDocumentSeries, "TAX_INVOICE">,
+  ): Promise<number> {
+    const res = await client.query<{ last_number: number }>(
+      `INSERT INTO tax_document_sequences (store_id, financial_year, series, last_number)
+       VALUES ($1, $2, $3, 1)
+       ON CONFLICT (store_id, financial_year, series) DO UPDATE
+         SET last_number = tax_document_sequences.last_number + 1,
+             updated_at = NOW()
+       RETURNING last_number`,
+      [storeId, financialYear, series],
+    );
+    return Number(res.rows[0]!.last_number);
+  }
+
+  async findStoreName(
+    client: Client,
+    storeId: string,
+  ): Promise<string | null> {
+    try {
+      const res = await client.query<{ name: string }>(
+        `SELECT name FROM stores WHERE id = $1 LIMIT 1`,
+        [storeId],
+      );
+      return res.rows[0]?.name ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  async findOrderForInvoice(
+    client: Client,
+    storeId: string,
+    orderId: string,
+  ): Promise<{
+    id: string;
+    subtotal: Money;
+    discount_total: Money;
+    shipping_total: Money;
+    tax_total: Money;
+    grand_total: Money;
+    currency: string;
+  } | null> {
+    const res = await client.query<{
+      id: string;
+      subtotal: Money;
+      discount_total: Money;
+      shipping_total: Money;
+      tax_total: Money;
+      grand_total: Money;
+      currency: string;
+    }>(
+      `SELECT id, subtotal, discount_total, shipping_total, tax_total, grand_total, currency
+       FROM orders
+       WHERE id = $1 AND store_id = $2
+       LIMIT 1`,
+      [orderId, storeId],
+    );
+    return res.rows[0] ?? null;
+  }
+
+  async findOrderItemsForInvoice(
+    client: Client,
+    storeId: string,
+    orderId: string,
+  ): Promise<
+    Array<{
+      id: string;
+      variant_id: string | null;
+      product_name_snapshot: string;
+      variant_name_snapshot: string;
+      quantity: number;
+      unit_price: Money;
+      discount_amount: Money;
+      tax_amount: Money;
+      line_total: Money;
+    }>
+  > {
+    const res = await client.query<{
+      id: string;
+      variant_id: string | null;
+      product_name_snapshot: string;
+      variant_name_snapshot: string;
+      quantity: number;
+      unit_price: Money;
+      discount_amount: Money;
+      tax_amount: Money;
+      line_total: Money;
+    }>(
+      `SELECT id, variant_id, product_name_snapshot, variant_name_snapshot,
+              quantity, unit_price, discount_amount, tax_amount, line_total
+       FROM order_items
+       WHERE order_id = $1 AND store_id = $2
+       ORDER BY created_at ASC, id ASC`,
+      [orderId, storeId],
+    );
+    return res.rows;
+  }
+
   async insertInvoice(
     client: Client,
     data: InsertInvoiceData,
   ): Promise<TaxInvoiceRow> {
     const res = await client.query<TaxInvoiceRow>(
       `INSERT INTO tax_invoices (
-         id, store_id, order_id, invoice_number, financial_year, sequence_number,
+         id, store_id, order_id, invoice_number, document_type, is_demo, metadata,
+         financial_year, sequence_number,
          issued_at, currency, supply_type, prices_include_tax, place_of_supply_code, place_of_supply_name,
          seller, buyer, subtotal, discount_total, taxable_total, cgst_total, sgst_total,
          igst_total, tax_total, shipping_total, grand_total
        ) VALUES (
-         $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14::jsonb,
-         $15, $16, $17, $18, $19, $20, $21, $22, $23
+         $1, $2, $3, $4, $5, $6, $7::jsonb,
+         $8, $9,
+         $10, $11, $12, $13, $14, $15, $16::jsonb, $17::jsonb,
+         $18, $19, $20, $21, $22, $23, $24, $25, $26
        )
        RETURNING *`,
       [
@@ -598,6 +710,9 @@ export class TaxRepository {
         data.storeId,
         data.orderId,
         data.invoiceNumber,
+        data.documentType ?? "TAX_INVOICE",
+        data.isDemo ?? false,
+        JSON.stringify(data.metadata ?? {}),
         data.financialYear,
         data.sequenceNumber,
         data.issuedAt,
@@ -677,6 +792,55 @@ export class TaxRepository {
        WHERE store_id = $1 AND invoice_id = $2
        ORDER BY line_number ASC`,
       [storeId, invoiceId],
+    );
+    return res.rows;
+  }
+
+  /**
+   * Returns only genuine GST tax invoices for filing/reporting exports.
+   * Non-GST commercial receipts and simulated/demo invoices are excluded.
+   */
+  async listGstFilingInvoices(
+    client: Client,
+    storeId: string,
+    options?: {
+      financialYear?: string;
+      from?: Date;
+      to?: Date;
+      limit?: number;
+      offset?: number;
+    },
+  ): Promise<TaxInvoiceRow[]> {
+    const conditions = [
+      "store_id = $1",
+      "document_type = 'TAX_INVOICE'",
+      "is_demo = FALSE",
+    ];
+    const params: unknown[] = [storeId];
+
+    if (options?.financialYear) {
+      params.push(options.financialYear);
+      conditions.push(`financial_year = $${params.length}`);
+    }
+    if (options?.from) {
+      params.push(options.from);
+      conditions.push(`issued_at >= $${params.length}`);
+    }
+    if (options?.to) {
+      params.push(options.to);
+      conditions.push(`issued_at <= $${params.length}`);
+    }
+
+    const limit = Math.min(Math.max(1, options?.limit ?? 100), 1000);
+    const offset = Math.max(0, options?.offset ?? 0);
+    params.push(limit, offset);
+
+    const res = await client.query<TaxInvoiceRow>(
+      `SELECT * FROM tax_invoices
+       WHERE ${conditions.join(" AND ")}
+       ORDER BY issued_at DESC, sequence_number DESC
+       LIMIT $${params.length - 1} OFFSET $${params.length}`,
+      params,
     );
     return res.rows;
   }

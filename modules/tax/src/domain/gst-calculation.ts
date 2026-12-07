@@ -199,14 +199,17 @@ export function calculateGst(input: CalculateGstInput): GstCalculation {
     let sgst = 0;
     let igst = 0;
 
-    if (pricesIncludeTax && line.rateBps > 0) {
+    if (pricesIncludeTax && line.rateBps > 0 && supplyType !== "EXPORT") {
       taxableValue = roundedDivide(netAmount * 10_000, 10_000 + line.rateBps);
       const taxAmount = netAmount - taxableValue;
 
       if (supplyType === "INTRA_STATE") {
         const half = roundedDivide(taxAmount, 2);
         cgst = half;
-        sgst = taxAmount - half;
+        sgst = half;
+        // Adjust taxableValue on odd minor-unit parity so CGST === SGST
+        // while keeping taxableValue + cgst + sgst === netAmount.
+        taxableValue = netAmount - cgst - sgst;
       } else if (supplyType === "INTER_STATE") {
         igst = taxAmount;
       }
@@ -250,21 +253,39 @@ export function calculateGst(input: CalculateGstInput): GstCalculation {
 
   if (shippingAmount > 0) {
     const shippingRateBps = lines.reduce((highest, line) => Math.max(highest, line.rateBps), 0);
+    let shippingTaxableValue = shippingAmount;
     let cgst = 0;
     let sgst = 0;
     let igst = 0;
-    if (supplyType === "INTRA_STATE") {
-      const half = roundedDivide(shippingAmount * shippingRateBps, 20_000);
-      cgst = half;
-      sgst = half;
-    } else if (supplyType === "INTER_STATE") {
-      igst = roundedDivide(shippingAmount * shippingRateBps, 10_000);
+
+    if (pricesIncludeTax && shippingRateBps > 0 && supplyType !== "EXPORT") {
+      shippingTaxableValue = roundedDivide(
+        shippingAmount * 10_000,
+        10_000 + shippingRateBps,
+      );
+      const shippingTax = shippingAmount - shippingTaxableValue;
+      if (supplyType === "INTRA_STATE") {
+        const half = roundedDivide(shippingTax, 2);
+        cgst = half;
+        sgst = half;
+        shippingTaxableValue = shippingAmount - cgst - sgst;
+      } else if (supplyType === "INTER_STATE") {
+        igst = shippingTax;
+      }
+    } else {
+      if (supplyType === "INTRA_STATE") {
+        const half = roundedDivide(shippingTaxableValue * shippingRateBps, 20_000);
+        cgst = half;
+        sgst = half;
+      } else if (supplyType === "INTER_STATE") {
+        igst = roundedDivide(shippingTaxableValue * shippingRateBps, 10_000);
+      }
     }
 
     cgstTotal += cgst;
     sgstTotal += sgst;
     igstTotal += igst;
-    taxableTotal += shippingAmount;
+    taxableTotal += shippingTaxableValue;
 
     results.push({
       lineId: SHIPPING_LINE_ID,
@@ -275,7 +296,7 @@ export function calculateGst(input: CalculateGstInput): GstCalculation {
       unitPrice: shippingAmount,
       grossAmount: shippingAmount,
       discountAmount: 0,
-      taxableValue: shippingAmount,
+      taxableValue: shippingTaxableValue,
       cgst,
       sgst,
       igst,

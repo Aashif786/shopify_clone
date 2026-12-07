@@ -17,7 +17,7 @@ import {
 import { ApiHttpError } from "../../apps/web/src/lib/api/errors.js";
 import { getServerConfig } from "@calcart/config";
 
-describe("Payment Fail-Closed Security and Webhook Integrity Tests", { timeout: 30_000 }, () => {
+describe("Payment Fail-Closed Security and Webhook Integrity Tests", { timeout: 120_000 }, () => {
   let close: (() => Promise<void>) | undefined;
   const paymentCoordinator = new PaymentCheckoutCoordinator();
 

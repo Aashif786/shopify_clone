@@ -26,6 +26,7 @@ import {
   RefundNotFoundError,
 } from "../domain/payment-errors.js";
 import type { PaymentProvider } from "../providers/payment-provider.js";
+import { DemoPaymentProvider } from "../providers/demo-provider.js";
 import { RazorpayTimeoutError } from "../providers/razorpay-types.js";
 import {
   toRefundDTO,
@@ -35,7 +36,10 @@ import {
   type OrderRefundSummaryDTO,
   type RefundDTO,
 } from "./dtos.js";
-import { isSimulatedRefundSuccessAllowed } from "./payment-environment.js";
+import {
+  isDemoPaymentEnabled,
+  isSimulatedRefundSuccessAllowed,
+} from "./payment-environment.js";
 import {
   computeRequestHash,
   runInTransaction,
@@ -220,17 +224,23 @@ export class RefundService {
         }
 
         // 7. Record provisional PENDING refund record
+        const isDemo = Boolean(
+          paymentRow.is_demo || payment.provider.trim().toUpperCase() === "DEMO",
+        );
         const refundId = generateUuidV7();
         const refundRow = await this.refundRepo.create(tx, {
           id: refundId,
           storeId: input.storeId,
           paymentId: input.paymentId,
           orderId: effectiveOrderId,
+          provider: payment.provider,
           amount: input.amount,
           currency: payment.currency,
           status: "PENDING",
           reason: input.reason ?? null,
           idempotencyKey: input.idempotencyKey,
+          isDemo,
+          metadata: isDemo ? { isDemo: true, simulated: true } : {},
         });
 
         const result = toRefundDTO(refundRow);
@@ -761,7 +771,14 @@ export class RefundService {
     }
 
     // 6. External provider dispatch
-    const provider = input.provider ?? this.defaultProvider;
+    const isDemoPayment = Boolean(
+      paymentRow.is_demo || paymentRow.provider.trim().toUpperCase() === "DEMO",
+    );
+    const provider = isDemoPayment
+      ? isDemoPaymentEnabled()
+        ? new DemoPaymentProvider()
+        : undefined
+      : (input.provider ?? this.defaultProvider);
 
     if (!provider || !provider.createRefund) {
       if (!isSimulatedRefundSuccessAllowed()) {

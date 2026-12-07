@@ -10,7 +10,8 @@ import {
   type RecoverWebhooksOptions,
   type WebhookRecoveryResult,
 } from "../webhooks/webhook-recovery.js";
-import { RazorpayPaymentProvider } from "../providers/razorpay-provider.js";
+import { isDemoPaymentEnabled } from "./payment-environment.js";
+import type { PaymentProvider } from "../providers/payment-provider.js";
 import { runInTransaction } from "./payment-service.js";
 
 export interface RecoverCapturedPaymentsResult {
@@ -42,7 +43,7 @@ export class PaymentRecoveryService {
     private readonly attemptRepo: PaymentAttemptRepository = new PaymentAttemptRepository(),
     private readonly orderIntegration: PaymentOrderIntegration = new PaymentOrderIntegration(),
     private readonly webhookRecovery: WebhookRecoveryService = new WebhookRecoveryService(),
-    private readonly provider?: RazorpayPaymentProvider,
+    private readonly provider?: PaymentProvider,
   ) {}
 
   /**
@@ -130,6 +131,17 @@ export class PaymentRecoveryService {
 
     for (const payment of ambiguousRows) {
       try {
+        const paymentProviderNormalized = payment.provider.trim().toUpperCase();
+        const configuredProviderNormalized = this.provider.name.trim().toUpperCase();
+        if (payment.is_demo || paymentProviderNormalized === "DEMO") {
+          if (!isDemoPaymentEnabled()) {
+            continue;
+          }
+        }
+        if (paymentProviderNormalized !== configuredProviderNormalized) {
+          continue;
+        }
+
         const attempts = await this.attemptRepo.findByPaymentId(
           clientOrDb,
           payment.store_id,
