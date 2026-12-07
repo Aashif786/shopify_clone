@@ -467,7 +467,7 @@ export function DeveloperSettingsView({ storeId }: DeveloperSettingsViewProps) {
                 <div className="space-y-1">
                   <p className="text-sm font-medium text-foreground">No API keys created yet</p>
                   <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                    Generate an API key to access the Cal Cart REST API programmatically.
+                    Generate an API key to access the CALCart REST API programmatically.
                   </p>
                 </div>
                 <Button size="sm" onClick={() => setIsCreatingKey(true)}>

@@ -28,7 +28,7 @@ export interface CalCartLogoProps {
 export function CalCartLogo({
   size = "md",
   showWordmark = true,
-  wordmark = "Cal Cart",
+  wordmark = "CALCart",
   subtitle,
   className = "",
   badgeClassName = "",

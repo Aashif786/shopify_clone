@@ -28,7 +28,7 @@ const stages = [
   {
     stage: "Beyond",
     title: "Commerce at any altitude",
-    desc: "From your initial ten orders to ten million in volume, Cal Cart remains the same unified platform without migrations or limits.",
+    desc: "From your initial ten orders to ten million in volume, CALCart remains the same unified platform without migrations or limits.",
     gradient: "from-tangerine-400 to-lime-400",
     accent: "#f97316",
   },

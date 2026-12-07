@@ -75,6 +75,6 @@ describe("Atelier storefront shell", () => {
     const html = render();
     expect(html).toContain('href="/stores/alpine/account/orders"');
     expect(html).toContain("Payments processed by Razorpay");
-    expect(html).toContain("Powered by Cal Cart");
+    expect(html).toContain("Powered by CALCart");
   });
 });

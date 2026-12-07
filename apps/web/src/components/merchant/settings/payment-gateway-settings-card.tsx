@@ -214,7 +214,7 @@ export function PaymentGatewaySettingsCard({
                 <span>Store-Wise Tenant Isolation Guarantee</span>
               </div>
               <p className="text-blue-800/80 dark:text-blue-300/80 leading-relaxed">
-                Cal Cart runs a multi-tenant payment architecture. Your credentials are fully isolated to this store.
+                CALCart runs a multi-tenant payment architecture. Your credentials are fully isolated to this store.
                 Transactions, checkout orders, and refunds for this store are routed directly into your own Razorpay merchant dashboard.
               </p>
               <div className="pt-1">

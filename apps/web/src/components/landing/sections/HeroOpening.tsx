@@ -80,7 +80,7 @@ export default function HeroOpening() {
           transition={{ delay: 1.2, duration: 1.8, ease: "easeOut" }}
           className="text-[16vw] font-display font-bold tracking-[-0.04em] text-[var(--text-primary)]/[0.03] select-none whitespace-nowrap dark:text-white/[0.035]"
         >
-          CAL CART
+          CALCart
         </motion.div>
       </div>
 
@@ -132,7 +132,7 @@ export default function HeroOpening() {
             transition={{ delay: 0.6, duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
             className="max-w-lg text-base sm:text-lg text-[var(--text-muted)] leading-[1.7] tracking-normal font-normal"
           >
-            Cal Cart gives ambitious brands the infrastructure to launch stunning storefronts and run seamless multi-tenant commerce operations without the complexity.
+            CALCart gives ambitious brands the infrastructure to launch stunning storefronts and run seamless multi-tenant commerce operations without the complexity.
           </motion.p>
 
           <motion.div

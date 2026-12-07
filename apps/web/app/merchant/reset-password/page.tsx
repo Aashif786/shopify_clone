@@ -93,7 +93,7 @@ function ResetPasswordForm() {
         </div>
 
         <p className="relative z-10 text-[11px] text-muted-foreground/60">
-          Cal Cart Merchant Console &mdash; Multi-tenant commerce platform
+          CALCart Merchant Console &mdash; Multi-tenant commerce platform
         </p>
       </div>
 

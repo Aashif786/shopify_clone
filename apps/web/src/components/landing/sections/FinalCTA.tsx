@@ -120,7 +120,7 @@ export default function FinalCTA() {
           transition={{ delay: 0.45, duration: 0.8 }}
           className="font-sans text-base sm:text-lg text-white/70 max-w-lg mx-auto mb-10 sm:mb-12 leading-[1.7] tracking-normal font-normal"
         >
-          Join the next generation of commerce merchants building high-conversion, effortless storefronts with Cal Cart.
+          Join the next generation of commerce merchants building high-conversion, effortless storefronts with CALCart.
         </motion.p>
 
         <motion.div

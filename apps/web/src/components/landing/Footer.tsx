@@ -52,7 +52,7 @@ export default function Footer() {
                 <span className="text-white font-bold text-sm font-display tracking-wider">C</span>
               </div>
               <span className="font-display font-bold text-lg text-white tracking-[-0.03em]">
-                Cal Cart
+                CALCart
               </span>
             </Link>
             <p className="font-sans text-sm text-white/50 leading-[1.7] mb-8">
@@ -93,7 +93,7 @@ export default function Footer() {
         {/* Bottom row */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-8 border-t border-white/5">
           <p className="font-sans text-xs text-white/40">
-            &copy; {new Date().getFullYear()} Cal Cart Systems. All rights reserved.
+            &copy; {new Date().getFullYear()} CALCart Systems. All rights reserved.
           </p>
           <div className="flex items-center gap-6">
             <span className="text-xs text-emerald-400/90 inline-flex items-center gap-1.5 font-mono tracking-wide">

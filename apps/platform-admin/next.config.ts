@@ -39,7 +39,7 @@ const nextConfig: NextConfig = {
           },
           {
             key: "X-Platform-Admin-Portal",
-            value: "Cal Cart Control Center",
+            value: "CALCart Control Center",
           },
         ],
       },

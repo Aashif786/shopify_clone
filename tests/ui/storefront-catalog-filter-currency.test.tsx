@@ -209,4 +209,81 @@ describe("Storefront Catalog Filter Currency Adaptation", () => {
     expect(highTicketPresets[0]?.label).toContain("₹");
     expect(Number(highTicketPresets[0]?.max)).toBeGreaterThan(2500);
   });
+
+  it("caps long facet lists with Show more, adds inline search, preserves selected trailing options, and bounds desktop height", () => {
+    const colors = [
+      { value: "Black", count: 1 },
+      { value: "Classic Navy", count: 1 },
+      { value: "Crimson Red", count: 1 },
+      { value: "Heather Grey", count: 1 },
+      { value: "Natural Linen", count: 1 },
+      { value: "Oatmeal", count: 1 },
+      { value: "Optical White", count: 1 },
+      { value: "Warm Ivory", count: 1 },
+      { value: "Warm Slate", count: 1 },
+      { value: "Warm Taupe", count: 1 },
+      { value: "Warm Terracotta", count: 1 },
+    ];
+    const productTypes = Array.from({ length: 8 }, (_, idx) => ({
+      id: `type-${idx + 1}`,
+      name: `Category Type ${idx + 1}`,
+      count: 8 - idx,
+    }));
+
+    const html = renderToStaticMarkup(
+      <CatalogFilterSidebar
+        storeCurrency="INR"
+        facets={{
+          categories: [],
+          productTypes,
+          options: [
+            { name: "Color", values: colors },
+          ],
+          priceRange: { min: 1000, max: 50000 },
+          inStockCount: 12,
+        }}
+        minPrice=""
+        maxPrice=""
+        onPriceChange={noop}
+        inStockOnly={false}
+        onInStockChange={noop}
+        onSaleOnly={false}
+        onOnSaleChange={noop}
+        selectedSizes={[]}
+        onSizeToggle={noop}
+        selectedColors={["Warm Terracotta"]}
+        onColorToggle={noop}
+        selectedMaterials={[]}
+        onMaterialToggle={noop}
+        selectedType=""
+        onTypeChange={noop}
+        selectedCategory=""
+        onCategoryChange={noop}
+        onClearAll={noop}
+        hasActiveFilters={true}
+      />,
+    );
+
+    // Viewport-bounded sticky desktop panel + non-cramped 1-column swatch rows in Color section
+    expect(html).toContain("lg:max-h-[calc(100dvh-7rem)]");
+    const colorSectionHtml = html.slice(html.indexOf("<span>Color</span>"));
+    expect(colorSectionHtml).not.toContain("grid-cols-2");
+
+    // Color list previews first 5 + keeps selected trailing item ("Warm Terracotta") visible
+    expect(html).toContain("Natural Linen");
+    expect(html).toContain("Warm Terracotta");
+    expect(html).not.toContain("Optical White");
+    expect(html).toContain("Show 5 more");
+    expect(html).toContain('aria-label="Search colors"');
+
+    // Product Type previews first 5 and reveals expansion + inline search
+    expect(html).toContain("Category Type 5");
+    expect(html).not.toContain("Category Type 8");
+    expect(html).toContain("Show 3 more");
+    expect(html).toContain('aria-label="Search product types"');
+
+    // Non-slate hex colors resolved for apparel shades like Warm Terracotta & Natural Linen
+    expect(html).toContain("background-color:#e2725b");
+    expect(html).toContain("background-color:#eae0c8");
+  });
 });

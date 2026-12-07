@@ -64,7 +64,7 @@ export default function Navigation() {
               <span className="text-white font-bold text-sm font-display tracking-wider">C</span>
             </motion.div>
             <span className="font-display font-bold text-lg tracking-[-0.03em] text-[var(--text-primary)]">
-              Cal Cart
+              CALCart
             </span>
           </Link>
 

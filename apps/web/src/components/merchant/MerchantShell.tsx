@@ -685,7 +685,7 @@ export function MerchantShell({
             <Link
               href="/merchant"
               className="inline-flex items-center md:hidden shrink-0"
-              aria-label="Cal Cart Merchant Console"
+              aria-label="CALCart Merchant Console"
             >
               <CalCartLogo size="xs" showWordmark={false} />
             </Link>

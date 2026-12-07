@@ -99,12 +99,12 @@ describe("Merchant Brand Logo Standardization", () => {
     );
     expect(withWordmark).toContain(CALCART_LOGO_SRC);
     expect(withWordmark).toContain("mt-rail-text");
-    expect(withWordmark).toContain("Cal Cart");
+    expect(withWordmark).toContain("CALCart");
     expect(withWordmark).toContain('aria-hidden="true"');
 
     const markOnly = renderToStaticMarkup(<CalCartLogo size="lg" showWordmark={false} />);
     expect(markOnly).toContain(CALCART_LOGO_SRC);
-    expect(markOnly).toContain('alt="Cal Cart"');
+    expect(markOnly).toContain('alt="CALCart"');
   });
 
   it("renders the uploaded brand logo across MerchantShell sidebar and mobile header without CC initials", () => {

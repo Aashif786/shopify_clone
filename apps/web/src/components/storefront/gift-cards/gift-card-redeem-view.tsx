@@ -308,7 +308,7 @@ export function GiftCardRedeemView({
                   ? `Expires: ${new Date(cardDetails.expiresAt).toLocaleDateString()}`
                   : "NO EXPIRY • STACKABLE"}
               </span>
-              <span>CAL CART SECURE</span>
+              <span>CALCart SECURE</span>
             </div>
           </div>
         ) : customer && storeCreditBalance !== null ? (
@@ -346,7 +346,7 @@ export function GiftCardRedeemView({
 
             <div className="relative z-10 pt-4 border-t border-white/10 flex items-center justify-between text-[11px] text-white/60">
               <span>{customer.email}</span>
-              <span>CAL CART SECURE</span>
+              <span>CALCart SECURE</span>
             </div>
           </div>
         ) : (

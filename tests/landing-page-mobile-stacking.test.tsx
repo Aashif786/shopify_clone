@@ -383,7 +383,7 @@ describe("Merchant and Storefront Auth Visual Upgrades", () => {
     expect(registerShowcase).toContain("Razorpay");
 
     const mobileBanner = renderToStaticMarkup(<MerchantAuthMobileBanner variant="login" />);
-    expect(mobileBanner).toContain("Cal Cart Console");
+    expect(mobileBanner).toContain("CALCart Console");
   });
 
   it("renders MerchantLoginPage and MerchantRegisterPage with visual showcase and password visibility toggles", () => {

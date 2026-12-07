@@ -57,7 +57,7 @@ export default function LoginPage() {
             <ShieldCheck className="w-6 h-6" />
           </div>
           <h1 className="text-xl font-bold tracking-tight text-white">
-            Cal Cart Control Center
+            CALCart Control Center
           </h1>
           <p className="text-xs text-slate-400 mt-1">
             Privileged Platform Administration & Command Console

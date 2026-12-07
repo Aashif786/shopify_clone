@@ -19,7 +19,7 @@ const pillars = [
   {
     number: "03",
     title: "Built to scale with you",
-    body: "Whether you are dispatching twenty packages a day or ten thousand during flash drops, Cal Cart adapts effortlessly without costly re-platforming or fragile plugins.",
+    body: "Whether you are dispatching twenty packages a day or ten thousand during flash drops, CALCart adapts effortlessly without costly re-platforming or fragile plugins.",
     accent: "from-coral-500 to-tangerine-400",
   },
 ];

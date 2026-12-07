@@ -517,7 +517,7 @@ describe("UI Foundation: Application Shells", () => {
       expect(html).toContain("Acme Gear");
       expect(html).toContain('aria-label="Shopping cart with 3 items"');
       expect(html).toContain('class="storefront-cart-count" aria-hidden="true">3</span>');
-      expect(html).toContain("Powered by Cal Cart");
+      expect(html).toContain("Powered by CALCart");
       expect(html).toContain("Product Catalog");
     });
 

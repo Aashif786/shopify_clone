@@ -286,7 +286,7 @@ export function MerchantAuthShowcase({ variant }: MerchantAuthShowcaseProps) {
         <Link href="/merchant" className="inline-flex items-center group focus-visible:outline-none">
           <CalCartLogo
             size="md"
-            wordmark="Cal Cart"
+            wordmark="CALCart"
             wordmarkClassName="text-lg font-semibold tracking-tight text-foreground leading-none"
             subtitle="Merchant Platform"
             badgeClassName="transition-transform duration-200 group-hover:scale-[1.03]"
@@ -380,7 +380,7 @@ export function MerchantAuthMobileBanner({ variant }: MerchantAuthShowcaseProps)
           <CalCartLogo size="sm" showWordmark={false} />
           <div>
             <p className="text-sm font-semibold text-foreground leading-tight">
-              {variant === "login" ? "Cal Cart Console" : "Create Merchant Account"}
+              {variant === "login" ? "CALCart Console" : "Create Merchant Account"}
             </p>
             <p className="text-[11px] text-muted-foreground">
               {variant === "login"

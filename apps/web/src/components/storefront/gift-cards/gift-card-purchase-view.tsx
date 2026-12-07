@@ -264,7 +264,7 @@ export function GiftCardPurchaseView({
                 {/* Card Footer */}
                 <div className="relative z-10 pt-4 border-t border-white/10 flex items-center justify-between text-[11px] text-white/60">
                   <span>NO EXPIRY &bull; STACKABLE</span>
-                  <span>CAL CART SECURE</span>
+                  <span>CALCart SECURE</span>
                 </div>
               </div>
 

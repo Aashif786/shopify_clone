@@ -3,7 +3,7 @@ import "./globals.css";
 import { AdminShell } from "@/components/AdminShell";
 
 export const metadata: Metadata = {
-  title: "Cal Cart Control Center",
+  title: "CALCart Control Center",
   description: "Enterprise Platform Administration and SaaS Command Center",
 };
 

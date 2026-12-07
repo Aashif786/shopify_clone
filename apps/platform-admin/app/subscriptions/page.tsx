@@ -75,7 +75,7 @@ export default function SubscriptionsPage() {
       <div className="p-4 rounded-xl border border-blue-500/20 bg-blue-950/20 text-xs text-blue-300 flex items-start gap-3">
         <AlertCircle className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
         <div>
-          <span className="font-semibold text-white">Revenue Recognition Boundary:</span> Merchant Gross Merchandise Value (GMV) represents customer checkout volume processed by tenant stores. Only SaaS subscription invoices and platform take rates represent Cal Cart platform software revenue.
+          <span className="font-semibold text-white">Revenue Recognition Boundary:</span> Merchant Gross Merchandise Value (GMV) represents customer checkout volume processed by tenant stores. Only SaaS subscription invoices and platform take rates represent CALCart platform software revenue.
         </div>
       </div>
 

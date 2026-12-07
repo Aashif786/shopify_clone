@@ -64,7 +64,7 @@ export function StorefrontFooter({ storeName, shopLinks, accountLinks }: Storefr
               <Lock size={11} strokeWidth={1.5} aria-hidden="true" />
               Payments processed by Razorpay
             </span>
-            <span>Powered by Cal Cart</span>
+            <span>Powered by CALCart</span>
           </span>
         </div>
       </div>

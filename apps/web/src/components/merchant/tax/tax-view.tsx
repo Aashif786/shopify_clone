@@ -88,7 +88,7 @@ export function TaxView() {
 
         <p className="text-xs text-muted-foreground leading-relaxed">
           India follows a dual GST system where tax on goods and services is shared between the Central and State Governments.
-          Cal Cart automatically categorizes supply destination at checkout based on customer shipping address:
+          CALCart automatically categorizes supply destination at checkout based on customer shipping address:
         </p>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">

@@ -165,7 +165,7 @@ export function AdminShell({ children }: AdminShellProps) {
             {sidebarOpen && (
               <div className="flex flex-col">
                 <span className="text-sm font-semibold tracking-tight text-white">
-                  Cal Cart
+                  CALCart
                 </span>
                 <span className="text-[10px] font-mono text-blue-400 uppercase tracking-widest">
                   Control Center

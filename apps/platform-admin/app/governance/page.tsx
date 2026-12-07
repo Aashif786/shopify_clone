@@ -72,7 +72,7 @@ export default function GovernancePage() {
       <ReasonModal
         isOpen={flagModalOpen}
         title={`Update Flag: ${selectedFlag?.name}`}
-        description={`Changing this feature flag will immediately affect runtime behavior across the Cal Cart SaaS platform for all targeted tenants.`}
+        description={`Changing this feature flag will immediately affect runtime behavior across the CALCart SaaS platform for all targeted tenants.`}
         actionLabel="Confirm Flag Mutation"
         onConfirm={handleUpdateFlag}
         onClose={() => setFlagModalOpen(false)}

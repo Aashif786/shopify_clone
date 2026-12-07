@@ -21,7 +21,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "Cal Cart — Commerce in motion",
+  title: "CALCart — Commerce in motion",
   description: "A connected commerce operating system for products, storefronts, inventory, and orders.",
   icons: {
     icon: [

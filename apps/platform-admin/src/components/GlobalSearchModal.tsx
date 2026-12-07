@@ -123,7 +123,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
 
           {!loading && results.length === 0 && query.length >= 2 && (
             <div className="py-8 text-center text-xs text-slate-400">
-              No matching records found across Cal Cart platform.
+              No matching records found across CALCart platform.
             </div>
           )}
 

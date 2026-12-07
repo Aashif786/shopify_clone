@@ -3,12 +3,12 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import Page from "../../apps/web/app/page";
 
-describe("Cal Cart Root Landing Page", () => {
-  it("renders the complete new landing page with Cal Cart branding and core sections", () => {
+describe("CALCart Root Landing Page", () => {
+  it("renders the complete new landing page with CALCart branding and core sections", () => {
     const html = renderToStaticMarkup(<Page />);
 
     // Brand and header navigation
-    expect(html).toContain("Cal Cart");
+    expect(html).toContain("CALCart");
     expect(html).toContain("/merchant/login");
     expect(html).toContain("/merchant/register");
     expect(html).toContain("nova-theme-toggle");
@@ -92,7 +92,7 @@ describe("Cal Cart Root Landing Page", () => {
     expect(html).toContain("Explore live demo store");
 
     // Footer section
-    expect(html).toContain("Cal Cart Systems");
+    expect(html).toContain("CALCart Systems");
     expect(html).toContain("All systems nominal");
     expect(html).toContain("/merchant/products");
     expect(html).toContain("/merchant/inventory");
