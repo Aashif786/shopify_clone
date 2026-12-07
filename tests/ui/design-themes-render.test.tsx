@@ -189,4 +189,38 @@ describe("theme editor", () => {
   it("keeps the colour palette controls as their own section", () => {
     expect(html(themeWith())).toContain("Curated Color Palettes");
   });
+
+  it("organizes sections with quick category tabs, search, responsive 2-col grids, and promotes Typography directly under Theme & Mode", () => {
+    const markup = html(
+      themeWith({
+        typography: { headingFont: "serif", bodyFont: "sans", scale: "md", headingWeight: "bold" },
+      }),
+    );
+
+    // Quick category filter bar + instant settings search + expand/collapse all
+    expect(markup).toContain('role="tablist"');
+    expect(markup).toContain('aria-label="Theme control categories"');
+    expect(markup).toContain('aria-label="Quick find theme settings"');
+    expect(markup).toContain("Expand all");
+    expect(markup).toContain(">Typography<");
+
+    // Typography is promoted ahead of Colors, Background, Layout, and Buttons & Motion and starts open
+    const themeIdx = markup.indexOf('data-theme-section="theme"');
+    const typographyIdx = markup.indexOf('data-theme-section="typography"');
+    const colorsIdx = markup.indexOf('data-theme-section="colors"');
+    const layoutIdx = markup.indexOf('data-theme-section="layout"');
+    expect(themeIdx).toBeGreaterThan(-1);
+    expect(typographyIdx).toBeGreaterThan(themeIdx);
+    expect(colorsIdx).toBeGreaterThan(typographyIdx);
+    expect(layoutIdx).toBeGreaterThan(colorsIdx);
+
+    // Theme & Typography open by default; heavier secondary panels collapse into live summary rows
+    const typographyBlock = markup.slice(typographyIdx, colorsIdx);
+    expect(typographyBlock).toContain('aria-expanded="true"');
+    expect(markup.slice(colorsIdx, colorsIdx + 600)).toContain('aria-expanded="false"');
+
+    // Container-responsive 2-column grids prevent tall single-column stacking
+    expect(markup).toContain("@container");
+    expect(markup).toContain("@[440px]:grid-cols-2");
+  });
 });

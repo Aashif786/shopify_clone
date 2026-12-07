@@ -179,9 +179,9 @@ export default function MerchantStoreThemePage() {
       onSelectStore={selectStore}
       userRole={activeStore?.role}
     >
-      <div className="space-y-6 max-w-7xl mx-auto pb-16">
+      <div className="space-y-4 max-w-7xl mx-auto pb-16">
         {/* Header with Title and Actions */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border/80">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border/80">
           <div>
             <div className="flex items-center gap-2 mb-1">
               <span className="p-1.5 rounded-lg bg-primary/10 text-primary">
@@ -193,7 +193,7 @@ export default function MerchantStoreThemePage() {
               </span>
             </div>
             <p className="text-sm text-muted-foreground">
-              Configure global viewport max width, typography, color palettes, and storefront visual design.
+              Configure global design theme, typography, colors, layout width, and storefront styling.
             </p>
           </div>
 
@@ -261,11 +261,11 @@ export default function MerchantStoreThemePage() {
         )}
 
         {/* Quick Nav Banner to Landing Page Studio */}
-        <div className="flex items-center justify-between p-3.5 rounded-xl border border-primary/20 bg-primary/5 text-xs">
-          <div className="flex items-center gap-2.5">
+        <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-primary/20 bg-primary/5 text-xs">
+          <div className="flex items-center gap-2">
             <Layers className="w-4 h-4 text-primary shrink-0" />
             <span>
-              Looking to add, remove, or reorder sections and elements? Go to the dedicated{" "}
+              Want to add, remove, or reorder page sections? Use{" "}
               <strong className="text-foreground">Landing Page Studio</strong>.
             </span>
           </div>
@@ -296,18 +296,44 @@ export default function MerchantStoreThemePage() {
           <div className={`grid grid-cols-1 ${showLivePreview ? "lg:grid-cols-12" : ""} gap-6 items-start`}>
             {/* Left: Complete Global Theme Settings (sole scrollable column) */}
             <div className={`${showLivePreview ? "lg:col-span-7 xl:col-span-6" : "w-full"} rounded-2xl border border-border bg-card shadow-sm`}>
-              <div className="p-4 border-b border-border/80 bg-muted/20 rounded-t-[inherit] flex items-center justify-between">
-                <div>
-                  <h2 className="text-sm font-bold text-foreground">Theme & Layout Controls</h2>
+              <div className="lg:sticky lg:top-[calc(var(--mt-header-h,48px)+1rem)] z-20 p-3.5 sm:p-4 border-b border-border/80 bg-card/95 backdrop-blur-md rounded-t-[inherit] flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-sm font-bold text-foreground">Theme & Layout Controls</h2>
+                    {isDirty && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-500 border border-amber-500/20">
+                        Unsaved edits
+                      </span>
+                    )}
+                  </div>
                   <p className="text-[11px] text-muted-foreground">
-                    Modifications update draft settings immediately. Click &quot;Publish Theme&quot; to push live.
+                    Switch categories or search below; edits update preview live.
                   </p>
                 </div>
-                {isDirty && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-500 border border-amber-500/20">
-                    Unsaved edits
-                  </span>
-                )}
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleSaveDraft}
+                    disabled={isSaving || isPublishing || !isDirty}
+                    className="gap-1 text-[11px] h-7 px-2.5"
+                    aria-label="Quick save draft"
+                  >
+                    {isSaving ? <Spinner size="sm" /> : <Save className="w-3 h-3" />}
+                    <span>Save</span>
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={handlePublishTheme}
+                    disabled={isSaving || isPublishing}
+                    className="gap-1 text-[11px] h-7 px-2.5"
+                    aria-label="Quick publish theme"
+                  >
+                    {isPublishing ? <Spinner size="sm" /> : <Send className="w-3 h-3" />}
+                    <span>Publish</span>
+                  </Button>
+                </div>
               </div>
 
               <div data-theme-controls-sections="">

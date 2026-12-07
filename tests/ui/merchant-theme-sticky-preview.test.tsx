@@ -70,5 +70,9 @@ describe("/merchant/theme sticky preview layout", () => {
     expect(previewBlock).toContain("lg:h-[calc(100dvh-var(--mt-header-h,48px)-2rem)]");
     expect(previewBlock).toContain("overflow-hidden");
     expect(previewBlock).not.toContain("overflow-y-auto");
+
+    // Sticky left controls header keeps Save / Publish reachable while scrolling sections
+    expect(source).toContain('aria-label="Quick save draft"');
+    expect(source).toContain('aria-label="Quick publish theme"');
   });
 });

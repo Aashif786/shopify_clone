@@ -78,7 +78,7 @@ export function DesignThemePreview({
           aspectRatio: "var(--ds-media-ratio)",
           borderRadius: "var(--ds-radius-media)",
           background: "color-mix(in srgb, var(--foreground) 12%, var(--background))",
-          maxHeight: 64,
+          maxHeight: 52,
         }}
       />
       <div
@@ -136,14 +136,14 @@ export function DesignThemePreview({
         </span>
       </div>
 
-      <div className="px-3 pt-3">
+      <div className="px-3 pt-2.5">
         <div
           style={{
             fontFamily: "var(--ds-font-heading)",
             fontWeight: "var(--ds-heading-weight)" as React.CSSProperties["fontWeight"],
             fontStyle: "var(--ds-heading-style)" as React.CSSProperties["fontStyle"],
             letterSpacing: "var(--ds-heading-tracking)",
-            fontSize: 20,
+            fontSize: 17,
             lineHeight: 1.05,
           }}
         >
@@ -163,12 +163,12 @@ export function DesignThemePreview({
         </div>
       </div>
 
-      <div className="flex gap-2 px-3 pt-2.5">{[tile("a"), tile("b")]}</div>
+      <div className="flex gap-2 px-3 pt-2">{[tile("a"), tile("b")]}</div>
 
-      <div className="px-3 pb-3 pt-2.5">
+      <div className="px-3 pb-2.5 pt-2">
         <span
           className="ds-btn ds-btn-primary"
-          style={{ minHeight: 22, paddingInline: 12, fontSize: 8, gap: 4 }}
+          style={{ minHeight: 20, paddingInline: 10, fontSize: 8, gap: 4 }}
         >
           Shop now
         </span>
@@ -183,7 +183,7 @@ export function DesignThemeSelector({ theme, onUpdateTheme }: DesignThemeSelecto
   const appearance = getDefaultAppearance(theme);
 
   return (
-    <fieldset className="space-y-3 pb-5 border-b border-border min-w-0">
+    <fieldset className="space-y-2.5 pb-4 border-b border-border/60 min-w-0">
       <legend className="sr-only">Storefront design theme</legend>
       <div className="flex items-center gap-2">
         <LayoutTemplate className="w-4 h-4 text-primary" aria-hidden="true" />
@@ -194,7 +194,7 @@ export function DesignThemeSelector({ theme, onUpdateTheme }: DesignThemeSelecto
         Switching themes never changes your sections, products, text or images.
       </p>
 
-      <div className="grid grid-cols-1 gap-3" role="radiogroup" aria-label="Design theme">
+      <div className="grid grid-cols-1 @[440px]:grid-cols-2 gap-2.5" role="radiogroup" aria-label="Design theme">
         {DESIGN_THEME_IDS.map((id: DesignThemeId) => {
           const definition = DESIGN_THEMES[id];
           const selected = active === id;
@@ -203,7 +203,7 @@ export function DesignThemeSelector({ theme, onUpdateTheme }: DesignThemeSelecto
             <label
               key={id}
               htmlFor={inputId}
-              className={`relative block cursor-pointer rounded-xl border p-3 transition-colors focus-within:ring-2 focus-within:ring-primary ${
+              className={`relative block cursor-pointer rounded-xl border p-2.5 transition-colors focus-within:ring-2 focus-within:ring-primary ${
                 selected ? "border-primary bg-primary/5 ring-1 ring-primary/40" : "border-border hover:border-foreground/40"
               }`}
               data-testid={`design-theme-option-${id}`}
@@ -217,7 +217,7 @@ export function DesignThemeSelector({ theme, onUpdateTheme }: DesignThemeSelecto
                 onChange={() => onUpdateTheme(applyDesignThemeToTheme(theme, id))}
                 className="sr-only"
               />
-              <div className="mb-2.5">
+              <div className="mb-2">
                 <DesignThemePreview definition={definition} theme={theme} appearance={appearance} />
               </div>
               <div className="flex items-start justify-between gap-2">
@@ -256,7 +256,7 @@ export function AppearanceSettings({ theme, onUpdateTheme }: DesignThemeSelector
   const appearance = getDefaultAppearance(theme);
 
   return (
-    <section className="space-y-3 pb-5 border-b border-border" aria-labelledby={`${toggleId}-title`}>
+    <section className="space-y-3 pt-1" aria-labelledby={`${toggleId}-title`}>
       <div className="flex items-center gap-2">
         <SunMoon className="w-4 h-4 text-primary" aria-hidden="true" />
         <h3 id={`${toggleId}-title`} className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
