@@ -1,4 +1,5 @@
 import { ReactNode } from "react";
+import { notFound } from "next/navigation";
 import { designThemeFontClassName } from "@/lib/design-theme-fonts";
 import { CurrencyProvider } from "@/context/currency-context";
 import { StorefrontProviders } from "@/components/storefront/storefront-providers";
@@ -15,12 +16,14 @@ const storeService = new StoreService();
  * client falls back to fetching the same public data itself.
  */
 async function loadPublishedStoreState(storeSlug: string): Promise<{
+  found: boolean;
   identity?: StorefrontIdentity;
   currency?: string;
 }> {
   try {
     const published = await storeService.getPublishedLandingPageBySlug(getDb(), storeSlug);
     return {
+      found: true,
       identity: {
         storeName: published.store.name,
         theme: published.config?.theme,
@@ -29,7 +32,7 @@ async function loadPublishedStoreState(storeSlug: string): Promise<{
       currency: published.store.currency,
     };
   } catch {
-    return {};
+    return { found: false };
   }
 }
 
@@ -40,8 +43,11 @@ interface LayoutProps {
 
 export default async function StorefrontLayout({ children, params }: LayoutProps) {
   const { storeSlug } = await params;
-  const { identity: initialIdentity, currency: initialCurrency } =
+  const { found, identity: initialIdentity, currency: initialCurrency } =
     await loadPublishedStoreState(storeSlug);
+  if (!found) {
+    notFound();
+  }
   return (
     <div className={`${designThemeFontClassName} contents`}>
       <StorefrontMotionProvider>

@@ -28,6 +28,10 @@ import {
   WebhookDispatchJob,
   type WebhookDispatchJobResult,
 } from "../jobs/webhooks/webhook-dispatch-job.js";
+import {
+  SubscriptionLifecycleJob,
+  type SubscriptionLifecycleJobResult,
+} from "../jobs/subscriptions/subscription-lifecycle-job.js";
 
 export interface SchedulerRunResult {
   paymentRecovery: PaymentRecoveryJobResult;
@@ -37,6 +41,7 @@ export interface SchedulerRunResult {
   notificationDispatch?: NotificationDispatchJobResult;
   cartCleanup?: CartCleanupJobResult;
   webhookDispatch?: WebhookDispatchJobResult;
+  subscriptionLifecycle?: SubscriptionLifecycleJobResult;
   durationMs: number;
 }
 
@@ -55,6 +60,7 @@ export class PaymentRecoveryScheduler {
     private readonly notificationJob?: NotificationDispatchJob,
     private readonly cartCleanupJob?: CartCleanupJob,
     private readonly webhookDispatchJob?: WebhookDispatchJob,
+    private readonly subscriptionLifecycleJob?: SubscriptionLifecycleJob,
   ) {}
 
   start(): void {
@@ -280,6 +286,16 @@ export class PaymentRecoveryScheduler {
       }
     }
 
+    // 8. Run Subscription Lifecycle Sweep (expiring notices, PAST_DUE/EXPIRED transitions, store suspensions)
+    let subscriptionLifecycleResult: SubscriptionLifecycleJobResult | undefined;
+    if (this.subscriptionLifecycleJob) {
+      try {
+        subscriptionLifecycleResult = await this.subscriptionLifecycleJob.run(this.database);
+      } catch (err) {
+        console.error("[PaymentRecoveryScheduler] SubscriptionLifecycleJob unexpected failure:", err);
+      }
+    }
+
     const durationMs = Date.now() - start;
 
     console.log(
@@ -348,6 +364,7 @@ export class PaymentRecoveryScheduler {
       notificationDispatch: notificationDispatchResult,
       cartCleanup: cartCleanupResult,
       webhookDispatch: webhookDispatchResult,
+      subscriptionLifecycle: subscriptionLifecycleResult,
       durationMs,
     };
   }

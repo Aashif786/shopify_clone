@@ -1,10 +1,13 @@
 import { resolveStoreFromHostname } from "@calcart/tenant";
+import { EntitlementService } from "@calcart/subscriptions";
 import {
   apiError,
   apiSuccess,
   handleApiError,
   resolveRequestContext,
 } from "@/lib/api";
+
+const entitlementService = new EntitlementService();
 
 export async function GET(req: Request) {
   let requestId: string | undefined;
@@ -39,6 +42,19 @@ export async function GET(req: Request) {
       return apiError(
         "DOMAIN_NOT_FOUND",
         `No active store mapped to domain '${hostname}'`,
+        404,
+        { requestId },
+      );
+    }
+
+    const entitled = await entitlementService.isStorePubliclyEntitled(
+      ctx.db,
+      resolved.storeId,
+    );
+    if (!entitled) {
+      return apiError(
+        "DOMAIN_NOT_FOUND",
+        `Storefront for '${hostname}' is not currently active`,
         404,
         { requestId },
       );

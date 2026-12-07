@@ -12,6 +12,7 @@ import {
 import { StoreService } from "@calcart/stores";
 import { serializeSessionCookie } from "@calcart/auth";
 import { createIsolatedDatabase } from "./helpers/postgres.js";
+import { seedActiveTestSubscription } from "./helpers/subscriptions.js";
 import { GET as getStorefrontCollections } from "../apps/web/app/api/v1/storefront/[storeSlug]/collections/route.js";
 import { GET as getStorefrontCollectionDetail } from "../apps/web/app/api/v1/storefront/[storeSlug]/collections/[collectionSlug]/route.js";
 import { GET as getStorefrontProducts } from "../apps/web/app/api/v1/storefront/[storeSlug]/products/route.js";
@@ -78,6 +79,10 @@ describe("Collections Domain & Storefront Integration", { timeout: 120_000, hook
       locale: "en-US",
       timezone: "UTC",
     });
+    await seedActiveTestSubscription(db, {
+      organizationId: sA.organizationId,
+      planCode: "starter",
+    });
     await storeService.activateStore(db, sA.id, ownerAId);
     storeA = { id: sA.id, slug: sA.slug };
 
@@ -94,6 +99,10 @@ describe("Collections Domain & Storefront Integration", { timeout: 120_000, hook
       currency: "USD",
       locale: "en-US",
       timezone: "UTC",
+    });
+    await seedActiveTestSubscription(db, {
+      organizationId: sB.organizationId,
+      planCode: "starter",
     });
     await storeService.activateStore(db, sB.id, ownerBId);
     storeB = { id: sB.id, slug: sB.slug };

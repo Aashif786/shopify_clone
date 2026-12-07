@@ -15,7 +15,7 @@ import {
 } from "@calcart/platform-admin";
 import { createIsolatedDatabase } from "../helpers/postgres.js";
 
-describe("Cal Cart Control Center: Platform Administration & Governance", { timeout: 60_000 }, () => {
+describe("CALCart Control Center: Platform Administration & Governance", { timeout: 60_000 }, () => {
   let close: (() => Promise<void>) | undefined;
   let db: Database;
 
@@ -492,6 +492,69 @@ describe("Cal Cart Control Center: Platform Administration & Governance", { time
       expect(results.length).toBeGreaterThanOrEqual(2);
       expect(results.some((r) => r.type === "organization" && r.title === "Stark Industries")).toBe(true);
       expect(results.some((r) => r.type === "store" && r.title === "Stark Tech Shop")).toBe(true);
+    });
+  });
+
+  describe("8. Subscription Plan Governance, Store/Org Scopes & Demo MRR Isolation", () => {
+    it("isolates demo & legacy subscriptions from live paid MRR and avoids listTenants SQL row duplication", async () => {
+      const governanceService = new PlatformGovernanceService(db);
+      const tenantService = new PlatformTenantService(db);
+
+      const adminUser = await register(db, {
+        email: "subadmin@calcart.com",
+        password: "SubAdminPassword123!",
+        name: "Sub Admin",
+      });
+
+      const createdPlan = await governanceService.createPlan({
+        input: {
+          code: "store-custom",
+          name: "Store Custom",
+          billingScope: "STORE",
+          monthlyPriceCents: 149900,
+          maxStores: 1,
+          maxProductsPerStore: 500,
+          features: ["storefront", "custom_domains"],
+        },
+        reason: "Introduce custom store-scoped tier for seasonal merchants",
+        actorId: adminUser.user.id,
+        actorRole: "finance_admin",
+      });
+      expect(createdPlan.code).toBe("store-custom");
+
+      const orgId = "c0000000-0000-4000-8000-000000000009";
+      await db.query(
+        "INSERT INTO organizations (id, name, status, created_at, updated_at) VALUES ($1, 'Revenue Boundary Co', 'ACTIVE', NOW(), NOW())",
+        [orgId]
+      );
+      const storeId = "d0000000-0000-4000-8000-000000000009";
+      await db.query(
+        "INSERT INTO stores (id, organization_id, name, slug, status, currency, locale, timezone, created_at, updated_at) VALUES ($1, $2, 'Boundary Shop', 'boundary-shop', 'ACTIVE', 'INR', 'en-IN', 'Asia/Kolkata', NOW(), NOW())",
+        [storeId, orgId]
+      );
+
+      // Seed 1 DEMO subscription and 1 LEGACY_MIGRATION subscription -> neither should inflate paid MRR
+      await db.query(
+        `INSERT INTO platform_subscriptions (id, organization_id, plan_id, scope, status, billing_interval, source, is_demo, current_period_start, current_period_end)
+         VALUES (gen_random_uuid(), $1, 'a0000000-0000-4000-8000-000000000002', 'ORGANIZATION', 'ACTIVE', 'MONTHLY', 'DEMO', TRUE, NOW(), NOW() + INTERVAL '30 days')`,
+        [orgId]
+      );
+      await db.query(
+        `INSERT INTO platform_subscriptions (id, organization_id, store_id, plan_id, scope, status, billing_interval, source, is_demo, current_period_start, current_period_end)
+         VALUES (gen_random_uuid(), $1, $2, $3, 'STORE', 'ACTIVE', 'MONTHLY', 'LEGACY_MIGRATION', FALSE, NOW(), NOW() + INTERVAL '14 days')`,
+        [orgId, storeId, createdPlan.id]
+      );
+
+      const liveOverview = await governanceService.getSubscriptionsOverview({ includeDemo: false });
+      expect(liveOverview.mrrCents).toBe(0);
+      expect(liveOverview.demoSubscriptions).toBeGreaterThanOrEqual(1);
+
+      const withDemoOverview = await governanceService.getSubscriptionsOverview({ includeDemo: true });
+      expect(withDemoOverview.mrrCents).toBeGreaterThan(0);
+
+      // listTenants must return exactly 1 row for orgId even with multiple org/store subscriptions
+      const tenants = await tenantService.listTenants({ search: "Revenue Boundary Co" });
+      expect(tenants.items.filter((t) => t.id === orgId)).toHaveLength(1);
     });
   });
 });

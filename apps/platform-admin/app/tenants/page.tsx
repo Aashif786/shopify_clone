@@ -119,9 +119,11 @@ function TenantsContent() {
             className="rounded-lg border border-white/10 bg-[#06090e] px-3 py-2 text-xs text-slate-300 focus:outline-none focus:border-blue-500"
           >
             <option value="">All Plans</option>
-            <option value="starter">Starter</option>
-            <option value="growth">Growth</option>
-            <option value="enterprise">Enterprise</option>
+            <option value="starter">Starter (Org)</option>
+            <option value="growth">Growth (Org)</option>
+            <option value="enterprise">Enterprise (Org)</option>
+            <option value="store-launch">Store Launch (Store)</option>
+            <option value="store-pro">Store Pro (Store)</option>
           </select>
         </div>
       </div>

@@ -17,6 +17,7 @@
     "@calcart/config": "workspace:*",
     "@calcart/db": "workspace:*",
     "@calcart/email": "workspace:*",
+    "@calcart/subscriptions": "workspace:*",
     "@calcart/types": "workspace:*",
     "@calcart/validation": "workspace:*"
   },

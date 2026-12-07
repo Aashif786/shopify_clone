@@ -42,7 +42,7 @@ describe("Storefront registration and customer ownership", { timeout: 30_000 }, 
       new EmailService({
         mode: "test",
         appUrl: "https://demo.calcart.com",
-        fromEmail: "Cal Cart <notifications@calcart.com>",
+        fromEmail: "CALCart <notifications@calcart.com>",
       }),
     );
 

@@ -43,7 +43,7 @@ export async function PUT(req: Request, context: RouteContext) {
     }
     validateUuid(checkoutId, "checkoutId");
 
-    const store = await storeService.getStoreBySlug(ctx.db, storeSlug);
+    const store = await storeService.getPublicStoreBySlug(ctx.db, storeSlug);
     if (store.status !== "ACTIVE") {
       throw new ApiHttpError(404, "STOREFRONT_NOT_FOUND", "Store is not publicly available");
     }

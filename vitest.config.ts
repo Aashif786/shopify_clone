@@ -86,6 +86,10 @@ export default defineConfig({
         __dirname,
         "./modules/stores/src/index.ts",
       ),
+      "@calcart/subscriptions": path.resolve(
+        __dirname,
+        "./modules/subscriptions/src/index.ts",
+      ),
       "@calcart/tenant": path.resolve(
         __dirname,
         "./packages/tenant/src/index.ts",
@@ -101,6 +105,10 @@ export default defineConfig({
       "@calcart/platform-admin": path.resolve(
         __dirname,
         "./modules/platform-admin/src/index.ts",
+      ),
+      "@calcart/validation/gradient": path.resolve(
+        __dirname,
+        "./packages/validation/src/gradient-validator.ts",
       ),
       "@calcart/validation": path.resolve(
         __dirname,

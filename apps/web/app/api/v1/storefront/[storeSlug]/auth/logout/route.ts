@@ -23,7 +23,7 @@ export async function POST(req: Request, context: RouteContext) {
 
     const { storeSlug } = await Promise.resolve(context.params);
     // Verify store exists
-    await storeService.getStoreBySlug(ctx.db, storeSlug);
+    await storeService.getPublicStoreBySlug(ctx.db, storeSlug);
 
     if (ctx.sessionId) {
       try {

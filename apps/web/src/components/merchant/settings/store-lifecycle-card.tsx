@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import type { StoreDetailDTO } from "@calcart/stores";
 import {
   Alert,
@@ -162,8 +163,30 @@ export function StoreLifecycleCard({
           {/* API Error Message */}
           {apiError && (
             <Alert variant="danger" title="Transition Failed">
-              {apiError}
+              <div className="space-y-2">
+                <p>{apiError}</p>
+                <Link
+                  href={`/merchant/billing?storeId=${encodeURIComponent(store.id)}`}
+                  className="inline-flex items-center text-xs font-semibold underline underline-offset-2 hover:opacity-80"
+                >
+                  Open Billing &amp; Subscription Plans &rarr;
+                </Link>
+              </div>
             </Alert>
+          )}
+
+          {store.status === "DRAFT" && (
+            <div className="rounded-lg border border-border/70 bg-muted/30 px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
+              <p className="text-xs text-muted-foreground m-0">
+                Deploying a Draft store live requires an active Store or Organization subscription with available store quota.
+              </p>
+              <Link
+                href={`/merchant/billing?storeId=${encodeURIComponent(store.id)}`}
+                className="text-xs font-semibold text-primary hover:underline shrink-0"
+              >
+                Manage Plan &amp; Deploy &rarr;
+              </Link>
+            </div>
           )}
 
           {/* Lifecycle Actions */}

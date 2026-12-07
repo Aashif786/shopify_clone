@@ -39,7 +39,7 @@ export async function POST(req: Request, context: RouteContext) {
     }
 
     const { storeSlug } = await Promise.resolve(context.params);
-    const store = await storeService.getStoreBySlug(ctx.db, storeSlug);
+    const store = await storeService.getPublicStoreBySlug(ctx.db, storeSlug);
 
     const validated = await validateBody(req, forgotPasswordValidator);
     const emailLimit = enforceRateLimit(

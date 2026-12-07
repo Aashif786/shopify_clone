@@ -25,6 +25,7 @@
       "@calcart/carts": ["../../modules/carts/src/index.ts"],
       "@calcart/stores/landing-page": ["../../modules/stores/src/domain/landing-page.ts"],
       "@calcart/stores": ["../../modules/stores/src/index.ts"],
+      "@calcart/subscriptions": ["../../modules/subscriptions/src/index.ts"],
       "@calcart/products/combinations": ["../../modules/products/src/domain/combinations.ts"],
       "@calcart/products": ["../../modules/products/src/index.ts"],
       "@calcart/*": ["../../modules/*/src/index.ts", "../../packages/*/src/index.ts"]

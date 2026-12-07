@@ -1,4 +1,10 @@
 import type { Database } from "@calcart/db";
+import {
+  EntitlementService,
+  SubscriptionRepository,
+  type PlatformInvoiceDTO,
+  type PlatformSubscriptionDTO,
+} from "@calcart/subscriptions";
 import { PlatformAuditService } from "./audit-service.js";
 import { PlatformSecurityService } from "./security-service.js";
 import type { PlatformAdminRole } from "../domain/roles.js";
@@ -36,6 +42,8 @@ export interface Tenant360Profile {
     maxStores: number;
     maxProductsPerStore: number;
   } | null;
+  subscriptions?: PlatformSubscriptionDTO[];
+  billingInvoices?: PlatformInvoiceDTO[];
   stores: Array<{
     id: string;
     name: string;
@@ -115,6 +123,8 @@ export interface Tenant360Profile {
 export class PlatformTenantService {
   private readonly auditService: PlatformAuditService;
   private readonly securityService: PlatformSecurityService;
+  private readonly subscriptionRepo = new SubscriptionRepository();
+  private readonly entitlementService = new EntitlementService(this.subscriptionRepo);
 
   constructor(private readonly db: Database) {
     this.auditService = new PlatformAuditService(db);
@@ -133,7 +143,7 @@ export class PlatformTenantService {
     let pIdx = 1;
 
     if (params.search) {
-      conditions.push(`(o.name ILIKE $${pIdx} OR u.email ILIKE $${pIdx})`);
+      conditions.push(`(o.name ILIKE $${pIdx} OR owner_u.owner_email ILIKE $${pIdx})`);
       values.push(`%${params.search}%`);
       pIdx++;
     }
@@ -144,19 +154,40 @@ export class PlatformTenantService {
     }
 
     if (params.planCode) {
-      conditions.push(`pp.code = $${pIdx++}`);
+      conditions.push(`org_sub.plan_code = $${pIdx++}`);
       values.push(params.planCode);
     }
 
     const whereClause = conditions.join(" AND ");
 
+    const ownerJoin = `
+      LEFT JOIN LATERAL (
+        SELECT usr.email AS owner_email, usr.name AS owner_name
+        FROM organization_memberships om
+        JOIN users usr ON usr.id = om.user_id
+        WHERE om.organization_id = o.id AND om.status = 'ACTIVE'
+        ORDER BY CASE LOWER(om.role) WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, om.created_at ASC
+        LIMIT 1
+      ) owner_u ON TRUE
+    `;
+
+    const subJoin = `
+      LEFT JOIN LATERAL (
+        SELECT pp.name AS plan_name, pp.code AS plan_code, ps.status AS subscription_status
+        FROM platform_subscriptions ps
+        JOIN platform_plans pp ON pp.id = ps.plan_id
+        WHERE ps.organization_id = o.id AND ps.scope = 'ORGANIZATION'
+        ORDER BY CASE WHEN ps.status IN ('ACTIVE', 'TRIAL', 'PAST_DUE') THEN 0 ELSE 1 END,
+                 ps.created_at DESC
+        LIMIT 1
+      ) org_sub ON TRUE
+    `;
+
     const countRes = await this.db.query<{ count: string }>(
-      `SELECT COUNT(DISTINCT o.id)::text as count
+      `SELECT COUNT(o.id)::text AS count
        FROM organizations o
-       LEFT JOIN organization_memberships om ON om.organization_id = o.id AND om.role = 'owner'
-       LEFT JOIN users u ON u.id = om.user_id
-       LEFT JOIN platform_subscriptions ps ON ps.organization_id = o.id
-       LEFT JOIN platform_plans pp ON pp.id = ps.plan_id
+       ${ownerJoin}
+       ${subJoin}
        WHERE ${whereClause}`,
       values
     );
@@ -189,27 +220,31 @@ export class PlatformTenantService {
         o.name,
         o.status,
         o.created_at,
-        COUNT(DISTINCT s.id)::text AS store_count,
-        MAX(u.email) AS owner_email,
-        MAX(u.name) AS owner_name,
-        COALESCE(MAX(pp.name), 'Starter Plan') AS plan_name,
-        COALESCE(MAX(pp.code), 'starter') AS plan_code,
-        COALESCE(MAX(ps.status), 'ACTIVE') AS subscription_status,
-        COALESCE(SUM(ord.order_count), 0)::text AS total_orders,
-        COALESCE(SUM(ord.gmv_sum), 0)::text AS gmv_cents
+        COALESCE(st_agg.store_count, 0)::text AS store_count,
+        owner_u.owner_email,
+        owner_u.owner_name,
+        COALESCE(org_sub.plan_name, 'Unassigned') AS plan_name,
+        COALESCE(org_sub.plan_code, 'none') AS plan_code,
+        COALESCE(org_sub.subscription_status, 'NONE') AS subscription_status,
+        COALESCE(st_agg.total_orders, 0)::text AS total_orders,
+        COALESCE(st_agg.gmv_cents, 0)::text AS gmv_cents
       FROM organizations o
-      LEFT JOIN organization_memberships om ON om.organization_id = o.id AND om.role = 'owner'
-      LEFT JOIN users u ON u.id = om.user_id
-      LEFT JOIN stores s ON s.organization_id = o.id
-      LEFT JOIN platform_subscriptions ps ON ps.organization_id = o.id
-      LEFT JOIN platform_plans pp ON pp.id = ps.plan_id
-      LEFT JOIN (
-        SELECT store_id, COUNT(*) AS order_count, SUM(CASE WHEN status != 'CANCELLED' THEN total ELSE 0 END) AS gmv_sum
-        FROM orders
-        GROUP BY store_id
-      ) ord ON ord.store_id = s.id
+      ${ownerJoin}
+      ${subJoin}
+      LEFT JOIN LATERAL (
+        SELECT
+          COUNT(s.id) AS store_count,
+          COALESCE(SUM(ord.order_count), 0) AS total_orders,
+          COALESCE(SUM(ord.gmv_sum), 0) AS gmv_cents
+        FROM stores s
+        LEFT JOIN (
+          SELECT store_id, COUNT(*) AS order_count, SUM(CASE WHEN status != 'CANCELLED' THEN total ELSE 0 END) AS gmv_sum
+          FROM orders
+          GROUP BY store_id
+        ) ord ON ord.store_id = s.id
+        WHERE s.organization_id = o.id
+      ) st_agg ON TRUE
       WHERE ${whereClause}
-      GROUP BY o.id, o.name, o.status, o.created_at
       ORDER BY o.created_at DESC
       LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
       values
@@ -269,13 +304,18 @@ export class PlatformTenantService {
         pp.max_products_per_store
       FROM platform_subscriptions ps
       JOIN platform_plans pp ON pp.id = ps.plan_id
-      WHERE ps.organization_id = $1
-      ORDER BY ps.created_at DESC
+      WHERE ps.organization_id = $1 AND ps.scope = 'ORGANIZATION'
+      ORDER BY CASE WHEN ps.status IN ('ACTIVE', 'TRIAL', 'PAST_DUE') THEN 0 ELSE 1 END,
+               ps.created_at DESC
       LIMIT 1`,
       [tenantId]
     );
 
     const sub = subRes.rows[0];
+    const [allSubscriptions, billingInvoices] = await Promise.all([
+      this.subscriptionRepo.listOrganizationSubscriptions(this.db, tenantId),
+      this.subscriptionRepo.listOrganizationInvoices(this.db, tenantId, 20),
+    ]);
 
     // Stores
     const storesRes = await this.db.query<{
@@ -488,6 +528,8 @@ export class PlatformTenantService {
             maxProductsPerStore: sub.max_products_per_store,
           }
         : null,
+      subscriptions: allSubscriptions,
+      billingInvoices,
       stores: storesRes.rows.map((s) => ({
         id: s.id,
         name: s.name,
@@ -588,17 +630,26 @@ export class PlatformTenantService {
       params.tenantId,
     ]);
 
-    // Also cascade store statuses if suspending
+    // Also cascade store statuses if suspending; on reactivation, restore only entitled stores
     if (params.newStatus === "SUSPENDED") {
       await this.db.query(
         "UPDATE stores SET status = 'SUSPENDED', updated_at = NOW() WHERE organization_id = $1 AND status = 'ACTIVE'",
         [params.tenantId]
       );
     } else if (params.newStatus === "ACTIVE" && previousStatus === "SUSPENDED") {
-      await this.db.query(
-        "UPDATE stores SET status = 'ACTIVE', updated_at = NOW() WHERE organization_id = $1 AND status = 'SUSPENDED'",
+      const suspendedStores = await this.db.query<{ id: string }>(
+        "SELECT id FROM stores WHERE organization_id = $1 AND status = 'SUSPENDED' ORDER BY created_at ASC",
         [params.tenantId]
       );
+      for (const s of suspendedStores.rows) {
+        const res = await this.entitlementService.resolveStoreEntitlement(this.db, s.id);
+        if (res.canDeploy) {
+          await this.db.query(
+            "UPDATE stores SET status = 'ACTIVE', updated_at = NOW() WHERE id = $1 AND status = 'SUSPENDED'",
+            [s.id]
+          );
+        }
+      }
     }
 
     await this.auditService.record({

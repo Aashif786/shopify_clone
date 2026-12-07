@@ -13,11 +13,12 @@ export async function GET(req: NextRequest) {
     const storeId = searchParams.get("storeId") || undefined;
     const status = searchParams.get("status") || undefined;
     const isOrphaned = searchParams.get("orphaned") === "true";
+    const includeDemo = searchParams.get("includeDemo") === "true";
     const limit = parseIntParam(searchParams.get("limit"), 25, 1, 100);
     const offset = parseIntParam(searchParams.get("offset"), 0, 0);
 
     const paymentService = new PlatformPaymentsFinancialService(getDb());
-    const data = await paymentService.listPayments({ search, storeId, status, isOrphaned, limit, offset });
+    const data = await paymentService.listPayments({ search, storeId, status, isOrphaned, includeDemo, limit, offset });
 
     return NextResponse.json({ data });
   } catch (error) {

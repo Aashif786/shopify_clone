@@ -39,7 +39,7 @@ export async function PATCH(req: Request, context: RouteContext) {
     }
     validateUuid(itemId, "itemId");
 
-    const store = await storeService.getStoreBySlug(ctx.db, storeSlug);
+    const store = await storeService.getPublicStoreBySlug(ctx.db, storeSlug);
     if (store.status !== "ACTIVE") {
       throw new ApiHttpError(
         404,
@@ -100,7 +100,7 @@ export async function DELETE(req: Request, context: RouteContext) {
     }
     validateUuid(itemId, "itemId");
 
-    const store = await storeService.getStoreBySlug(ctx.db, storeSlug);
+    const store = await storeService.getPublicStoreBySlug(ctx.db, storeSlug);
     if (store.status !== "ACTIVE") {
       throw new ApiHttpError(
         404,

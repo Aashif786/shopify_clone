@@ -42,7 +42,7 @@ export async function GET(req: Request, context: RouteContext) {
       throw new ApiHttpError(400, "INVALID_STORE_SLUG", "Store slug is required");
     }
 
-    const store = await storeService.getStoreBySlug(ctx.db, storeSlug);
+    const store = await storeService.getPublicStoreBySlug(ctx.db, storeSlug);
     if (store.status !== "ACTIVE") {
       throw new ApiHttpError(404, "STOREFRONT_NOT_FOUND", "Store is not publicly available");
     }
@@ -113,7 +113,7 @@ export async function POST(req: Request, context: RouteContext) {
       throw new ApiHttpError(400, "INVALID_STORE_SLUG", "Store slug is required");
     }
 
-    const store = await storeService.getStoreBySlug(ctx.db, storeSlug);
+    const store = await storeService.getPublicStoreBySlug(ctx.db, storeSlug);
     if (store.status !== "ACTIVE") {
       throw new ApiHttpError(404, "STOREFRONT_NOT_FOUND", "Store is not publicly available");
     }

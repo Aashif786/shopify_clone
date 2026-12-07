@@ -23,6 +23,7 @@
       "@calcart/types": ["../../packages/types/src/index.ts"],
       "@calcart/config": ["../../packages/config/src/index.ts"],
       "@calcart/platform-admin": ["../../modules/platform-admin/src/index.ts"],
+      "@calcart/subscriptions": ["../../modules/subscriptions/src/index.ts"],
       "@calcart/*": ["../../modules/*/src/index.ts", "../../packages/*/src/index.ts"]
     }
   },

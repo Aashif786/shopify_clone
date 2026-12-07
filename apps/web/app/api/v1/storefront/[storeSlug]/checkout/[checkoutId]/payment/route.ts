@@ -27,7 +27,10 @@ import {
   resolveStorefrontCustomer,
 } from "@/lib/storefront-auth-helpers";
 import {
+  assertDemoPaymentEnabled,
+  getDemoPaymentProvider,
   getRazorpayProviderForStore,
+  isDemoPaymentEnabled,
   tryGetRazorpayProviderForStore,
 } from "@/lib/payment-provider-helper";
 
@@ -57,7 +60,7 @@ export async function GET(req: Request, context: RouteContext) {
     }
     validateUuid(checkoutId, "checkoutId");
 
-    const store = await storeService.getStoreBySlug(ctx.db, storeSlug);
+    const store = await storeService.getPublicStoreBySlug(ctx.db, storeSlug);
     if (store.status !== "ACTIVE") {
       throw new ApiHttpError(
         404,
@@ -96,7 +99,8 @@ export async function GET(req: Request, context: RouteContext) {
         };
       }
     } else if (activePayment) {
-      if (activePayment.provider.toUpperCase() === "COD") {
+      const activeProviderUpper = activePayment.provider.trim().toUpperCase();
+      if (activeProviderUpper === "COD") {
         status = activePayment.status;
         canRetry = false;
         const orderRow = await orderService.getOrderByCheckoutId(ctx.db, store.id, checkoutId);
@@ -107,6 +111,26 @@ export async function GET(req: Request, context: RouteContext) {
             status: orderRow.status,
             paymentStatus: orderRow.paymentStatus,
           };
+        }
+      } else if (activeProviderUpper === "DEMO" || activePayment.is_demo) {
+        if (activePayment.status === "CAPTURED") {
+          status = "CAPTURED";
+          canRetry = false;
+          const orderRow = await orderService.getOrderByCheckoutId(ctx.db, store.id, checkoutId);
+          if (orderRow) {
+            order = {
+              id: orderRow.id,
+              orderNumber: orderRow.orderNumber,
+              status: orderRow.status,
+              paymentStatus: orderRow.paymentStatus,
+            };
+          }
+        } else if (activePayment.status === "FAILED" || activePayment.status === "CANCELLED") {
+          status = "FAILED";
+          canRetry = true;
+        } else {
+          status = activePayment.status;
+          canRetry = true;
         }
       } else if (activePayment.status === "PENDING" || activePayment.status === "REQUIRES_RECONCILIATION") {
         const provider = await tryGetRazorpayProviderForStore(ctx.db, store.id);
@@ -159,6 +183,7 @@ export async function GET(req: Request, context: RouteContext) {
       {
         status,
         canRetry,
+        demoPaymentEnabled: isDemoPaymentEnabled(),
         checkout: {
           id: checkout.id,
           status: checkout.status,
@@ -169,6 +194,8 @@ export async function GET(req: Request, context: RouteContext) {
           ? {
               id: activePayment.id,
               status: activePayment.status,
+              provider: activePayment.provider,
+              isDemo: Boolean(activePayment.is_demo),
               amount: Number(activePayment.amount),
               currency: activePayment.currency,
             }
@@ -204,7 +231,7 @@ export async function POST(req: Request, context: RouteContext) {
     }
     validateUuid(checkoutId, "checkoutId");
 
-    const store = await storeService.getStoreBySlug(ctx.db, storeSlug);
+    const store = await storeService.getPublicStoreBySlug(ctx.db, storeSlug);
     if (store.status !== "ACTIVE") {
       throw new ApiHttpError(
         404,
@@ -314,18 +341,34 @@ export async function POST(req: Request, context: RouteContext) {
 
     const idempotencyKey = extractIdempotencyKey(req);
 
-    let selectedMethod: "RAZORPAY" | "COD" = "RAZORPAY";
+    let selectedMethod: "RAZORPAY" | "COD" | "DEMO" = "RAZORPAY";
     try {
       const body = (await req.json()) as { method?: string };
-      if (body && typeof body.method === "string" && body.method.toUpperCase() === "COD") {
-        selectedMethod = "COD";
+      if (body && typeof body.method === "string" && body.method.trim().length > 0) {
+        const normalized = body.method.trim().toUpperCase();
+        if (normalized === "COD" || normalized === "RAZORPAY" || normalized === "DEMO") {
+          selectedMethod = normalized;
+        } else {
+          throw new ApiHttpError(
+            400,
+            "INVALID_PAYMENT_METHOD",
+            `Unsupported payment method '${body.method}'`,
+          );
+        }
       }
-    } catch {
+    } catch (parseErr) {
+      if (parseErr instanceof ApiHttpError) {
+        throw parseErr;
+      }
       // Empty or non-JSON body defaults to RAZORPAY
       selectedMethod = "RAZORPAY";
     }
 
-    // 6. Pre-validate COD eligibility and Razorpay configuration BEFORE reserving stock
+    // 6. Fail-closed validation BEFORE reserving stock
+    if (selectedMethod === "DEMO") {
+      assertDemoPaymentEnabled();
+    }
+
     if (selectedMethod === "COD") {
       const variantIds = checkout.items.map((it) => it.variantId);
       const codCheckRes = await ctx.db.query<{ cod_enabled: boolean }>(
@@ -422,7 +465,90 @@ export async function POST(req: Request, context: RouteContext) {
         );
       }
 
-      // 8. Initialize Payment and Attempt
+      // 8. Initialize Demo Payment session when selectedMethod === "DEMO"
+      if (selectedMethod === "DEMO") {
+        const initResult = await paymentCoordinator.initializePaymentForCheckout(ctx.db, {
+          storeId: store.id,
+          checkoutId,
+          idempotencyKey: idempotencyKey ?? undefined,
+          provider: "DEMO",
+          isDemo: true,
+          metadata: { mode: "demo", simulated: true },
+        });
+
+        const demoProvider = getDemoPaymentProvider();
+        const demoService = new ProviderPaymentService(demoProvider);
+        const demoOrder = await demoService.createProviderOrder(
+          ctx.db,
+          store.id,
+          initResult.payment.id,
+          initResult.attempt.id,
+        );
+
+        const currentCheckout = await checkoutService.getCheckout(ctx.db, store.id, checkoutId);
+        const enriched = await enrichStorefrontCheckout(ctx.db, store.id, currentCheckout);
+
+        if (demoOrder.alreadyCaptured) {
+          let orderDto = null;
+          if (demoOrder.orderId) {
+            orderDto = await orderService.getOrderById(ctx.db, store.id, demoOrder.orderId);
+          }
+          return apiSuccess(
+            {
+              alreadyCompleted: true,
+              demoPaymentEnabled: true,
+              order: orderDto
+                ? {
+                    id: orderDto.id,
+                    orderNumber: orderDto.orderNumber,
+                    status: orderDto.status,
+                    paymentStatus: orderDto.paymentStatus,
+                  }
+                : null,
+              checkout: enriched,
+              store: {
+                id: store.id,
+                name: store.name,
+                slug: store.slug,
+                currency: store.currency,
+              },
+            },
+            { requestId, timing: ctx.timing, status: 200 },
+          );
+        }
+
+        return apiSuccess(
+          {
+            demoPaymentEnabled: true,
+            payment: initResult.payment,
+            attempt: initResult.attempt,
+            demoSession: {
+              provider: "DEMO" as const,
+              isDemo: true as const,
+              providerOrderId: demoOrder.providerOrderId,
+              demoOrderId: demoOrder.providerOrderId,
+              amount: demoOrder.amount,
+              currency: demoOrder.currency,
+              paymentId: initResult.payment.id,
+              attemptId: initResult.attempt.id,
+              sessionToken: demoOrder.demoSession?.demoToken ?? "",
+              demoToken: demoOrder.demoSession?.demoToken ?? "",
+              expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
+              scenarios: ["SUCCESS", "FAIL", "CANCEL"] as const,
+            },
+            checkout: enriched,
+            store: {
+              id: store.id,
+              name: store.name,
+              slug: store.slug,
+              currency: store.currency,
+            },
+          },
+          { requestId, timing: ctx.timing, status: 200 },
+        );
+      }
+
+      // 8b. Initialize Razorpay Payment and Attempt
       const initResult = await paymentCoordinator.initializePaymentForCheckout(ctx.db, {
         storeId: store.id,
         checkoutId,

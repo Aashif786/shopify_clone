@@ -1,5 +1,6 @@
 import { StoreService } from "@calcart/stores";
 import { OrderService, ShipmentService } from "@calcart/orders";
+import { PaymentService } from "@calcart/payments";
 import { ManualCarrierProvider } from "@calcart/shipping";
 import {
   ApiHttpError,
@@ -16,6 +17,7 @@ import {
 
 const storeService = new StoreService();
 const orderService = new OrderService();
+const paymentService = new PaymentService();
 const shipmentService = new ShipmentService(new ManualCarrierProvider());
 
 interface RouteContext {
@@ -37,7 +39,7 @@ export async function GET(req: Request, context: RouteContext) {
     }
     validateUuid(orderId, "orderId");
 
-    const store = await storeService.getStoreBySlug(ctx.db, storeSlug);
+    const store = await storeService.getPublicStoreBySlug(ctx.db, storeSlug);
     if (store.status !== "ACTIVE") {
       throw new ApiHttpError(
         404,
@@ -65,12 +67,16 @@ export async function GET(req: Request, context: RouteContext) {
     // the customer or the guest who holds the order token.
     const sanitizedOrder = { ...order };
     delete (sanitizedOrder as { guestTokenHash?: string | null }).guestTokenHash;
-    const shipment = await shipmentService.findByOrder(ctx.db, store.id, order.id);
+    const [shipment, paymentSummary] = await Promise.all([
+      shipmentService.findByOrder(ctx.db, store.id, order.id),
+      paymentService.getOrderPaymentSummary(ctx.db, store.id, order.id).catch(() => null),
+    ]);
 
     return apiSuccess(
       {
         order: sanitizedOrder,
         shipment,
+        paymentSummary,
         store: {
           id: store.id,
           name: store.name,

@@ -10,6 +10,7 @@ import {
   storefrontUpdateCheckoutValidator,
 } from "@/lib/api";
 import { enrichStorefrontCheckout } from "@/lib/storefront-checkout-server";
+import { isDemoPaymentEnabled } from "@/lib/payment-provider-helper";
 import {
   assertCheckoutOwnership,
   extractGuestToken,
@@ -39,7 +40,7 @@ export async function GET(req: Request, context: RouteContext) {
     }
     validateUuid(checkoutId, "checkoutId");
 
-    const store = await storeService.getStoreBySlug(ctx.db, storeSlug);
+    const store = await storeService.getPublicStoreBySlug(ctx.db, storeSlug);
     if (store.status !== "ACTIVE") {
       throw new ApiHttpError(
         404,
@@ -70,6 +71,7 @@ export async function GET(req: Request, context: RouteContext) {
       {
         checkout: {
           ...enriched,
+          demoPaymentEnabled: isDemoPaymentEnabled(),
           guestToken: guestToken ?? undefined,
         },
         store: {
@@ -101,7 +103,7 @@ export async function PATCH(req: Request, context: RouteContext) {
     }
     validateUuid(checkoutId, "checkoutId");
 
-    const store = await storeService.getStoreBySlug(ctx.db, storeSlug);
+    const store = await storeService.getPublicStoreBySlug(ctx.db, storeSlug);
     if (store.status !== "ACTIVE") {
       throw new ApiHttpError(
         404,
@@ -161,6 +163,7 @@ export async function PATCH(req: Request, context: RouteContext) {
       {
         checkout: {
           ...enriched,
+          demoPaymentEnabled: isDemoPaymentEnabled(),
           guestToken: guestToken ?? undefined,
         },
         store: {

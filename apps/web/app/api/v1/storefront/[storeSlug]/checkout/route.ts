@@ -10,6 +10,7 @@ import {
   createCheckoutValidator,
 } from "@/lib/api";
 import { enrichStorefrontCheckout } from "@/lib/storefront-checkout-server";
+import { isDemoPaymentEnabled } from "@/lib/payment-provider-helper";
 import {
   extractGuestIdentifier,
   extractGuestToken,
@@ -37,7 +38,7 @@ export async function POST(req: Request, context: RouteContext) {
       throw new ApiHttpError(400, "INVALID_STORE_SLUG", "Store slug is required");
     }
 
-    const store = await storeService.getStoreBySlug(ctx.db, storeSlug);
+    const store = await storeService.getPublicStoreBySlug(ctx.db, storeSlug);
     if (store.status !== "ACTIVE") {
       throw new ApiHttpError(
         404,
@@ -98,6 +99,7 @@ export async function POST(req: Request, context: RouteContext) {
       {
         checkout: {
           ...enriched,
+          demoPaymentEnabled: isDemoPaymentEnabled(),
           guestToken,
         },
         store: {

@@ -211,6 +211,9 @@ importers:
       '@calcart/platform-admin':
         specifier: workspace:*
         version: link:../../modules/platform-admin
+      '@calcart/subscriptions':
+        specifier: workspace:*
+        version: link:../../modules/subscriptions
       '@calcart/tenant':
         specifier: workspace:*
         version: link:../../packages/tenant
@@ -311,6 +314,9 @@ importers:
       '@calcart/stores':
         specifier: workspace:*
         version: link:../../modules/stores
+      '@calcart/subscriptions':
+        specifier: workspace:*
+        version: link:../../modules/subscriptions
       '@calcart/tax':
         specifier: workspace:*
         version: link:../../modules/tax
@@ -408,6 +414,9 @@ importers:
       '@calcart/payments':
         specifier: workspace:*
         version: link:../../modules/payments
+      '@calcart/subscriptions':
+        specifier: workspace:*
+        version: link:../../modules/subscriptions
       '@calcart/types':
         specifier: workspace:*
         version: link:../../packages/types
@@ -595,6 +604,9 @@ importers:
       '@calcart/email':
         specifier: workspace:*
         version: link:../../packages/email
+      '@calcart/subscriptions':
+        specifier: workspace:*
+        version: link:../subscriptions
       '@calcart/types':
         specifier: workspace:*
         version: link:../../packages/types
@@ -671,9 +683,33 @@ importers:
       '@calcart/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@calcart/subscriptions':
+        specifier: workspace:*
+        version: link:../subscriptions
       '@calcart/tenant':
         specifier: workspace:*
         version: link:../../packages/tenant
+      '@calcart/types':
+        specifier: workspace:*
+        version: link:../../packages/types
+      '@calcart/validation':
+        specifier: workspace:*
+        version: link:../../packages/validation
+
+  modules/subscriptions:
+    dependencies:
+      '@calcart/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@calcart/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@calcart/email':
+        specifier: workspace:*
+        version: link:../../packages/email
+      '@calcart/payments':
+        specifier: workspace:*
+        version: link:../payments
       '@calcart/types':
         specifier: workspace:*
         version: link:../../packages/types

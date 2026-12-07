@@ -26,6 +26,7 @@ import { ReturnDomainError } from "@calcart/returns";
 import { ShippingDomainError } from "@calcart/shipping";
 import { TaxDomainError } from "@calcart/tax";
 import { GiftCardDomainError } from "@calcart/giftcards";
+import { SubscriptionDomainError } from "@calcart/subscriptions";
 import { apiError } from "./response";
 import { mapRazorpayError } from "./payment-provider-errors";
 import type { RequestTiming } from "./context";
@@ -263,6 +264,14 @@ export function handleApiError(
   if (error instanceof GiftCardDomainError) {
     return apiError(error.code, error.message, error.statusCode, {
       requestId,
+    });
+  }
+
+  // 10f. Subscription & Entitlement Domain Errors
+  if (error instanceof SubscriptionDomainError) {
+    return apiError(error.code, error.message, error.statusCode, {
+      requestId,
+      details: error.details,
     });
   }
 

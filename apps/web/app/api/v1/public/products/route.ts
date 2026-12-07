@@ -1,4 +1,5 @@
 import { ProductService } from "@calcart/products";
+import { EntitlementService } from "@calcart/subscriptions";
 import {
   apiSuccess,
   createProductValidator,
@@ -11,6 +12,7 @@ import { requireApiKey } from "@/lib/api/public-auth";
 import { getDb } from "@/lib/db";
 
 const productService = new ProductService();
+const entitlementService = new EntitlementService();
 
 export async function GET(req: Request) {
   try {
@@ -30,6 +32,7 @@ export async function POST(req: Request) {
     const { storeId } = await requireApiKey(req, "write:products");
     const db = getDb();
     const body = await validateBody(req, createProductValidator);
+    await entitlementService.assertWithinProductQuota(db, storeId, 1);
 
     const created = await productService.createProduct(db, storeId, body);
     return apiSuccess(created, { status: 201 });

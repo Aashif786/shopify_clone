@@ -8,6 +8,7 @@ import { CustomerService, WishlistService } from "@calcart/customers";
 import { ProductService } from "@calcart/products";
 import { StoreService } from "@calcart/stores";
 import { createIsolatedDatabase } from "./helpers/postgres.js";
+import { seedActiveTestSubscription } from "./helpers/subscriptions.js";
 
 describe("Storefront Customer Wishlist Integration", { timeout: 60_000 }, () => {
   let close: (() => Promise<void>) | undefined;
@@ -46,6 +47,10 @@ describe("Storefront Customer Wishlist Integration", { timeout: 60_000 }, () => 
       locale: "en-US",
       timezone: "UTC",
     });
+    await seedActiveTestSubscription(db, {
+      organizationId: sA.organizationId,
+      planCode: "starter",
+    });
     await storeService.activateStore(db, sA.id, userAId);
     storeA = { id: sA.id, slug: sA.slug };
 
@@ -62,6 +67,10 @@ describe("Storefront Customer Wishlist Integration", { timeout: 60_000 }, () => 
       currency: "USD",
       locale: "en-US",
       timezone: "UTC",
+    });
+    await seedActiveTestSubscription(db, {
+      organizationId: sB.organizationId,
+      planCode: "starter",
     });
     await storeService.activateStore(db, sB.id, userBId);
     storeB = { id: sB.id, slug: sB.slug };

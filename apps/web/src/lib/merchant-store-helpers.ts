@@ -19,7 +19,7 @@ export const INITIAL_STORE_FORM_DATA: StoreFormData = {
   contactEmail: "",
   contactPhone: "",
   description: "",
-  status: "ACTIVE",
+  status: "DRAFT",
 };
 
 export interface CurrencyOption {

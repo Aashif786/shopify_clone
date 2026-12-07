@@ -133,6 +133,11 @@ describe("Products Tenant Isolation & Authorization Boundary", { timeout: 30_000
       locale: "en-US",
       timezone: "UTC",
     });
+    const { seedActiveTestSubscription } = await import("./helpers/subscriptions.js");
+    await seedActiveTestSubscription(db, {
+      organizationId: store.organizationId,
+      planCode: "growth",
+    });
 
     // Add staff member
     await storeService.addStoreMember(db, store.id, ownerId, {

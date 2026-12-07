@@ -38,7 +38,7 @@ export async function GET(req: Request, context: RouteContext) {
     }
     validateUuid(orderId, "orderId");
 
-    const store = await storeService.getStoreBySlug(ctx.db, storeSlug);
+    const store = await storeService.getPublicStoreBySlug(ctx.db, storeSlug);
     if (store.status !== "ACTIVE") {
       throw new ApiHttpError(
         404,

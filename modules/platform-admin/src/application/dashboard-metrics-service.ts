@@ -141,10 +141,19 @@ export class PlatformDashboardMetricsService {
       sub_revenue_cents: string;
     }>(`
       SELECT
-        COUNT(CASE WHEN ps.status = 'ACTIVE' THEN 1 END)::text AS active_subs,
-        COUNT(CASE WHEN ps.status = 'TRIAL' THEN 1 END)::text AS trial_subs,
-        COUNT(CASE WHEN ps.status = 'CANCELLED' THEN 1 END)::text AS cancelled_subs,
-        COALESCE(SUM(CASE WHEN ps.status = 'ACTIVE' THEN pp.monthly_price_cents ELSE 0 END), 0)::text AS sub_revenue_cents
+        COUNT(CASE WHEN ps.status = 'ACTIVE' AND ps.is_demo = FALSE THEN 1 END)::text AS active_subs,
+        COUNT(CASE WHEN ps.status = 'TRIAL' AND ps.is_demo = FALSE THEN 1 END)::text AS trial_subs,
+        COUNT(CASE WHEN ps.status = 'CANCELLED' AND ps.is_demo = FALSE THEN 1 END)::text AS cancelled_subs,
+        COALESCE(SUM(
+          CASE
+            WHEN ps.status = 'ACTIVE' AND ps.is_demo = FALSE AND ps.source = 'BILLING' THEN
+              CASE WHEN ps.billing_interval = 'YEARLY' AND pp.annual_price_cents IS NOT NULL
+                   THEN ROUND(pp.annual_price_cents / 12.0)
+                   ELSE pp.monthly_price_cents
+              END
+            ELSE 0
+          END
+        ), 0)::text AS sub_revenue_cents
       FROM platform_subscriptions ps
       JOIN platform_plans pp ON pp.id = ps.plan_id
     `);

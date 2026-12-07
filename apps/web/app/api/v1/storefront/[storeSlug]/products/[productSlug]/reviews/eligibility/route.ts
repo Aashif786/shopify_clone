@@ -21,7 +21,7 @@ export async function GET(req: Request, context: RouteContext) {
     requestId = ctx.requestId;
 
     const { storeSlug, productSlug } = await context.params;
-    const store = await storeService.getStoreBySlug(ctx.db, storeSlug);
+    const store = await storeService.getPublicStoreBySlug(ctx.db, storeSlug);
     if (store.status !== "ACTIVE") {
       throw new ApiHttpError(404, "STOREFRONT_NOT_FOUND", "Store is not publicly available");
     }

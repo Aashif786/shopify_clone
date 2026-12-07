@@ -54,9 +54,16 @@ export async function seedDemo(db: Database): Promise<SeedResult> {
 
     // Ensure platform subscription
     await db.query(
-      `INSERT INTO platform_subscriptions (id, organization_id, plan_id, status, current_period_start, current_period_end)
-       SELECT $1, $2, 'a0000000-0000-4000-8000-000000000001', 'ACTIVE', NOW(), NOW() + INTERVAL '30 days'
-       WHERE NOT EXISTS (SELECT 1 FROM platform_subscriptions WHERE organization_id = $2)`,
+      `INSERT INTO platform_subscriptions (
+         id, organization_id, plan_id, scope, status, billing_interval, source, is_demo,
+         current_period_start, current_period_end, grace_period_ends_at
+       )
+       SELECT $1, $2, 'a0000000-0000-4000-8000-000000000001', 'ORGANIZATION', 'ACTIVE', 'MONTHLY', 'SEED', TRUE,
+              NOW(), NOW() + INTERVAL '30 days', NOW() + INTERVAL '33 days'
+       WHERE NOT EXISTS (
+         SELECT 1 FROM platform_subscriptions
+         WHERE organization_id = $2 AND scope = 'ORGANIZATION' AND status IN ('TRIAL', 'ACTIVE', 'PAST_DUE')
+       )`,
       [generateUuidV7(), existing.organization_id]
     );
 
@@ -226,11 +233,18 @@ export async function seedDemo(db: Database): Promise<SeedResult> {
       [generateUuidV7(), storeId],
     );
 
-    // 10. Platform Subscription (Starter plan)
+    // 10. Platform Subscription (Seeded Demo Organization Plan)
     await tx.query(
-      `INSERT INTO platform_subscriptions (id, organization_id, plan_id, status, current_period_start, current_period_end)
-       SELECT $1, $2, 'a0000000-0000-4000-8000-000000000001', 'ACTIVE', NOW(), NOW() + INTERVAL '30 days'
-       WHERE NOT EXISTS (SELECT 1 FROM platform_subscriptions WHERE organization_id = $2)`,
+      `INSERT INTO platform_subscriptions (
+         id, organization_id, plan_id, scope, status, billing_interval, source, is_demo,
+         current_period_start, current_period_end, grace_period_ends_at
+       )
+       SELECT $1, $2, 'a0000000-0000-4000-8000-000000000001', 'ORGANIZATION', 'ACTIVE', 'MONTHLY', 'SEED', TRUE,
+              NOW(), NOW() + INTERVAL '30 days', NOW() + INTERVAL '33 days'
+       WHERE NOT EXISTS (
+         SELECT 1 FROM platform_subscriptions
+         WHERE organization_id = $2 AND scope = 'ORGANIZATION' AND status IN ('TRIAL', 'ACTIVE', 'PAST_DUE')
+       )`,
       [generateUuidV7(), orgId],
     );
 

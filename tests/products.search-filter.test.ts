@@ -7,6 +7,7 @@ import {
 import { ProductService } from "@calcart/products";
 import { StoreService } from "@calcart/stores";
 import { createIsolatedDatabase } from "./helpers/postgres.js";
+import { seedActiveTestSubscription } from "./helpers/subscriptions.js";
 import { GET as getStorefrontProducts } from "../apps/web/app/api/v1/storefront/[storeSlug]/products/route.js";
 
 declare global {
@@ -43,6 +44,10 @@ describe("Storefront Product Search, Filtering & Sorting Integration", { timeout
       locale: "en-US",
       timezone: "UTC",
     });
+    await seedActiveTestSubscription(db, {
+      organizationId: sA.organizationId,
+      planCode: "starter",
+    });
     await storeService.activateStore(db, sA.id, userAId);
     storeA = { id: sA.id, slug: sA.slug };
 
@@ -59,6 +64,10 @@ describe("Storefront Product Search, Filtering & Sorting Integration", { timeout
       currency: "USD",
       locale: "en-US",
       timezone: "UTC",
+    });
+    await seedActiveTestSubscription(db, {
+      organizationId: sB.organizationId,
+      planCode: "starter",
     });
     await storeService.activateStore(db, sB.id, userBId);
     storeB = { id: sB.id, slug: sB.slug };

@@ -33,6 +33,7 @@ import {
   Layers,
   Code,
   LayoutTemplate,
+  CreditCard,
 } from "lucide-react";
 import { Badge } from "@calcart/ui";
 import { hasRoleAtLeast } from "@calcart/tenant";
@@ -183,6 +184,14 @@ export const MERCHANT_NAV_ITEMS: NavItem[] = [
     category: "Store & Team",
   },
   {
+    id: "billing",
+    label: "Billing & Plans",
+    href: "/merchant/billing",
+    icon: "billing",
+    minRole: "admin",
+    category: "Store & Team",
+  },
+  {
     id: "settings",
     label: "Settings",
     href: "/merchant/settings",
@@ -241,6 +250,8 @@ function NavIcon({ name }: { name?: string }) {
       return <Truck {...iconProps} />;
     case "developer":
       return <Code {...iconProps} />;
+    case "billing":
+      return <CreditCard {...iconProps} />;
     default:
       return <span className="text-xs" aria-hidden="true">•</span>;
   }
@@ -752,18 +763,31 @@ export function MerchantShell({
               )}
             </div>
 
-            {/* Direct Storefront Preview Link */}
-            {effectiveCurrentStore && (
-              <Link
-                className="orbit-storefront-link"
-                href={buildStorefrontPath(effectiveCurrentStore.slug)}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <span>View store</span>
-                <ArrowUpRight size={13} aria-hidden="true" />
-              </Link>
-            )}
+            {/* Direct Storefront / Deploy Status Link */}
+            {effectiveCurrentStore &&
+              (effectiveCurrentStore.status === "ACTIVE" ? (
+                <Link
+                  className="orbit-storefront-link"
+                  href={buildStorefrontPath(effectiveCurrentStore.slug)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <span>View store</span>
+                  <ArrowUpRight size={13} aria-hidden="true" />
+                </Link>
+              ) : (
+                <Link
+                  className="orbit-storefront-link"
+                  href={`/merchant/billing?storeId=${encodeURIComponent(effectiveCurrentStore.id)}`}
+                >
+                  <span>
+                    {effectiveCurrentStore.status === "SUSPENDED"
+                      ? "Suspended — Billing"
+                      : "Draft — Deploy"}
+                  </span>
+                  <ArrowUpRight size={13} aria-hidden="true" />
+                </Link>
+              ))}
 
             {/* Contextual actions injected by specific pages */}
             {headerActions}

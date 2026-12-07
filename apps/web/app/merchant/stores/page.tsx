@@ -141,15 +141,25 @@ export default function MerchantStoresPage() {
                               <span>Switch to this Store</span>
                               <ArrowRight className="w-3.5 h-3.5" />
                             </Button>
-                            <Link
-                              href={buildStorefrontPath(store.slug)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="btn btn-outline btn-sm h-8 text-xs font-semibold inline-flex items-center gap-1.5"
-                            >
-                              <span>View Storefront</span>
-                              <ExternalLink className="w-3.5 h-3.5" />
-                            </Link>
+                            {store.status === "ACTIVE" ? (
+                              <Link
+                                href={buildStorefrontPath(store.slug)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="btn btn-outline btn-sm h-8 text-xs font-semibold inline-flex items-center gap-1.5"
+                              >
+                                <span>View Storefront</span>
+                                <ExternalLink className="w-3.5 h-3.5" />
+                              </Link>
+                            ) : (
+                              <Link
+                                href={`/merchant/billing?storeId=${encodeURIComponent(store.id)}`}
+                                className="btn btn-primary btn-sm h-8 text-xs font-semibold inline-flex items-center gap-1.5"
+                              >
+                                <span>Plan &amp; Deploy</span>
+                                <ArrowRight className="w-3.5 h-3.5" />
+                              </Link>
+                            )}
                           </>
                         ) : (
                           <div className="flex items-center gap-2">
@@ -160,15 +170,25 @@ export default function MerchantStoresPage() {
                               <Settings className="w-3.5 h-3.5" />
                               <span>Settings</span>
                             </Link>
-                            <Link
-                              href={buildStorefrontPath(store.slug)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="btn btn-outline btn-sm h-8 text-xs font-semibold inline-flex items-center gap-1.5"
-                            >
-                              <span>View Storefront</span>
-                              <ExternalLink className="w-3.5 h-3.5" />
-                            </Link>
+                            {store.status === "ACTIVE" ? (
+                              <Link
+                                href={buildStorefrontPath(store.slug)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="btn btn-outline btn-sm h-8 text-xs font-semibold inline-flex items-center gap-1.5"
+                              >
+                                <span>View Storefront</span>
+                                <ExternalLink className="w-3.5 h-3.5" />
+                              </Link>
+                            ) : (
+                              <Link
+                                href={`/merchant/billing?storeId=${encodeURIComponent(store.id)}`}
+                                className="btn btn-primary btn-sm h-8 text-xs font-semibold inline-flex items-center gap-1.5"
+                              >
+                                <span>Deploy Store</span>
+                                <ArrowRight className="w-3.5 h-3.5" />
+                              </Link>
+                            )}
                           </div>
                         )}
                       </div>

@@ -23,6 +23,7 @@ import {
   QuantityLimitExceededError,
 } from "@calcart/checkout";
 import { createIsolatedDatabase } from "./helpers/postgres.js";
+import { seedActiveTestSubscription } from "./helpers/subscriptions.js";
 import { GET as getStorefrontProductDetail } from "../apps/web/app/api/v1/storefront/[storeSlug]/products/[productSlug]/route.js";
 
 declare global {
@@ -62,6 +63,10 @@ describe("Inventory Availability, Low-Stock Indicators & Purchase Limits Integra
       locale: "en-US",
       timezone: "UTC",
     });
+    await seedActiveTestSubscription(db, {
+      organizationId: sA.organizationId,
+      planCode: "starter",
+    });
     await storeService.activateStore(db, sA.id, userAId);
     storeA = { id: sA.id, slug: sA.slug };
 
@@ -78,6 +83,10 @@ describe("Inventory Availability, Low-Stock Indicators & Purchase Limits Integra
       currency: "USD",
       locale: "en-US",
       timezone: "UTC",
+    });
+    await seedActiveTestSubscription(db, {
+      organizationId: sB.organizationId,
+      planCode: "starter",
     });
     await storeService.activateStore(db, sB.id, userBId);
     storeB = { id: sB.id, slug: sB.slug };

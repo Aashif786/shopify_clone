@@ -33,6 +33,7 @@ import {
   InsufficientStockError,
 } from "@calcart/inventory";
 import { createIsolatedDatabase } from "../../helpers/postgres.js";
+import { seedActiveTestSubscription } from "../../helpers/subscriptions.js";
 
 describe("Milestone C4: End-to-End Demo Workflow & Multi-Tenant Validation", { timeout: 60_000 }, () => {
   let close: (() => Promise<void>) | undefined;
@@ -162,6 +163,11 @@ describe("Milestone C4: End-to-End Demo Workflow & Multi-Tenant Validation", { t
     expect(storeA.id).toBeDefined();
     expect(storeA.slug).toBe("artisan-ceramics");
     expect(storeA.status).toBe("DRAFT");
+
+    await seedActiveTestSubscription(db, {
+      organizationId: storeA.organizationId,
+      planCode: "growth",
+    });
 
     // Activate the store
     const activatedStoreA = await storeService.activateStore(db, storeA.id, ownerUserId);
@@ -603,6 +609,10 @@ describe("Milestone C4: End-to-End Demo Workflow & Multi-Tenant Validation", { t
       name: "Limited Edition Boutique",
       slug: "limited-boutique",
       currency: "USD",
+    });
+    await seedActiveTestSubscription(db, {
+      organizationId: store.organizationId,
+      planCode: "starter",
     });
     await storeService.activateStore(db, store.id, ownerId);
 

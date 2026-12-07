@@ -34,7 +34,7 @@ describe("Option-Level Standalone Publishing and Variant-Specific Titles & Image
     );
 
     const store = await storeService.createStore(db, userId, {
-      name: "Cal Cart Apparel",
+      name: "CALCart Apparel",
       slug: `apparel-${userId.slice(0, 8)}`,
       currency: "USD",
       locale: "en-US",

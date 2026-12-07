@@ -2,6 +2,11 @@ import { createHash, randomBytes } from "node:crypto";
 import type { Database, DatabaseClient } from "@calcart/db";
 import { generateUuidV7 } from "@calcart/db";
 import { requireStoreAccess, isPlatformAdmin, hasRoleAtLeast } from "@calcart/tenant";
+import {
+  EntitlementService,
+  type StoreEntitlementGate,
+  type StoreEntitlementResult,
+} from "@calcart/subscriptions";
 import type { StoreDomain } from "../domain/entities.js";
 import {
   assertValidMembershipTransition,
@@ -207,12 +212,34 @@ function validateCustomDomainFormat(domain: string, platformDomain: string): voi
 
 export class StoreService {
   private readonly domainProvider: DomainProvider;
+  private readonly entitlementGate: StoreEntitlementGate;
 
   constructor(
     private readonly repo: StoreRepository = new StoreRepository(),
     domainProvider?: DomainProvider,
+    entitlementGate?: StoreEntitlementGate,
   ) {
     this.domainProvider = domainProvider ?? new DomainProvider();
+    this.entitlementGate = entitlementGate ?? new EntitlementService();
+  }
+
+  private async assertOptionalFeature(
+    client: DatabaseClient,
+    storeId: string,
+    feature: string,
+    message: string,
+  ): Promise<void> {
+    const gate = this.entitlementGate as StoreEntitlementGate & {
+      assertFeatureIncluded?: (
+        client: DatabaseClient,
+        storeId: string,
+        feature: string,
+        customMessage?: string,
+      ) => Promise<StoreEntitlementResult>;
+    };
+    if (typeof gate.assertFeatureIncluded === "function") {
+      await gate.assertFeatureIncluded(client, storeId, feature, message);
+    }
   }
 
   async createStore(
@@ -303,7 +330,12 @@ export class StoreService {
         }
       }
 
-      // 3. Create Store
+      // 3. Create Store (defaults to DRAFT; direct ACTIVE creation requires entitlement)
+      const targetStatus = input.status ?? "DRAFT";
+      if (targetStatus === "ACTIVE") {
+        await this.entitlementGate.assertOrganizationCanActivateStore(tx, orgId);
+      }
+
       const storeId = generateUuidV7();
       let store: Store;
       try {
@@ -312,7 +344,7 @@ export class StoreService {
           organizationId: orgId,
           name: input.name.trim(),
           slug: normalizedSlug,
-          status: input.status ?? "DRAFT",
+          status: targetStatus,
           currency,
           locale,
           timezone,
@@ -429,7 +461,7 @@ export class StoreService {
       return {
         from: undefined,
         replyTo: undefined,
-        storeName: "Cal Cart Store",
+        storeName: "CALCart Store",
         supportEmail: null,
       };
     }
@@ -641,6 +673,12 @@ export class StoreService {
 
       assertValidStoreTransition(store.status, targetStatus);
 
+      if (targetStatus === "ACTIVE" && store.status !== "ACTIVE") {
+        await this.entitlementGate.assertCanDeployStore(tx, storeId, {
+          targetStatus: "ACTIVE",
+        });
+      }
+
       if (store.status !== targetStatus) {
         await this.repo.updateStoreStatus(tx, storeId, targetStatus);
       }
@@ -648,6 +686,43 @@ export class StoreService {
       const updated = await this.repo.findStoreWithSettingsById(tx, storeId);
       return toStoreDetailDTO(updated!);
     });
+  }
+
+  async deployStore(
+    db: Database,
+    storeId: string,
+    userId: string,
+  ): Promise<{ store: StoreDetailDTO; entitlement: StoreEntitlementResult }> {
+    const store = await this.changeStoreStatus(db, storeId, userId, "ACTIVE");
+    const entitlement = await this.entitlementGate.resolveStoreEntitlement(db, storeId);
+    return { store, entitlement };
+  }
+
+  async getPublicActiveStoreBySlug(
+    db: Database,
+    storeSlug: string,
+  ): Promise<StoreDetailDTO | null> {
+    const store = await this.repo.findStoreBySlug(db, storeSlug);
+    if (!store || store.status !== "ACTIVE") {
+      return null;
+    }
+    const entitled = await this.entitlementGate.isStorePubliclyEntitled(db, store.id);
+    if (!entitled) {
+      return null;
+    }
+    const full = await this.repo.findStoreWithSettingsById(db, store.id);
+    return full && full.status === "ACTIVE" ? toStoreDetailDTO(full) : null;
+  }
+
+  async getPublicStoreBySlug(
+    db: Database,
+    storeSlug: string,
+  ): Promise<StoreDetailDTO> {
+    const store = await this.getPublicActiveStoreBySlug(db, storeSlug);
+    if (!store) {
+      throw new StoreNotFoundError(`Store '${storeSlug}' not found`);
+    }
+    return store;
   }
 
   async activateStore(
@@ -711,6 +786,15 @@ export class StoreService {
     if (input.role === "owner" && callerMembership.role !== "owner" && !callerMembership.isPlatformAdmin) {
       throw new InsufficientStorePermissionError(
         "Only a store owner can grant the owner role to a member",
+      );
+    }
+
+    if (!callerMembership.isPlatformAdmin) {
+      await this.assertOptionalFeature(
+        db,
+        storeId,
+        "staff_roles",
+        "Team roles and multi-staff collaboration require Growth, Enterprise, or Store Pro plan.",
       );
     }
 
@@ -888,7 +972,16 @@ export class StoreService {
     userId: string,
     input: CreateStoreInvitationInput,
   ): Promise<StoreInvitationWithTokenDTO> {
-    await requireStoreAccess(db, storeId, userId, "admin");
+    const callerAccess = await requireStoreAccess(db, storeId, userId, "admin");
+
+    if (!callerAccess.isPlatformAdmin) {
+      await this.assertOptionalFeature(
+        db,
+        storeId,
+        "staff_roles",
+        "Inviting additional store team members requires Growth, Enterprise, or Store Pro plan.",
+      );
+    }
 
     const email = normalizeEmail(input.email);
     if (!isValidEmail(email)) {
@@ -1203,7 +1296,11 @@ export class StoreService {
     publishedAt: string | null;
   }> {
     const store = await this.repo.findStoreBySlug(db, storeSlug);
-    if (!store) {
+    if (!store || store.status !== "ACTIVE") {
+      throw new StoreNotFoundError(storeSlug);
+    }
+    const entitled = await this.entitlementGate.isStorePubliclyEntitled(db, store.id);
+    if (!entitled) {
       throw new StoreNotFoundError(storeSlug);
     }
     const rec = await this.repo.findLandingPageByStoreId(db, store.id);
@@ -1264,8 +1361,17 @@ export class StoreService {
     actorUserId: string,
     input: AddCustomDomainInput,
   ): Promise<StoreDomainDTO> {
-    await requireStoreAccess(db, storeId, actorUserId, "admin");
+    const access = await requireStoreAccess(db, storeId, actorUserId, "admin");
     await this.getStoreById(db, storeId, actorUserId);
+
+    if (!access.isPlatformAdmin) {
+      await this.assertOptionalFeature(
+        db,
+        storeId,
+        "custom_domains",
+        "Custom domains require Growth, Enterprise, or Store Pro plan.",
+      );
+    }
 
     const platformDomain =
       process.env.PLATFORM_DOMAIN?.trim() ||
@@ -1437,6 +1543,10 @@ export class StoreService {
 
     const store = await this.repo.findStoreWithSettingsById(db, domainRecord.storeId);
     if (!store || store.status !== "ACTIVE") {
+      return null;
+    }
+    const entitled = await this.entitlementGate.isStorePubliclyEntitled(db, store.id);
+    if (!entitled) {
       return null;
     }
     return toStoreDetailDTO(store);

@@ -9,6 +9,7 @@ import {
   } from "@calcart/stores";
 import { ForbiddenError } from "@calcart/tenant";
 import { createIsolatedDatabase } from "./helpers/postgres.js";
+import { seedActiveTestSubscription } from "./helpers/subscriptions.js";
 
 describe("Store Custom Domains Phase 2 Integration", { timeout: 30_000 }, () => {
   let close: (() => Promise<void>) | undefined;
@@ -41,14 +42,26 @@ describe("Store Custom Domains Phase 2 Integration", { timeout: 30_000 }, () => 
     return userId;
   }
 
+  async function createEntitledActiveStore(
+    db: Awaited<ReturnType<typeof setupDb>>,
+    ownerId: string,
+    input: { name: string; slug: string },
+  ) {
+    const store = await storeService.createStore(db, ownerId, input);
+    await seedActiveTestSubscription(db, {
+      organizationId: store.organizationId,
+      planCode: "growth",
+    });
+    return storeService.activateStore(db, store.id, ownerId);
+  }
+
   it("adds a custom domain with normalized hostname and generates DNS instructions", async () => {
     const db = await setupDb();
     const ownerId = await createTestUser(db, "owner@example.com");
 
-    const store = await storeService.createStore(db, ownerId, {
+    const store = await createEntitledActiveStore(db, ownerId, {
       name: "Acme Store",
       slug: "acme-store",
-      status: "ACTIVE",
     });
 
     // Test input with uppercase, protocol, trailing slash
@@ -76,10 +89,9 @@ describe("Store Custom Domains Phase 2 Integration", { timeout: 30_000 }, () => 
     const db = await setupDb();
     const ownerId = await createTestUser(db, "owner2@example.com");
 
-    const store = await storeService.createStore(db, ownerId, {
+    const store = await createEntitledActiveStore(db, ownerId, {
       name: "Format Test Store",
       slug: "format-test-store",
-      status: "ACTIVE",
     });
 
     // 1. Single word without dot
@@ -108,16 +120,14 @@ describe("Store Custom Domains Phase 2 Integration", { timeout: 30_000 }, () => 
     const ownerA = await createTestUser(db, "owner-a@example.com");
     const ownerB = await createTestUser(db, "owner-b@example.com");
 
-    const storeA = await storeService.createStore(db, ownerA, {
+    const storeA = await createEntitledActiveStore(db, ownerA, {
       name: "Store A",
       slug: "store-a",
-      status: "ACTIVE",
     });
 
-    const storeB = await storeService.createStore(db, ownerB, {
+    const storeB = await createEntitledActiveStore(db, ownerB, {
       name: "Store B",
       slug: "store-b",
-      status: "ACTIVE",
     });
 
     // Store A registers shop.brand.com
@@ -137,10 +147,9 @@ describe("Store Custom Domains Phase 2 Integration", { timeout: 30_000 }, () => 
     const db = await setupDb();
     const ownerId = await createTestUser(db, "verifier@example.com");
 
-    const store = await storeService.createStore(db, ownerId, {
+    const store = await createEntitledActiveStore(db, ownerId, {
       name: "Verify Store",
       slug: "verify-store",
-      status: "ACTIVE",
     });
 
     // Register a non-existent test domain
@@ -162,10 +171,9 @@ describe("Store Custom Domains Phase 2 Integration", { timeout: 30_000 }, () => 
     const db = await setupDb();
     const ownerId = await createTestUser(db, "primary-tester@example.com");
 
-    const store = await storeService.createStore(db, ownerId, {
+    const store = await createEntitledActiveStore(db, ownerId, {
       name: "Primary Store",
       slug: "primary-store",
-      status: "ACTIVE",
     });
 
     const created = await storeService.addCustomDomain(db, store.id, ownerId, {
@@ -182,10 +190,9 @@ describe("Store Custom Domains Phase 2 Integration", { timeout: 30_000 }, () => 
     const db = await setupDb();
     const ownerId = await createTestUser(db, "switcher@example.com");
 
-    const store = await storeService.createStore(db, ownerId, {
+    const store = await createEntitledActiveStore(db, ownerId, {
       name: "Switch Store",
       slug: "switch-store",
-      status: "ACTIVE",
     });
 
     const created = await storeService.addCustomDomain(db, store.id, ownerId, {
@@ -226,10 +233,9 @@ describe("Store Custom Domains Phase 2 Integration", { timeout: 30_000 }, () => 
     const db = await setupDb();
     const ownerId = await createTestUser(db, "nodelete@example.com");
 
-    const store = await storeService.createStore(db, ownerId, {
+    const store = await createEntitledActiveStore(db, ownerId, {
       name: "No Delete Store",
       slug: "no-delete-store",
-      status: "ACTIVE",
     });
 
     const domainsData = await storeService.getStoreDomains(db, store.id, ownerId);
@@ -246,10 +252,9 @@ describe("Store Custom Domains Phase 2 Integration", { timeout: 30_000 }, () => 
     const ownerA = await createTestUser(db, "owner-tenant-a@example.com");
     const userB = await createTestUser(db, "user-tenant-b@example.com");
 
-    const storeA = await storeService.createStore(db, ownerA, {
+    const storeA = await createEntitledActiveStore(db, ownerA, {
       name: "Tenant A Store",
       slug: "tenant-a-store",
-      status: "ACTIVE",
     });
 
     // User B cannot add domain to Store A

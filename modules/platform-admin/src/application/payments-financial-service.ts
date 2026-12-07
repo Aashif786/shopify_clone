@@ -17,6 +17,7 @@ export interface PaymentSummaryRecord {
   providerPaymentId: string | null;
   providerOrderId: string | null;
   reconciliationReason: string | null;
+  isDemo: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -64,6 +65,7 @@ export class PlatformPaymentsFinancialService {
     storeId?: string;
     status?: string;
     isOrphaned?: boolean;
+    includeDemo?: boolean;
     limit?: number;
     offset?: number;
   } = {}): Promise<{
@@ -98,6 +100,9 @@ export class PlatformPaymentsFinancialService {
     }
     if (params.isOrphaned) {
       conditions.push(`p.status = 'CAPTURED' AND p.order_id IS NULL`);
+    }
+    if (!params.includeDemo) {
+      conditions.push(`COALESCE(p.is_demo, FALSE) = FALSE`);
     }
 
     const whereClause = conditions.join(" AND ");
@@ -134,6 +139,7 @@ export class PlatformPaymentsFinancialService {
       provider_payment_id: string | null;
       provider_order_id: string | null;
       reconciliation_reason: string | null;
+      is_demo: boolean;
       created_at: Date;
       updated_at: Date;
     }>(
@@ -151,6 +157,7 @@ export class PlatformPaymentsFinancialService {
         MAX(pa.provider_payment_id) AS provider_payment_id,
         MAX(pa.provider_order_id) AS provider_order_id,
         p.reconciliation_reason,
+        COALESCE(p.is_demo, FALSE) AS is_demo,
         p.created_at,
         p.updated_at
       FROM payments p
@@ -158,13 +165,14 @@ export class PlatformPaymentsFinancialService {
       JOIN organizations o ON o.id = s.organization_id
       LEFT JOIN payment_attempts pa ON pa.payment_id = p.id
       WHERE ${whereClause}
-      GROUP BY p.id, p.store_id, s.name, o.name, p.checkout_id, p.order_id, p.amount, p.currency, p.status, p.provider, p.reconciliation_reason, p.created_at, p.updated_at
+      GROUP BY p.id, p.store_id, s.name, o.name, p.checkout_id, p.order_id, p.amount, p.currency, p.status, p.provider, p.reconciliation_reason, p.is_demo, p.created_at, p.updated_at
       ORDER BY p.created_at DESC
       LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
       values
     );
 
-    // Global Stats for Financial Control Center
+    // Global Stats for Financial Control Center (exclude demo payments by default)
+    const statsDemoCondition = params.includeDemo ? "" : "WHERE COALESCE(is_demo, FALSE) = FALSE";
     const statsRes = await this.db.query<{
       captured_cents: string;
       captured_count: string;
@@ -177,8 +185,9 @@ export class PlatformPaymentsFinancialService {
         COUNT(CASE WHEN status = 'CAPTURED' THEN 1 END)::text AS captured_count,
         COUNT(CASE WHEN status = 'FAILED' THEN 1 END)::text AS failed_count,
         COUNT(CASE WHEN status = 'CAPTURED' AND order_id IS NULL THEN 1 END)::text AS orphaned_count,
-        (SELECT COUNT(*)::text FROM refunds WHERE status IN ('PENDING', 'PROCESSING') AND created_at < NOW() - INTERVAL '15 minutes') AS stuck_refunds
+        (SELECT COUNT(*)::text FROM refunds WHERE status IN ('PENDING', 'PROCESSING') AND created_at < NOW() - INTERVAL '15 minutes' ${params.includeDemo ? "" : "AND COALESCE(is_demo, FALSE) = FALSE"}) AS stuck_refunds
       FROM payments
+      ${statsDemoCondition}
     `);
 
     const st = statsRes.rows[0] || {
@@ -203,6 +212,7 @@ export class PlatformPaymentsFinancialService {
       providerPaymentId: r.provider_payment_id,
       providerOrderId: r.provider_order_id,
       reconciliationReason: r.reconciliation_reason,
+      isDemo: Boolean(r.is_demo),
       createdAt: r.created_at.toISOString(),
       updatedAt: r.updated_at.toISOString(),
     }));
@@ -235,6 +245,7 @@ export class PlatformPaymentsFinancialService {
       provider_payment_id: string | null;
       provider_order_id: string | null;
       reconciliation_reason: string | null;
+      is_demo: boolean;
       created_at: Date;
       updated_at: Date;
     }>(
@@ -252,6 +263,7 @@ export class PlatformPaymentsFinancialService {
         MAX(pa.provider_payment_id) AS provider_payment_id,
         MAX(pa.provider_order_id) AS provider_order_id,
         p.reconciliation_reason,
+        COALESCE(p.is_demo, FALSE) AS is_demo,
         p.created_at,
         p.updated_at
       FROM payments p
@@ -259,7 +271,7 @@ export class PlatformPaymentsFinancialService {
       JOIN organizations o ON o.id = s.organization_id
       LEFT JOIN payment_attempts pa ON pa.payment_id = p.id
       WHERE p.id = $1
-      GROUP BY p.id, p.store_id, s.name, o.name, p.checkout_id, p.order_id, p.amount, p.currency, p.status, p.provider, p.reconciliation_reason, p.created_at, p.updated_at`,
+      GROUP BY p.id, p.store_id, s.name, o.name, p.checkout_id, p.order_id, p.amount, p.currency, p.status, p.provider, p.reconciliation_reason, p.is_demo, p.created_at, p.updated_at`,
       [paymentId]
     );
 
@@ -325,6 +337,7 @@ export class PlatformPaymentsFinancialService {
       providerPaymentId: payment.provider_payment_id,
       providerOrderId: payment.provider_order_id,
       reconciliationReason: payment.reconciliation_reason,
+      isDemo: Boolean(payment.is_demo),
       createdAt: payment.created_at.toISOString(),
       updatedAt: payment.updated_at.toISOString(),
       attempts: attemptsRes.rows.map((a) => ({

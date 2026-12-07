@@ -17,6 +17,7 @@
     "@calcart/inventory": "workspace:*",
     "@calcart/orders": "workspace:*",
     "@calcart/payments": "workspace:*",
+    "@calcart/subscriptions": "workspace:*",
     "@calcart/types": "workspace:*",
     "@calcart/carts": "workspace:*",
     "@calcart/validation": "workspace:*"

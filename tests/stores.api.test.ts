@@ -6,6 +6,7 @@ import {
 } from "@calcart/db";
 import { serializeSessionCookie } from "@calcart/auth";
 import { createIsolatedDatabase } from "./helpers/postgres.js";
+import { seedActiveTestSubscription } from "./helpers/subscriptions.js";
 
 import {
   GET as getStores,
@@ -137,8 +138,27 @@ describe("Stores API Endpoints (/api/v1/stores/*)", { timeout: 30_000 }, () => {
       expect(body.data.settings.contactEmail).toBe("hello@myfirststore.com");
     });
 
-    it("creates a new store with ACTIVE status when specified", async () => {
+    it("creates a new store with ACTIVE status when specified and organization is entitled", async () => {
       const user = await createAuthenticatedUser("owner-active@test.com");
+      const draftRes = await postStores(
+        new Request("http://localhost:3000/api/v1/stores", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            cookie: user.cookie,
+          },
+          body: JSON.stringify({
+            name: "Seed Org Store",
+            slug: "seed-org-store",
+          }),
+        }),
+      );
+      const draftBody = await draftRes.json();
+      await seedActiveTestSubscription(db, {
+        organizationId: draftBody.data.organizationId,
+        planCode: "growth",
+      });
+
       const req = new Request("http://localhost:3000/api/v1/stores", {
         method: "POST",
         headers: {
@@ -148,6 +168,7 @@ describe("Stores API Endpoints (/api/v1/stores/*)", { timeout: 30_000 }, () => {
         body: JSON.stringify({
           name: "Active Store Direct",
           slug: "active-store-direct",
+          organizationId: draftBody.data.organizationId,
           status: "ACTIVE",
         }),
       });
@@ -322,7 +343,12 @@ describe("Stores API Endpoints (/api/v1/stores/*)", { timeout: 30_000 }, () => {
           body: JSON.stringify({ name: "Lifecycle Store" }),
         }),
       );
-      const storeId = (await createRes.json()).data.id;
+      const createdData = (await createRes.json()).data;
+      const storeId = createdData.id;
+      await seedActiveTestSubscription(db, {
+        organizationId: createdData.organizationId,
+        planCode: "starter",
+      });
 
       // 1. Activate
       const actRes = await activateStore(
@@ -388,7 +414,12 @@ describe("Stores API Endpoints (/api/v1/stores/*)", { timeout: 30_000 }, () => {
           body: JSON.stringify({ name: "Team Store" }),
         }),
       );
-      const storeId = (await createRes.json()).data.id;
+      const createdData = (await createRes.json()).data;
+      const storeId = createdData.id;
+      await seedActiveTestSubscription(db, {
+        organizationId: createdData.organizationId,
+        planCode: "growth",
+      });
 
       // Add colleague as staff
       const addRes = await postMember(

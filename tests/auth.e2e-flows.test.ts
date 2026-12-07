@@ -19,6 +19,7 @@ import {
 import { CustomerService } from "@calcart/customers";
 import { CartService } from "@calcart/carts";
 import { createIsolatedDatabase } from "./helpers/postgres.js";
+import { seedActiveTestSubscription } from "./helpers/subscriptions.js";
 import { requireAuth, requireStore } from "../apps/web/src/lib/api/guard.js";
 import { ApiHttpError } from "../apps/web/src/lib/api/errors.js";
 
@@ -155,6 +156,10 @@ describe("E2E Authentication, Onboarding & Multi-Tenant Account Flows", { timeou
         name: "Gadget Hub",
         slug: "gadget-hub",
       });
+      await seedActiveTestSubscription(db, {
+        organizationId: store.organizationId,
+        planCode: "growth",
+      });
 
       // 2. Owner invites a staff member
       const invitation = await storeService.createStoreInvitation(
@@ -241,6 +246,10 @@ describe("E2E Authentication, Onboarding & Multi-Tenant Account Flows", { timeou
         name: "Studio Two",
         slug: "studio-two",
       });
+      await seedActiveTestSubscription(db, {
+        organizationId: store.organizationId,
+        planCode: "growth",
+      });
 
       // Existing user already exists in the system
       const existingUser = await register(db, {
@@ -288,6 +297,10 @@ describe("E2E Authentication, Onboarding & Multi-Tenant Account Flows", { timeou
         name: "Role Test Store",
         slug: "role-test-store",
       });
+      await seedActiveTestSubscription(db, {
+        organizationId: store.organizationId,
+        planCode: "growth",
+      });
 
       await expect(
         storeService.createStoreInvitation(
@@ -314,6 +327,10 @@ describe("E2E Authentication, Onboarding & Multi-Tenant Account Flows", { timeou
       const store = await storeService.createStore(db, owner.user.id, {
         name: "Expiry Store",
         slug: "expiry-store",
+      });
+      await seedActiveTestSubscription(db, {
+        organizationId: store.organizationId,
+        planCode: "growth",
       });
 
       const invite = await storeService.createStoreInvitation(

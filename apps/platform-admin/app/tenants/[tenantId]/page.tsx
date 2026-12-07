@@ -130,6 +130,16 @@ export default function TenantDetailPage() {
   const [activeTab, setActiveTab] = useState<string>("overview");
   const [statusModalOpen, setStatusModalOpen] = useState(false);
   const [targetStatus, setTargetStatus] = useState<"ACTIVE" | "SUSPENDED" | "ARCHIVED">("SUSPENDED");
+  const [planModalOpen, setPlanModalOpen] = useState(false);
+  const [pendingPlan, setPendingPlan] = useState<{
+    planCode: string;
+    scope: "ORGANIZATION" | "STORE";
+    storeId?: string;
+  } | null>(null);
+  const [availablePlans, setAvailablePlans] = useState<
+    Array<{ id: string; code: string; name: string; billingScope: "STORE" | "ORGANIZATION" }>
+  >([]);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const fetchTenant = () => {
     setLoading(true);
@@ -164,26 +174,51 @@ export default function TenantDetailPage() {
     fetchTenant();
   };
 
-  const handlePlanChange = async (planCode: string) => {
-    const reason = prompt("Enter administrative reason for subscription plan adjustment:");
-    if (!reason || reason.trim().length < 5) {
-      alert("Plan update cancelled: a reason of at least 5 characters is required.");
-      return;
-    }
+  const handlePlanChange = (
+    planCode: string,
+    scope: "ORGANIZATION" | "STORE" = "ORGANIZATION",
+    storeId?: string,
+  ) => {
+    setActionError(null);
+    setPendingPlan({ planCode, scope, storeId });
+    setPlanModalOpen(true);
+  };
 
+  const confirmPlanChange = async (reason: string) => {
+    if (!pendingPlan) return;
     const res = await fetch(`/api/platform/tenants/${tenantId}/subscription`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ planCode, reason: reason.trim() }),
+      body: JSON.stringify({
+        planCode: pendingPlan.planCode,
+        scope: pendingPlan.scope,
+        storeId: pendingPlan.storeId ?? null,
+        reason: reason.trim(),
+      }),
     });
 
-    if (res.ok) {
-      fetchTenant();
-    } else {
+    if (!res.ok) {
       const json = await res.json();
-      alert(`Error updating plan: ${json.error?.message || "Failed"}`);
+      const message = json.error?.message || "Failed to update subscription plan";
+      setActionError(message);
+      throw new Error(message);
     }
+
+    setPlanModalOpen(false);
+    setPendingPlan(null);
+    fetchTenant();
   };
+
+  useEffect(() => {
+    fetch("/api/platform/subscriptions")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (j?.data?.plans) {
+          setAvailablePlans(j.data.plans);
+        }
+      })
+      .catch(() => undefined);
+  }, []);
 
   if (loading || !data) {
     return (
@@ -243,6 +278,29 @@ export default function TenantDetailPage() {
         onConfirm={handleStatusUpdate}
         onClose={() => setStatusModalOpen(false)}
       />
+
+      <ReasonModal
+        isOpen={planModalOpen}
+        title={`Assign Plan: ${pendingPlan?.planCode || ""}`}
+        description={
+          pendingPlan?.scope === "STORE"
+            ? "Granting a store-level subscription will override organization store limits for the selected store."
+            : "Assigning an organization subscription plan updates multi-store entitlements for this tenant."
+        }
+        isDestructive={false}
+        actionLabel="Confirm Plan Change"
+        onConfirm={confirmPlanChange}
+        onClose={() => {
+          setPlanModalOpen(false);
+          setPendingPlan(null);
+        }}
+      />
+
+      {actionError && (
+        <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-xs text-rose-300">
+          {actionError}
+        </div>
+      )}
 
       {/* Top Header & Breadcrumbs */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -665,25 +723,24 @@ export default function TenantDetailPage() {
                 Current tenant subscription tier, quota enforcement, and renewal terms
               </p>
             </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => handlePlanChange("starter")}
-                className="px-2.5 py-1 rounded bg-white/5 hover:bg-white/10 text-xs text-slate-300 font-mono"
-              >
-                Set Starter
-              </button>
-              <button
-                onClick={() => handlePlanChange("growth")}
-                className="px-2.5 py-1 rounded bg-blue-600/20 border border-blue-500/30 text-blue-400 hover:bg-blue-600 hover:text-white text-xs font-mono"
-              >
-                Set Growth
-              </button>
-              <button
-                onClick={() => handlePlanChange("enterprise")}
-                className="px-2.5 py-1 rounded bg-purple-600/20 border border-purple-500/30 text-purple-400 hover:bg-purple-600 hover:text-white text-xs font-mono"
-              >
-                Set Enterprise
-              </button>
+            <div className="flex items-center gap-2 flex-wrap">
+              {(availablePlans.length > 0
+                ? availablePlans.filter((p) => p.billingScope === "ORGANIZATION")
+                : [
+                    { code: "starter", name: "Starter" },
+                    { code: "growth", name: "Growth" },
+                    { code: "enterprise", name: "Enterprise" },
+                  ]
+              ).map((p) => (
+                <button
+                  key={p.code}
+                  type="button"
+                  onClick={() => handlePlanChange(p.code, "ORGANIZATION")}
+                  className="px-2.5 py-1 rounded bg-white/5 hover:bg-white/10 text-xs text-slate-300 font-mono"
+                >
+                  Set {p.name}
+                </button>
+              ))}
             </div>
           </div>
 

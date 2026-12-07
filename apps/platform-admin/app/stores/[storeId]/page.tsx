@@ -92,7 +92,33 @@ export default function StoreDetailPage() {
     );
   }
 
-  const { store, domains, members, recentOrders, metrics } = data;
+  const { store, domains, members, recentOrders, metrics, entitlement } = data as {
+    store: {
+      id: string;
+      organizationId: string;
+      organizationName: string;
+      name: string;
+      slug: string;
+      status: string;
+      currency: string;
+      locale: string;
+      timezone: string;
+      createdAt: string;
+    };
+    domains: Array<{ id: string; domain: string; status: string; isPrimary: boolean }>;
+    members: Array<{ userId: string; name: string; email: string; role: string; status: string; createdAt: string }>;
+    recentOrders: Array<{ id: string; orderNumber: string; totalAmount: number; currency: string; status: string; paymentStatus: string; customerEmail?: string | null; createdAt: string }>;
+    metrics: { productCount: number; orderCount: number; gmvCents: number; customerCount: number };
+    entitlement?: {
+      isEntitled: boolean;
+      canDeploy: boolean;
+      source: string;
+      plan: { name: string; code: string; billingScope: string; maxStores: number; maxProductsPerStore: number } | null;
+      isDemo: boolean;
+      expiresAt: string | null;
+      reasonCode: string | null;
+    };
+  };
   const formatCurrency = (cents: number) =>
     `${store.currency} ${(cents / 100).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
 
@@ -178,6 +204,21 @@ export default function StoreDetailPage() {
               <dt className="text-slate-400">Created Date</dt>
               <dd className="font-mono text-slate-300">
                 {new Date(store.createdAt).toLocaleString()}
+              </dd>
+            </div>
+            <div className="py-2.5 flex justify-between">
+              <dt className="text-slate-400">Deployment Entitlement</dt>
+              <dd className="font-mono text-right">
+                {entitlement?.isEntitled ? (
+                  <span className="text-emerald-400">
+                    {entitlement.plan?.name || entitlement.source}
+                    {entitlement.isDemo ? " (DEMO)" : ""}
+                  </span>
+                ) : (
+                  <span className="text-amber-400">
+                    {entitlement?.reasonCode || "SUBSCRIPTION_REQUIRED"}
+                  </span>
+                )}
               </dd>
             </div>
           </dl>

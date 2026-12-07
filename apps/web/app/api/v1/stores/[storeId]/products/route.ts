@@ -1,4 +1,5 @@
 import { ProductService } from "@calcart/products";
+import { EntitlementService } from "@calcart/subscriptions";
 import { hasRoleAtLeast } from "@calcart/tenant";
 import {
   ApiHttpError,
@@ -14,6 +15,7 @@ import {
 } from "@/lib/api";
 
 const productService = new ProductService();
+const entitlementService = new EntitlementService();
 
 interface RouteContext {
   params: Promise<{ storeId: string }>;
@@ -57,6 +59,7 @@ export async function POST(req: Request, context: RouteContext) {
     }
 
     const body = await validateBody(req, createProductValidator);
+    await entitlementService.assertWithinProductQuota(ctx.db, storeId, 1);
     const created = await productService.createProduct(ctx.db, storeId, body);
 
     return apiSuccess(created, { status: 201, requestId });

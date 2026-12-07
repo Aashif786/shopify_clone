@@ -28,7 +28,7 @@ export async function GET(req: Request, context: RouteContext) {
       throw new ApiHttpError(400, "INVALID_COLLECTION_SLUG", "Collection slug is required");
     }
 
-    const store = await storeService.getStoreBySlug(ctx.db, storeSlug);
+    const store = await storeService.getPublicStoreBySlug(ctx.db, storeSlug);
     if (store.status !== "ACTIVE") {
       throw new ApiHttpError(
         404,

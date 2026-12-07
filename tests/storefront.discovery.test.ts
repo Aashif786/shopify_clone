@@ -7,6 +7,7 @@ import {
 import { ProductService } from "@calcart/products";
 import { StoreService } from "@calcart/stores";
 import { createIsolatedDatabase } from "./helpers/postgres.js";
+import { seedActiveTestSubscription } from "./helpers/subscriptions.js";
 
 describe("Storefront Product Discovery (Search, Filters, Facets, Sorting)", { timeout: 60_000 }, () => {
   let close: (() => Promise<void>) | undefined;
@@ -37,6 +38,10 @@ describe("Storefront Product Discovery (Search, Filters, Facets, Sorting)", { ti
       locale: "en-US",
       timezone: "UTC",
     });
+    await seedActiveTestSubscription(db, {
+      organizationId: sA.organizationId,
+      planCode: "starter",
+    });
     await storeService.activateStore(db, sA.id, userAId);
     storeA = { id: sA.id, slug: sA.slug };
 
@@ -53,6 +58,10 @@ describe("Storefront Product Discovery (Search, Filters, Facets, Sorting)", { ti
       currency: "USD",
       locale: "en-US",
       timezone: "UTC",
+    });
+    await seedActiveTestSubscription(db, {
+      organizationId: sB.organizationId,
+      planCode: "starter",
     });
     await storeService.activateStore(db, sB.id, userBId);
     storeB = { id: sB.id, slug: sB.slug };

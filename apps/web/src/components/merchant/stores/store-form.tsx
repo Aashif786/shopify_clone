@@ -489,18 +489,18 @@ export function StoreForm({ onSuccess, onCancel }: StoreFormProps) {
             <FormField
               htmlFor="store-status"
               label="Store Status"
-              helperText="Active stores have immediate storefront availability. Draft stores remain hidden from public shoppers until activated in Settings."
+              helperText="New stores start as Draft while you configure catalog and design. Deploy live anytime after selecting a subscription plan in Billing."
             >
               <Select
                 id="store-status"
                 name="status"
-                value={formData.status || "ACTIVE"}
+                value={formData.status || "DRAFT"}
                 onChange={(e) =>
                   handleInputChange("status", e.target.value)
                 }
                 options={[
-                  { value: "ACTIVE", label: "Active (Storefront live & publicly accessible)" },
-                  { value: "DRAFT", label: "Draft (Storefront hidden until activated)" },
+                  { value: "DRAFT", label: "Draft (Private until subscribed & deployed)" },
+                  { value: "ACTIVE", label: "Active (Deploy immediately using active plan quota)" },
                 ]}
                 disabled={isSubmitting}
                 className="h-9 text-sm"

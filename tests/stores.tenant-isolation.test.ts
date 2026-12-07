@@ -3,6 +3,7 @@ import { generateUuidV7, runMigrations } from "@calcart/db";
 import { ForbiddenError } from "@calcart/tenant";
 import { StoreService } from "@calcart/stores";
 import { createIsolatedDatabase } from "./helpers/postgres.js";
+import { seedActiveTestSubscription } from "./helpers/subscriptions.js";
 
 describe(
   "Stores Tenant Isolation & Authorization Boundary",
@@ -58,6 +59,10 @@ describe(
       expect(updated.name).toBe("Store A Renamed");
 
       // Owner can manage lifecycle
+      await seedActiveTestSubscription(db, {
+        organizationId: store.organizationId,
+        planCode: "starter",
+      });
       const activated = await storeService.activateStore(db, store.id, ownerId);
       expect(activated.status).toBe("ACTIVE");
     });
@@ -124,6 +129,10 @@ describe(
       const store = await storeService.createStore(db, ownerId, {
         name: "Role Test Store",
       });
+      await seedActiveTestSubscription(db, {
+        organizationId: store.organizationId,
+        planCode: "growth",
+      });
 
       await storeService.addStoreMember(db, store.id, ownerId, {
         userId: staffId,
@@ -171,6 +180,10 @@ describe(
 
       const store = await storeService.createStore(db, ownerId, {
         name: "Owner Protected Store",
+      });
+      await seedActiveTestSubscription(db, {
+        organizationId: store.organizationId,
+        planCode: "growth",
       });
 
       await storeService.addStoreMember(db, store.id, ownerId, {

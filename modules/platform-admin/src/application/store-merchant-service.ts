@@ -1,4 +1,5 @@
 import type { Database } from "@calcart/db";
+import { EntitlementService, type StoreEntitlementResult } from "@calcart/subscriptions";
 import { PlatformAuditService } from "./audit-service.js";
 import { PlatformSecurityService } from "./security-service.js";
 import type { PlatformAdminRole } from "../domain/roles.js";
@@ -67,6 +68,7 @@ export interface StoreDetailRecord {
     capturedCents: number;
     refundCents: number;
   };
+  entitlement?: StoreEntitlementResult;
 }
 
 export type PlatformMerchantRole =
@@ -100,6 +102,7 @@ export interface MerchantSummaryRecord {
 export class PlatformStoreMerchantService {
   private readonly auditService: PlatformAuditService;
   private readonly securityService: PlatformSecurityService;
+  private readonly entitlementService = new EntitlementService();
 
   constructor(private readonly db: Database) {
     this.auditService = new PlatformAuditService(db);
@@ -336,6 +339,8 @@ export class PlatformStoreMerchantService {
       refund_cents: "0",
     };
 
+    const entitlement = await this.entitlementService.resolveStoreEntitlement(this.db, storeId);
+
     return {
       store: {
         id: store.id,
@@ -385,6 +390,7 @@ export class PlatformStoreMerchantService {
         capturedCents: parseInt(m.captured_cents, 10),
         refundCents: parseInt(m.refund_cents, 10),
       },
+      entitlement,
     };
   }
 

@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@calcart/db": "workspace:*",
+    "@calcart/subscriptions": "workspace:*",
     "@calcart/tenant": "workspace:*",
     "@calcart/types": "workspace:*",
     "@calcart/validation": "workspace:*"

@@ -12,7 +12,7 @@ export async function POST(
     const admin = await requirePlatformAdmin("subscriptions:write");
     const { tenantId } = await params;
     const body = await req.json();
-    const { planCode, reason } = body;
+    const { planCode, reason, scope, storeId, status, periodDays } = body;
 
     if (!planCode) {
       return NextResponse.json(
@@ -33,6 +33,10 @@ export async function POST(
     await governanceService.updateTenantSubscription({
       tenantId,
       planCode,
+      scope,
+      storeId,
+      status,
+      periodDays: typeof periodDays === "number" ? periodDays : undefined,
       reason: reason.trim(),
       actorId: admin.userId,
       actorRole: admin.role,
@@ -40,7 +44,7 @@ export async function POST(
       userAgent,
     });
 
-    return NextResponse.json({ data: { success: true, planCode } });
+    return NextResponse.json({ data: { success: true, planCode, scope, storeId } });
   } catch (error) {
     return formatAuthErrorResponse(error);
   }

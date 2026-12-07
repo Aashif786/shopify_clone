@@ -27,6 +27,7 @@
     "@calcart/products": "workspace:*",
     "@calcart/shipping": "workspace:*",
     "@calcart/stores": "workspace:*",
+    "@calcart/subscriptions": "workspace:*",
     "@calcart/tax": "workspace:*",
     "@calcart/tenant": "workspace:*",
     "@calcart/types": "workspace:*",

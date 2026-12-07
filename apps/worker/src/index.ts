@@ -43,10 +43,12 @@ export type {
 } from "./jobs/carts/cart-cleanup-job.js";
 import { CartCleanupJob } from "./jobs/carts/cart-cleanup-job.js";
 import { WebhookDispatchJob } from "./jobs/webhooks/webhook-dispatch-job.js";
+import { SubscriptionLifecycleJob } from "./jobs/subscriptions/subscription-lifecycle-job.js";
 export type {
   WebhookDispatchJobOptions,
   WebhookDispatchJobResult,
 } from "./jobs/webhooks/webhook-dispatch-job.js";
+export type { SubscriptionLifecycleJobResult } from "./jobs/subscriptions/subscription-lifecycle-job.js";
 import { PaymentRecoveryScheduler } from "./schedulers/payment-recovery-scheduler.js";
 
 export {
@@ -57,6 +59,7 @@ export {
   NotificationDispatchJob,
   CartCleanupJob,
   WebhookDispatchJob,
+  SubscriptionLifecycleJob,
   PaymentRecoveryScheduler,
 };
 export type {
@@ -117,6 +120,7 @@ export async function startWorker(options?: {
   const notificationJob = new NotificationDispatchJob();
   const cartCleanupJob = new CartCleanupJob();
   const webhookDispatchJob = new WebhookDispatchJob();
+  const subscriptionLifecycleJob = new SubscriptionLifecycleJob();
 
   const scheduler = new PaymentRecoveryScheduler(
     database,
@@ -128,6 +132,7 @@ export async function startWorker(options?: {
     notificationJob,
     cartCleanupJob,
     webhookDispatchJob,
+    subscriptionLifecycleJob,
   );
 
   scheduler.start();

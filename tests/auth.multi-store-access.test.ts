@@ -16,6 +16,7 @@ import {
   resolveRequestContext,
 } from "@/lib/api/index.js";
 import { createIsolatedDatabase } from "./helpers/postgres.js";
+import { seedActiveTestSubscription } from "./helpers/subscriptions.js";
 
 describe("Multi-Store Access Control & Tenant Boundaries", { timeout: 45_000 }, () => {
   let close: (() => Promise<void>) | undefined;
@@ -98,6 +99,10 @@ describe("Multi-Store Access Control & Tenant Boundaries", { timeout: 45_000 }, 
       name: "Store Two",
       slug: "store-two",
     });
+    await seedActiveTestSubscription(db, {
+      organizationId: store2.organizationId,
+      planCode: "growth",
+    });
 
     await storeService.addStoreMember(db, store2.id, otherOwner.user.id, {
       userId: multiUser.user.id,
@@ -134,6 +139,10 @@ describe("Multi-Store Access Control & Tenant Boundaries", { timeout: 45_000 }, 
       name: "Bob Shop",
       slug: "bob-shop",
     });
+    await seedActiveTestSubscription(db, {
+      organizationId: storeB.organizationId,
+      planCode: "growth",
+    });
 
     // Alice is Owner in Store A, Staff in Store B
     await storeService.addStoreMember(db, storeB.id, bob.user.id, {
@@ -163,6 +172,10 @@ describe("Multi-Store Access Control & Tenant Boundaries", { timeout: 45_000 }, 
       name: "Assigned Store",
       slug: "assigned-store",
     });
+    await seedActiveTestSubscription(db, {
+      organizationId: assignedStore.organizationId,
+      planCode: "growth",
+    });
 
     const unassignedStore = await storeService.createStore(db, thirdParty.user.id, {
       name: "Unassigned Store",
@@ -191,6 +204,10 @@ describe("Multi-Store Access Control & Tenant Boundaries", { timeout: 45_000 }, 
     const store = await storeService.createStore(db, owner.user.id, {
       name: "Store 5",
       slug: "store-5",
+    });
+    await seedActiveTestSubscription(db, {
+      organizationId: store.organizationId,
+      planCode: "growth",
     });
 
     await storeService.addStoreMember(db, store.id, owner.user.id, {
@@ -282,6 +299,10 @@ describe("Multi-Store Access Control & Tenant Boundaries", { timeout: 45_000 }, 
       name: "Store Seven",
       slug: "store-seven",
     });
+    await seedActiveTestSubscription(db, {
+      organizationId: store.organizationId,
+      planCode: "growth",
+    });
 
     const membership = await storeService.addStoreMember(db, store.id, owner.user.id, {
       userId: staff.user.id,
@@ -358,6 +379,10 @@ describe("Multi-Store Access Control & Tenant Boundaries", { timeout: 45_000 }, 
       name: "Store Ten",
       slug: "store-ten",
     });
+    await seedActiveTestSubscription(db, {
+      organizationId: store.organizationId,
+      planCode: "growth",
+    });
 
     const staffMember = await storeService.addStoreMember(db, store.id, owner.user.id, {
       userId: staff.user.id,
@@ -415,6 +440,10 @@ describe("Multi-Store Access Control & Tenant Boundaries", { timeout: 45_000 }, 
       name: "Store Eleven",
       slug: "store-eleven",
     });
+    await seedActiveTestSubscription(db, {
+      organizationId: store.organizationId,
+      planCode: "growth",
+    });
 
     // Adding candidate works
     await storeService.addStoreMember(db, store.id, owner.user.id, {
@@ -448,6 +477,10 @@ describe("Multi-Store Access Control & Tenant Boundaries", { timeout: 45_000 }, 
     const store = await storeService.createStore(db, owner.user.id, {
       name: "Store Twelve",
       slug: "store-twelve",
+    });
+    await seedActiveTestSubscription(db, {
+      organizationId: store.organizationId,
+      planCode: "growth",
     });
 
     const invite = await storeService.createStoreInvitation(db, store.id, owner.user.id, {

@@ -29,7 +29,7 @@ export async function POST(req: Request, context: RouteContext) {
     const { storeSlug, addressId } = await Promise.resolve(context.params);
     validateUuid(addressId, "addressId");
 
-    const store = await storeService.getStoreBySlug(ctx.db, storeSlug);
+    const store = await storeService.getPublicStoreBySlug(ctx.db, storeSlug);
     const customer = await customerService.getCustomerByUserId(
       ctx.db,
       store.id,

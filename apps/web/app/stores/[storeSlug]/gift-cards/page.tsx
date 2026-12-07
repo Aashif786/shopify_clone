@@ -27,7 +27,7 @@ export default async function StoreGiftCardsPage({ params }: StoreGiftCardsPageP
 
   let store;
   try {
-    store = await storeService.getStoreBySlug(db, storeSlug);
+    store = await storeService.getPublicStoreBySlug(db, storeSlug);
   } catch {
     notFound();
   }

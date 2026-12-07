@@ -39,7 +39,7 @@ export async function GET(req: Request, context: RouteContext) {
     }
     validateUuid(returnId, "returnId");
 
-    const store = await storeService.getStoreBySlug(ctx.db, storeSlug);
+    const store = await storeService.getPublicStoreBySlug(ctx.db, storeSlug);
     if (store.status !== "ACTIVE") {
       throw new ApiHttpError(404, "STORE_NOT_FOUND", "Store is not publicly available");
     }

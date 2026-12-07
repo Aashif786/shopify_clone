@@ -90,6 +90,11 @@ describe("Products API Endpoints (/api/v1/stores/[storeId]/products/*)", { timeo
       locale: "en-US",
       timezone: "UTC",
     });
+    const { seedActiveTestSubscription } = await import("./helpers/subscriptions.js");
+    await seedActiveTestSubscription(db, {
+      organizationId: store.organizationId,
+      planCode: "growth",
+    });
     return { user, store };
   }
 

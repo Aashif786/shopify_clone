@@ -85,6 +85,11 @@ describe("Carts API Endpoints (/api/v1/stores/[storeId]/carts/*)", { timeout: 30
       locale: "en-US",
       timezone: "UTC",
     });
+    const { seedActiveTestSubscription } = await import("../helpers/subscriptions.js");
+    await seedActiveTestSubscription(db, {
+      organizationId: store.organizationId,
+      planCode: "growth",
+    });
     return { user, store };
   }
 

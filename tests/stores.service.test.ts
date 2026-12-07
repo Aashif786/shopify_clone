@@ -12,8 +12,9 @@ import {
   StoreService,
 } from "@calcart/stores";
 import { createIsolatedDatabase } from "./helpers/postgres.js";
+import { seedActiveTestSubscription } from "./helpers/subscriptions.js";
 
-describe("Stores Application Service Integration", { timeout: 30_000 }, () => {
+describe("Stores Application Service Integration", { timeout: 120_000 }, () => {
   let close: (() => Promise<void>) | undefined;
   const storeService = new StoreService();
 
@@ -67,6 +68,7 @@ describe("Stores Application Service Integration", { timeout: 30_000 }, () => {
       expect(store.currency).toBe("USD");
       expect(store.settings).toEqual({
         contactEmail: "contact@acme.com",
+        supportEmail: "contact@acme.com",
         contactPhone: "+15550100",
         description: "Finest quality clothing",
       });
@@ -116,9 +118,18 @@ describe("Stores Application Service Integration", { timeout: 30_000 }, () => {
       const db = await setupDb();
       const userId = await createTestUser(db);
 
+      const firstStore = await storeService.createStore(db, userId, {
+        name: "Org Seed Store",
+      });
+      await seedActiveTestSubscription(db, {
+        organizationId: firstStore.organizationId,
+        planCode: "growth",
+      });
+
       const store = await storeService.createStore(db, userId, {
         name: "Active Provisioned Store",
         slug: "active-provisioned-store",
+        organizationId: firstStore.organizationId,
         status: "ACTIVE",
       });
 
@@ -214,6 +225,10 @@ describe("Stores Application Service Integration", { timeout: 30_000 }, () => {
         name: "Active Store",
         currency: "USD",
       });
+      await seedActiveTestSubscription(db, {
+        organizationId: store.organizationId,
+        planCode: "starter",
+      });
 
       await storeService.activateStore(db, store.id, userId);
 
@@ -234,6 +249,10 @@ describe("Stores Application Service Integration", { timeout: 30_000 }, () => {
         name: "Lifecycle Test Store",
       });
       expect(store.status).toBe("DRAFT");
+      await seedActiveTestSubscription(db, {
+        organizationId: store.organizationId,
+        planCode: "starter",
+      });
 
       const active = await storeService.activateStore(db, store.id, userId);
       expect(active.status).toBe("ACTIVE");
@@ -276,6 +295,10 @@ describe("Stores Application Service Integration", { timeout: 30_000 }, () => {
 
       const store = await storeService.createStore(db, ownerId, {
         name: "Membership Store",
+      });
+      await seedActiveTestSubscription(db, {
+        organizationId: store.organizationId,
+        planCode: "growth",
       });
 
       const member = await storeService.addStoreMember(db, store.id, ownerId, {
@@ -333,6 +356,10 @@ describe("Stores Application Service Integration", { timeout: 30_000 }, () => {
 
       const store = await storeService.createStore(db, owner1, {
         name: "Co-owned Store",
+      });
+      await seedActiveTestSubscription(db, {
+        organizationId: store.organizationId,
+        planCode: "growth",
       });
 
       const secondOwner = await storeService.addStoreMember(
@@ -394,6 +421,10 @@ describe("Stores Application Service Integration", { timeout: 30_000 }, () => {
       const store = await storeService.createStore(db, ownerId, {
         name: "Invited Team Store",
       });
+      await seedActiveTestSubscription(db, {
+        organizationId: store.organizationId,
+        planCode: "growth",
+      });
 
       // 1. Owner invites staff member
       const invitation = await storeService.createStoreInvitation(
@@ -453,6 +484,10 @@ describe("Stores Application Service Integration", { timeout: 30_000 }, () => {
       const store = await storeService.createStore(db, ownerId, {
         name: "Revoke Store",
       });
+      await seedActiveTestSubscription(db, {
+        organizationId: store.organizationId,
+        planCode: "growth",
+      });
 
       const invitation = await storeService.createStoreInvitation(
         db,
@@ -487,6 +522,11 @@ describe("Stores Application Service Integration", { timeout: 30_000 }, () => {
         name: "Artisan Woodworks",
         slug: "artisan-woodworks",
       });
+      await seedActiveTestSubscription(db, {
+        organizationId: store.organizationId,
+        planCode: "growth",
+      });
+      await storeService.deployStore(db, store.id, ownerId);
 
       // 1. Initial getLandingPage returns default draft with mode 'default' and null publishedConfig
       const initial = await storeService.getLandingPage(db, store.id, ownerId);
