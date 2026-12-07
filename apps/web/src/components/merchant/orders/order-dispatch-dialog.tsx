@@ -173,7 +173,7 @@ export function OrderDispatchDialog({
                   type="button"
                   onClick={() => handleSelectPreset(p)}
                   disabled={isSubmitting}
-                  className={`text-left p-2.5 rounded-xl border text-xs transition-all ${
+                  className={`text-left p-2.5 rounded-xl border text-xs transition-colors duration-150 ease-out motion-reduce:transition-none ${
                     isSelected
                       ? "border-primary bg-primary/10 text-foreground font-semibold shadow-xs ring-1 ring-primary/30"
                       : "border-border/60 bg-card hover:bg-muted/50 text-muted-foreground"

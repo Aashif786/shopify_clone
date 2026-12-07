@@ -3,8 +3,9 @@
 import { OrderInvoiceLink } from "../../shared/order-invoice-link";
 import React from "react";
 import Link from "next/link";
-import type { OrderAddressDTO, OrderDTO, OrderItemDTO, OrderStatusHistoryDTO, ShipmentDTO } from "@calcart/orders";
+import type { OrderAddressDTO, OrderDTO, OrderItemDTO, ShipmentDTO } from "@calcart/orders";
 import type { OrderRefundSummaryDTO, RefundDTO } from "@calcart/payments";
+import type { ReturnRequestDTO } from "@calcart/returns";
 import {
   Alert,
   Badge,
@@ -20,19 +21,23 @@ import {
   formatOrderPrice,
   getNextOrderAction,
   type NextOrderAction,
+  type OrderPaymentSummary,
 } from "../../../lib/merchant-order-helpers";
 import {
   OrderFulfillmentBadge,
   OrderPaymentBadge,
   OrderStatusBadge,
+  ShipmentStatusBadge,
 } from "./order-status-badge";
+import { OrderLifecycleStepper } from "./order-lifecycle-stepper";
+import { OrderUnifiedTimeline } from "./order-unified-timeline";
+import { OrderReturnsCard } from "./order-returns-card";
 import {
   ArrowLeft,
   Package,
   CreditCard,
   Truck,
   User,
-  Clock,
   RotateCcw,
   XCircle,
   Receipt,
@@ -40,6 +45,8 @@ import {
   Printer,
   ExternalLink,
   Banknote,
+  AlertTriangle,
+  ShieldCheck,
 } from "lucide-react";
 
 export interface OrderDetailsViewProps {
@@ -57,6 +64,12 @@ export interface OrderDetailsViewProps {
   isAdvancingStatus?: boolean;
   /** The order's shipment, once it has been dispatched. */
   shipment?: ShipmentDTO | null;
+  /** Payment and gateway attempt summary from lifecycle BFF. */
+  paymentSummary?: OrderPaymentSummary | null;
+  /** Return requests associated with this order. */
+  returns?: ReturnRequestDTO[];
+  /** Resolved actor UUID -> display name map for timeline events. */
+  actorNames?: Record<string, string>;
   /** Marks a COD order as paid once cash is received. */
   onMarkPaid?: () => void;
   /** True while mark-paid request is in flight. */
@@ -65,6 +78,12 @@ export interface OrderDetailsViewProps {
   onMarkDelivered?: () => void;
   /** True while mark-delivered request is in flight. */
   isMarkingDelivered?: boolean;
+  /** Marks a dispatched shipment as delivery failed with reason. */
+  onMarkDeliveryFailed?: () => void;
+  /** True while mark-delivery-failed request is in flight. */
+  isMarkingDeliveryFailed?: boolean;
+  /** Callback to reload order lifecycle after return actions. */
+  onRefreshLifecycle?: () => Promise<void> | void;
 }
 
 export function OrderDetailsView({
@@ -78,10 +97,16 @@ export function OrderDetailsView({
   onDispatch,
   isAdvancingStatus = false,
   shipment = null,
+  paymentSummary = null,
+  returns,
+  actorNames,
   onMarkPaid,
   isMarkingPaid = false,
   onMarkDelivered,
   isMarkingDelivered = false,
+  onMarkDeliveryFailed,
+  isMarkingDeliveryFailed = false,
+  onRefreshLifecycle,
 }: OrderDetailsViewProps) {
   const nextAction = onAdvanceStatus || onDispatch ? getNextOrderAction(order) : null;
   const isCancellable = canCancelOrderStatus(order.status);
@@ -124,6 +149,15 @@ export function OrderDetailsView({
             <OrderStatusBadge status={order.status} size="sm" />
             <OrderPaymentBadge status={order.paymentStatus} size="sm" />
             <OrderFulfillmentBadge status={order.fulfillmentStatus} size="sm" />
+            {paymentSummary?.isDemo && (
+              <Badge
+                variant="warning"
+                size="sm"
+                className="font-mono text-[10px] uppercase"
+              >
+                Demo Payment
+              </Badge>
+            )}
           </div>
           <p className="text-xs text-muted-foreground m-0 flex items-center gap-2 flex-wrap">
             <span>Placed <span className="font-mono text-foreground font-medium">{formatOrderDate(order.createdAt)}</span></span>
@@ -235,6 +269,33 @@ export function OrderDetailsView({
           </p>
         </Alert>
       )}
+
+      {/* Delivery Failed Alert Banner */}
+      {shipment?.status === "DELIVERY_FAILED" && order.status !== "CANCELLED" && (
+        <Alert variant="warning" title="Delivery Attempt Failed">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
+            <div>
+              {shipment.carrierName} reported a delivery issue
+              {shipment.failedAt ? ` on ${formatOrderDate(shipment.failedAt)}` : ""}.
+              {shipment.carrierStatus ? ` Status: ${shipment.carrierStatus}.` : ""}
+            </div>
+            {onMarkDelivered && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={onMarkDelivered}
+                disabled={isMarkingDelivered}
+                className="h-7 text-xs font-semibold shrink-0"
+              >
+                {isMarkingDelivered ? "Updating..." : "Retry: Mark Delivered"}
+              </Button>
+            )}
+          </div>
+        </Alert>
+      )}
+
+      {/* Lifecycle Stage Stepper */}
+      <OrderLifecycleStepper order={order} shipment={shipment} />
 
       {/* Main 2-Column Content Layout: 8 cols main, 4 cols sidebar */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -479,51 +540,28 @@ export function OrderDetailsView({
             </CardContent>
           </Card>
 
-          {/* Status History & Audit Trail */}
-          <Card className="rounded-xl border border-border/60 bg-card shadow-xs">
-            <CardHeader className="p-4 sm:p-5 pb-3 border-b border-border/60">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-primary" />
-                  <CardTitle className="text-base font-semibold text-foreground">
-                    Order Lifecycle & Audit Timeline
-                  </CardTitle>
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent className="p-5">
-              {(!order.statusHistory || order.statusHistory.length === 0) ? (
-                <p className="m-0 text-xs text-muted-foreground">
-                  No previous transition records found. Current status: <strong className="text-foreground">{order.status}</strong>.
-                </p>
-              ) : (
-                <div className="relative pl-6 space-y-4 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-[1px] before:bg-border/60">
-                  {order.statusHistory.map((entry: OrderStatusHistoryDTO, index: number) => (
-                    <div
-                      key={entry.id || index}
-                      className="relative"
-                    >
-                      <div className="absolute -left-6 top-1 w-2.5 h-2.5 rounded-full bg-primary ring-4 ring-primary/20" />
-                      <div className="min-w-0">
-                        <div className="flex justify-between flex-wrap gap-1">
-                          <span className="font-semibold text-xs text-foreground">
-                            {entry.fromStatus ? `${entry.fromStatus} → ${entry.toStatus}` : `Created as ${entry.toStatus}`}
-                          </span>
-                          <span className="text-xs font-mono text-muted-foreground">
-                            {formatOrderDate(entry.createdAt)}
-                          </span>
-                        </div>
-                        <div className="text-xs text-muted-foreground mt-0.5">
-                          Actor: <strong className="text-foreground">{entry.actorType}</strong>
-                          {entry.reason && ` • "${entry.reason}"`}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
+          {/* Returns & RMAs Card */}
+          {returns !== undefined && (
+            <OrderReturnsCard
+              storeId={order.storeId}
+              order={order}
+              returns={returns}
+              userRole={
+                userRole === "owner" || userRole === "admin" ? userRole : "staff"
+              }
+              onReturnUpdated={onRefreshLifecycle}
+            />
+          )}
+
+          {/* Unified Order, Payment, Shipment & Returns Timeline */}
+          <OrderUnifiedTimeline
+            order={order}
+            shipment={shipment}
+            refundSummary={refundSummary}
+            paymentSummary={paymentSummary}
+            returns={returns}
+            actorNames={actorNames}
+          />
         </div>
 
         {/* Right Column: Customer, Payment & Fulfillment Info (4 cols, sticky) */}
@@ -536,13 +574,7 @@ export function OrderDetailsView({
                   <Truck className="w-4 h-4 text-primary" />
                   <CardTitle className="text-base font-semibold text-foreground">Fulfillment Pipeline</CardTitle>
                 </div>
-                <Badge
-                  variant={order.fulfillmentStatus === "FULFILLED" ? "success" : "neutral"}
-                  size="sm"
-                  className="text-[10px] font-semibold"
-                >
-                  {order.fulfillmentStatus === "FULFILLED" ? "Fulfilled" : "Pending"}
-                </Badge>
+                <OrderFulfillmentBadge status={order.fulfillmentStatus} size="sm" />
               </div>
             </CardHeader>
             <CardContent className="p-5 space-y-3.5 text-xs">
@@ -584,13 +616,20 @@ export function OrderDetailsView({
                     </div>
                   )}
 
+                  {shipment && (
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="text-muted-foreground">Shipment Status:</span>
+                      <ShipmentStatusBadge status={shipment.status} size="sm" />
+                    </div>
+                  )}
+
                   {shipment?.carrierStatus && (
                     <div className="text-muted-foreground text-[11px]">
                       Status: <strong>{shipment.carrierStatus}</strong>
                     </div>
                   )}
 
-                  <div className="flex items-center gap-2 pt-1">
+                  <div className="flex items-center gap-2 flex-wrap pt-1">
                     {(shipment?.trackingUrl || order.trackingUrl) &&
                       /^https?:\/\//i.test(shipment?.trackingUrl || order.trackingUrl || "") && (
                       <a
@@ -604,30 +643,51 @@ export function OrderDetailsView({
                       </a>
                     )}
 
-                    <a
-                      href={`/api/v1/stores/${encodeURIComponent(order.storeId)}/orders/${encodeURIComponent(order.id)}/shipments/label`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn btn-primary btn-sm h-7 text-[11px] font-medium inline-flex items-center gap-1 px-2.5 rounded-lg bg-primary text-primary-foreground hover:opacity-90 shadow-xs"
-                      title="Open printable 4x6 thermal shipping label"
-                      data-testid="print-shipping-label-btn"
-                    >
-                      <Printer className="w-3 h-3" />
-                      <span>Print Label</span>
-                    </a>
+                    {shipment ? (
+                      <a
+                        href={`/api/v1/stores/${encodeURIComponent(order.storeId)}/orders/${encodeURIComponent(order.id)}/shipments/label`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn btn-primary btn-sm h-7 text-[11px] font-medium inline-flex items-center gap-1 px-2.5 rounded-lg bg-primary text-primary-foreground hover:opacity-90 shadow-xs"
+                        title="Open printable 4x6 thermal shipping label"
+                        data-testid="print-shipping-label-btn"
+                      >
+                        <Printer className="w-3 h-3" />
+                        <span>Print Label</span>
+                      </a>
+                    ) : (
+                      <span className="text-[11px] text-muted-foreground">
+                        Manual tracking only (no carrier label generated).
+                      </span>
+                    )}
 
                     {shipment?.status === "DISPATCHED" && onMarkDelivered && (
                       <Button
                         variant="outline"
                         size="sm"
                         onClick={onMarkDelivered}
-                        disabled={isMarkingDelivered}
-                        className="h-7 text-[11px] font-semibold gap-1 px-2.5 rounded-lg border-emerald-500/40 text-emerald-600 hover:bg-emerald-500/10 hover:border-emerald-500"
-                        title="Mark shipment as delivered and complete order"
+                        disabled={isMarkingDelivered || isMarkingDeliveryFailed}
+                        className="h-7 text-[11px] font-semibold gap-1 px-2.5 rounded-lg border-emerald-500/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 hover:border-emerald-500"
+                        title="Mark shipment as delivered"
                         data-testid="mark-shipment-delivered-btn"
                       >
                         <CheckCircle2 className="w-3 h-3" />
                         <span>{isMarkingDelivered ? "Updating..." : "Mark Delivered"}</span>
+                      </Button>
+                    )}
+
+                    {shipment?.status === "DISPATCHED" && onMarkDeliveryFailed && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={onMarkDeliveryFailed}
+                        disabled={isMarkingDeliveryFailed || isMarkingDelivered}
+                        className="h-7 text-[11px] font-semibold gap-1 px-2.5 rounded-lg border-red-500/35 text-red-600 dark:text-red-400 hover:bg-red-500/10 hover:border-red-500"
+                        title="Record a failed delivery attempt"
+                        data-testid="mark-shipment-delivery-failed-btn"
+                      >
+                        <AlertTriangle className="w-3 h-3" />
+                        <span>{isMarkingDeliveryFailed ? "Recording..." : "Delivery Failed"}</span>
                       </Button>
                     )}
                   </div>
@@ -743,10 +803,49 @@ export function OrderDetailsView({
                 <div className="text-muted-foreground uppercase font-semibold text-[11px]">
                   Payment Status
                 </div>
-                <div className="mt-1">
+                <div className="mt-1 flex items-center gap-2 flex-wrap">
                   <OrderPaymentBadge status={order.paymentStatus} size="md" />
+                  {paymentSummary?.provider && (
+                    <Badge variant="neutral" size="sm" className="font-mono text-[10px] uppercase">
+                      {paymentSummary.provider}
+                    </Badge>
+                  )}
+                  {paymentSummary?.isDemo && (
+                    <Badge variant="warning" size="sm" className="font-mono text-[10px]">
+                      Simulated / Non-Production
+                    </Badge>
+                  )}
                 </div>
               </div>
+
+              {paymentSummary?.reconciliationReason && (
+                <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-[11px] space-y-0.5">
+                  <div className="font-semibold flex items-center gap-1">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    <span>Reconciliation Attention</span>
+                  </div>
+                  <div>{paymentSummary.reconciliationReason}</div>
+                </div>
+              )}
+
+              {paymentSummary && (
+                <div className="border-t border-border/50 pt-2.5 space-y-1 text-xs">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Captured</span>
+                    <span className="font-mono tabular-nums font-medium text-foreground">
+                      {formatOrderPrice(paymentSummary.capturedAmount, paymentSummary.currency)}
+                    </span>
+                  </div>
+                  {paymentSummary.refundedAmount > 0 && (
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Refunded</span>
+                      <span className="font-mono tabular-nums font-medium text-amber-700 dark:text-amber-400">
+                        -{formatOrderPrice(paymentSummary.refundedAmount, paymentSummary.currency)}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {order.paymentStatus === "PENDING" && onMarkPaid && (
                 <div className="pt-1">
@@ -786,6 +885,42 @@ export function OrderDetailsView({
                 </div>
               )}
 
+              {paymentSummary && paymentSummary.attempts.length > 0 && (
+                <div className="border-t border-border/50 pt-2.5 space-y-1.5">
+                  <div className="text-muted-foreground uppercase font-semibold text-[11px]">
+                    Gateway Attempts ({paymentSummary.attempts.length})
+                  </div>
+                  <div className="space-y-1.5">
+                    {paymentSummary.attempts.map((attempt) => (
+                      <div
+                        key={attempt.id}
+                        className="p-2 rounded border border-border/50 bg-muted/30 text-[11px] space-y-0.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono font-medium text-foreground">
+                            {attempt.attemptNumber ? `#${attempt.attemptNumber} ` : ""}
+                            {attempt.provider}
+                          </span>
+                          <span className="font-mono text-[10px] uppercase font-semibold text-foreground/85">
+                            {attempt.status}
+                          </span>
+                        </div>
+                        {(attempt.providerPaymentId || attempt.providerOrderId) && (
+                          <div className="font-mono text-[10px] text-muted-foreground truncate">
+                            {attempt.providerPaymentId || attempt.providerOrderId}
+                          </div>
+                        )}
+                        {(attempt.failureCode || attempt.failureMessage) && (
+                          <div className="text-[10px] text-red-600 dark:text-red-400">
+                            {[attempt.failureCode, attempt.failureMessage].filter(Boolean).join(": ")}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <OrderInvoiceLink
                 invoicePath={`/api/v1/stores/${encodeURIComponent(order.storeId)}/orders/${encodeURIComponent(order.id)}/invoice`}
                 paymentStatus={order.paymentStatus}
@@ -793,8 +928,12 @@ export function OrderDetailsView({
               />
 
               <div className="bg-muted/40 p-2.5 rounded-lg border border-border/50 text-[11px] text-muted-foreground flex items-start gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
-                <span>Payments are verified with backend HMAC signatures and encrypted test credentials.</span>
+                <ShieldCheck className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
+                <span>
+                  {paymentSummary?.isDemo
+                    ? "Processed in simulated Demo Payment mode for non-production order verification."
+                    : "Payment states are enforced server-side with cryptographic signature verification and webhook reconciliation."}
+                </span>
               </div>
             </CardContent>
           </Card>

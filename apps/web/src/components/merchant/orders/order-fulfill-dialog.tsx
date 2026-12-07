@@ -1,13 +1,14 @@
 "use client";
 
 import React, { useState } from "react";
-import type { OrderDTO } from "@calcart/orders";
+import type { OrderDTO, OrderFulfillmentStatus } from "@calcart/orders";
 import {
   Alert,
   Button,
   Dialog,
   FormField,
   Input,
+  Select,
   Textarea,
 } from "@calcart/ui";
 import { ApiClientError, apiClient } from "../../../lib/api-client";
@@ -30,6 +31,9 @@ export function OrderFulfillDialog({
   onClose,
   onSuccess,
 }: OrderFulfillDialogProps) {
+  const [fulfillmentStatus, setFulfillmentStatus] = useState<
+    Extract<OrderFulfillmentStatus, "FULFILLED" | "PARTIALLY_FULFILLED">
+  >("FULFILLED");
   const [carrier, setCarrier] = useState<string>("");
   const [trackingNumber, setTrackingNumber] = useState<string>("");
   const [trackingUrl, setTrackingUrl] = useState<string>("");
@@ -41,6 +45,7 @@ export function OrderFulfillDialog({
 
   const handleClose = () => {
     if (isSubmitting) return;
+    setFulfillmentStatus("FULFILLED");
     setCarrier("");
     setTrackingNumber("");
     setTrackingUrl("");
@@ -60,7 +65,7 @@ export function OrderFulfillDialog({
       const updatedOrder = await apiClient.post<OrderDTO>(
         `/api/v1/stores/${encodeURIComponent(storeId)}/orders/${encodeURIComponent(order.id)}/fulfill`,
         {
-          fulfillmentStatus: "FULFILLED",
+          fulfillmentStatus,
           trackingCompany: carrier.trim() || undefined,
           trackingNumber: trackingNumber.trim() || undefined,
           trackingUrl: trackingUrl.trim() || undefined,
@@ -142,9 +147,37 @@ export function OrderFulfillDialog({
             Items to ship: {itemCount} {itemCount === 1 ? "unit" : "units"} ({order.items?.length ?? 0} line items)
           </div>
           <div className="text-muted-foreground text-[11px]">
-            Status will transition to Shipped and record in the order audit log.
+            {fulfillmentStatus === "PARTIALLY_FULFILLED"
+              ? "Records partial fulfillment progress without transitioning the order to Shipped yet."
+              : "Marks fulfillment complete, transitions Confirmed/Processing orders to Shipped, and logs the update. Use Dispatch order to generate a printable shipping label."}
           </div>
         </div>
+
+        {/* Fulfillment Scope */}
+        <FormField
+          label="Fulfillment Scope"
+          helperText="Choose Partial if remaining items will ship separately"
+          htmlFor="fulfillment-scope-select"
+        >
+          <Select
+            id="fulfillment-scope-select"
+            value={fulfillmentStatus}
+            onChange={(e) =>
+              setFulfillmentStatus(
+                e.target.value as Extract<
+                  OrderFulfillmentStatus,
+                  "FULFILLED" | "PARTIALLY_FULFILLED"
+                >,
+              )
+            }
+            disabled={isSubmitting}
+          >
+            <option value="FULFILLED">Full Fulfillment (Mark Fulfilled)</option>
+            <option value="PARTIALLY_FULFILLED">
+              Partial Fulfillment (Partially Fulfilled)
+            </option>
+          </Select>
+        </FormField>
 
         {/* Carrier / Shipping Partner */}
         <FormField

@@ -81,11 +81,21 @@ export interface OrderDTO {
   trackingCarrier?: string | null;
   trackingNumber?: string | null;
   trackingUrl?: string | null;
+  itemCount?: number;
+  recipientName?: string | null;
   createdAt: string;
   updatedAt: string;
   items?: OrderItemDTO[];
   addresses?: OrderAddressDTO[];
   statusHistory?: OrderStatusHistoryDTO[];
+}
+
+export interface ToOrderDTOOptions {
+  trackingCarrier?: string | null;
+  trackingNumber?: string | null;
+  trackingUrl?: string | null;
+  itemCount?: number;
+  recipientName?: string | null;
 }
 
 export function toOrderItemDTO(item: OrderItem): OrderItemDTO {
@@ -148,6 +158,7 @@ export function toOrderDTO(
   items?: OrderItem[],
   addresses?: OrderAddress[],
   history?: OrderStatusHistoryEntry[],
+  options?: ToOrderDTOOptions,
 ): OrderDTO {
   const effectiveItems = items ?? (order.items.length > 0 ? [...order.items] : undefined);
   const effectiveAddresses = addresses ?? (order.addresses.length > 0 ? [...order.addresses] : undefined);
@@ -176,13 +187,15 @@ export function toOrderDTO(
     guestTokenHash: order.guestTokenHash,
     discountId: order.discountId,
     discountCode: order.discountCode,
-    trackingCarrier: null,
-    trackingNumber: null,
-    trackingUrl: null,
+    trackingCarrier: options?.trackingCarrier ?? null,
+    trackingNumber: options?.trackingNumber ?? null,
+    trackingUrl: options?.trackingUrl ?? null,
     createdAt: order.createdAt.toISOString(),
     updatedAt: order.updatedAt.toISOString(),
     items: effectiveItems ? effectiveItems.map(toOrderItemDTO) : undefined,
     addresses: effectiveAddresses ? effectiveAddresses.map(toOrderAddressDTO) : undefined,
     statusHistory: effectiveHistory ? effectiveHistory.map(toOrderStatusHistoryDTO) : undefined,
+    ...(options?.itemCount !== undefined ? { itemCount: options.itemCount } : {}),
+    ...(options?.recipientName !== undefined ? { recipientName: options.recipientName } : {}),
   };
 }

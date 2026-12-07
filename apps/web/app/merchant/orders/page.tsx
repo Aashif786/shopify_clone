@@ -192,7 +192,7 @@ export default function MerchantOrdersPage() {
         )}
 
         {/* Main Orders Table */}
-        {activeStore && !fetchError && (
+        {activeStore && !fetchError && !(isLoadingOrders && orders.length === 0) && (
           <OrderListTable
             orders={orders}
             hasMore={hasMore}

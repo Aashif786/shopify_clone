@@ -15,10 +15,14 @@ import {
 } from "@calcart/ui";
 import {
   canCancelOrderStatus,
+  calculateOrderLifecycleMetrics,
   calculateOrderMetrics,
   formatOrderDate,
   formatOrderPrice,
+  getOrderItemCount,
+  getOrderLifecycleStages,
   getOrderRecipientName,
+  INITIAL_ORDER_FILTERS,
   type OrderListFilters,
 } from "../../../lib/merchant-order-helpers";
 import {
@@ -63,6 +67,7 @@ export function OrderListTable({
   const [searchInput, setSearchInput] = useState<string>(filters.orderNumber);
 
   const kpis = calculateOrderMetrics(orders);
+  const lifecycleKpis = calculateOrderLifecycleMetrics(orders);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,6 +76,20 @@ export function OrderListTable({
 
   const handleFilterSelect = (key: keyof OrderListFilters, value: string) => {
     onFilterChange({ ...filters, [key]: value });
+  };
+
+  const applyQuickPreset = (preset: {
+    status?: string;
+    paymentStatus?: string;
+    fulfillmentStatus?: string;
+  }) => {
+    onFilterChange({
+      ...INITIAL_ORDER_FILTERS,
+      orderNumber: filters.orderNumber,
+      status: preset.status ?? "ALL",
+      paymentStatus: preset.paymentStatus ?? "ALL",
+      fulfillmentStatus: preset.fulfillmentStatus ?? "ALL",
+    });
   };
 
   const hasActiveFilters =
@@ -110,8 +129,11 @@ export function OrderListTable({
               <div className="text-xs text-muted-foreground uppercase font-semibold tracking-wider">
                 Net Revenue
               </div>
-              <div className="text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 mt-1">
+              <div className="text-2xl font-bold font-mono tabular-nums tracking-tight text-emerald-600 dark:text-emerald-400 mt-1">
                 {formatOrderPrice(kpis.totalRevenue, kpis.currency)}
+              </div>
+              <div className="text-[11px] text-muted-foreground mt-0.5 font-mono tabular-nums">
+                {lifecycleKpis.cancelledOrRefundedCount} cancelled / refunded
               </div>
             </div>
             <div className="p-2.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
@@ -126,8 +148,11 @@ export function OrderListTable({
               <div className="text-xs text-muted-foreground uppercase font-semibold tracking-wider">
                 Pending / In-Progress
               </div>
-              <div className="text-2xl font-bold tracking-tight text-amber-600 dark:text-amber-400 mt-1">
+              <div className="text-2xl font-bold font-mono tabular-nums tracking-tight text-amber-600 dark:text-amber-400 mt-1">
                 {kpis.pendingCount}
+              </div>
+              <div className="text-[11px] text-muted-foreground mt-0.5 font-mono tabular-nums">
+                {lifecycleKpis.needsActionCount} awaiting dispatch &bull; {lifecycleKpis.awaitingDeliveryCount} shipped
               </div>
             </div>
             <div className="p-2.5 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400">
@@ -142,8 +167,11 @@ export function OrderListTable({
               <div className="text-xs text-muted-foreground uppercase font-semibold tracking-wider">
                 Paid Orders
               </div>
-              <div className="text-2xl font-bold tracking-tight text-foreground mt-1">
+              <div className="text-2xl font-bold font-mono tabular-nums tracking-tight text-foreground mt-1">
                 {kpis.paidCount}
+              </div>
+              <div className="text-[11px] text-muted-foreground mt-0.5 font-mono tabular-nums">
+                {lifecycleKpis.completedCount} delivered / closed
               </div>
             </div>
             <div className="p-2.5 rounded-md bg-muted text-muted-foreground">
@@ -156,7 +184,35 @@ export function OrderListTable({
 
       {/* Filter and Search Bar */}
       <Card>
-        <CardContent className="p-4">
+        <CardContent className="p-4 space-y-3">
+          {/* Quick Lifecycle Status Tabs */}
+          <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Quick order filters">
+            {[
+              { label: "All Orders", active: !hasActiveFilters, onClick: () => { setSearchInput(""); onResetFilters(); } },
+              { label: "Confirmed", active: filters.status === "CONFIRMED", onClick: () => applyQuickPreset({ status: "CONFIRMED" }) },
+              { label: "Packing", active: filters.status === "PROCESSING", onClick: () => applyQuickPreset({ status: "PROCESSING" }) },
+              { label: "Shipped", active: filters.status === "SHIPPED", onClick: () => applyQuickPreset({ status: "SHIPPED" }) },
+              { label: "Delivered", active: filters.status === "DELIVERED", onClick: () => applyQuickPreset({ status: "DELIVERED" }) },
+              { label: "Refunded", active: filters.paymentStatus === "REFUNDED" || filters.paymentStatus === "PARTIALLY_REFUNDED", onClick: () => applyQuickPreset({ paymentStatus: "REFUNDED" }) },
+              { label: "Cancelled", active: filters.status === "CANCELLED", onClick: () => applyQuickPreset({ status: "CANCELLED" }) },
+            ].map((tab) => (
+              <button
+                key={tab.label}
+                type="button"
+                role="tab"
+                aria-selected={tab.active}
+                onClick={tab.onClick}
+                className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors duration-150 ease-out motion-reduce:transition-none border ${
+                  tab.active
+                    ? "bg-primary/10 text-primary border-primary/30 font-semibold"
+                    : "bg-transparent text-muted-foreground border-border/50 hover:bg-muted/50 hover:text-foreground"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
           <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
             {/* Search */}
             <form
@@ -319,6 +375,8 @@ export function OrderListTable({
                 <tbody className="divide-y divide-border">
                   {orders.map((order) => {
                     const recipientName = getOrderRecipientName(order);
+                    const itemCount = getOrderItemCount(order);
+                    const stages = getOrderLifecycleStages(order);
                     const cancellable = canCancelOrderStatus(order.status);
 
                     return (
@@ -337,17 +395,22 @@ export function OrderListTable({
                         </td>
 
                         {/* Date */}
-                        <td className="py-3.5 px-4 text-xs text-muted-foreground whitespace-nowrap">
+                        <td className="py-3.5 px-4 text-xs font-mono tabular-nums text-muted-foreground whitespace-nowrap">
                           {formatOrderDate(order.createdAt)}
                         </td>
 
-                        {/* Customer */}
-                        <td className="py-3.5 px-4 text-sm font-medium text-foreground">
-                          {recipientName}
+                        {/* Customer & Items */}
+                        <td className="py-3.5 px-4 text-sm">
+                          <div className="font-medium text-foreground">{recipientName}</div>
+                          {itemCount > 0 && (
+                            <div className="text-[11px] font-mono tabular-nums text-muted-foreground">
+                              {itemCount} {itemCount === 1 ? "item" : "items"}
+                            </div>
+                          )}
                         </td>
 
                         {/* Total */}
-                        <td className="py-3.5 px-4 font-bold text-sm text-foreground">
+                        <td className="py-3.5 px-4 font-bold font-mono tabular-nums text-sm text-foreground">
                           {formatOrderPrice(order.grandTotal ?? order.total, order.currency)}
                         </td>
 
@@ -357,13 +420,43 @@ export function OrderListTable({
                         </td>
 
                         {/* Fulfillment Status */}
-                        <td className="py-3.5 px-4">
-                          <OrderFulfillmentBadge status={order.fulfillmentStatus} />
+                        <td className="py-3.5 px-4 space-y-1">
+                          <div>
+                            <OrderFulfillmentBadge status={order.fulfillmentStatus} />
+                          </div>
+                          {(order.trackingCarrier || order.trackingNumber) && (
+                            <div className="text-[10px] font-mono text-muted-foreground truncate max-w-[160px]" title={[order.trackingCarrier, order.trackingNumber].filter(Boolean).join(" • ")}>
+                              {[order.trackingCarrier, order.trackingNumber].filter(Boolean).join(" • ")}
+                            </div>
+                          )}
                         </td>
 
-                        {/* Order Status */}
-                        <td className="py-3.5 px-4">
-                          <OrderStatusBadge status={order.status} />
+                        {/* Order Status + Mini Lifecycle Progress */}
+                        <td className="py-3.5 px-4 space-y-1.5">
+                          <div>
+                            <OrderStatusBadge status={order.status} />
+                          </div>
+                          <div
+                            className="flex items-center gap-0.5 max-w-[96px]"
+                            aria-hidden="true"
+                          >
+                            {stages.slice(0, 6).map((stage) => (
+                              <span
+                                key={stage.key}
+                                className={`h-1 flex-1 rounded-full ${
+                                  stage.state === "done"
+                                    ? "bg-emerald-500"
+                                    : stage.state === "current"
+                                      ? "bg-primary"
+                                      : stage.state === "issue"
+                                        ? "bg-amber-500"
+                                        : stage.state === "cancelled"
+                                          ? "bg-red-500"
+                                          : "bg-border"
+                                }`}
+                              />
+                            ))}
+                          </div>
                         </td>
 
                         {/* Actions */}

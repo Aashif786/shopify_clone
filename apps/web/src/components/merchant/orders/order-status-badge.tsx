@@ -5,12 +5,16 @@ import type {
   OrderFulfillmentStatus,
   OrderPaymentStatus,
   OrderStatus,
+  ShipmentStatus,
 } from "@calcart/orders";
+import type { ReturnRequestStatus } from "@calcart/returns";
 import { Badge } from "@calcart/ui";
 import {
   getOrderFulfillmentBadgeConfig,
   getOrderPaymentBadgeConfig,
   getOrderStatusBadgeConfig,
+  getReturnStatusBadgeConfig,
+  getShipmentStatusBadgeConfig,
 } from "../../../lib/merchant-order-helpers";
 
 export interface OrderStatusBadgeProps {
@@ -51,6 +55,40 @@ export function OrderFulfillmentBadge({
   size = "sm",
 }: OrderFulfillmentBadgeProps) {
   const { variant, label } = getOrderFulfillmentBadgeConfig(status);
+  return (
+    <Badge variant={variant} size={size}>
+      {label}
+    </Badge>
+  );
+}
+
+export interface ShipmentStatusBadgeProps {
+  status: ShipmentStatus;
+  size?: "sm" | "md";
+}
+
+export function ShipmentStatusBadge({
+  status,
+  size = "sm",
+}: ShipmentStatusBadgeProps) {
+  const { variant, label } = getShipmentStatusBadgeConfig(status);
+  return (
+    <Badge variant={variant} size={size}>
+      {label}
+    </Badge>
+  );
+}
+
+export interface ReturnStatusBadgeProps {
+  status: ReturnRequestStatus;
+  size?: "sm" | "md";
+}
+
+export function ReturnStatusBadge({
+  status,
+  size = "sm",
+}: ReturnStatusBadgeProps) {
+  const { variant, label } = getReturnStatusBadgeConfig(status);
   return (
     <Badge variant={variant} size={size}>
       {label}

@@ -401,6 +401,57 @@ export class OrderService {
       cursor: decodedCursor,
     });
 
+    const orderIds = repoResult.items.map((row) => row.id);
+    const recipientByOrderId = new Map<string, string>();
+    const itemCountByOrderId = new Map<string, number>();
+
+    if (
+      orderIds.length > 0 &&
+      clientOrDb &&
+      typeof (clientOrDb as { query?: unknown }).query === "function"
+    ) {
+      const dbClient = clientOrDb as Database | DatabaseClient;
+      const addrRes = await dbClient.query<{
+        order_id: string;
+        type: string;
+        name: string;
+      }>(
+        `SELECT order_id, type, name
+           FROM order_addresses
+          WHERE store_id = $1 AND order_id = ANY($2::uuid[])`,
+        [storeId, orderIds],
+      );
+      const billingFallback = new Map<string, string>();
+      for (const addr of addrRes?.rows ?? []) {
+        const trimmed = addr.name?.trim();
+        if (!trimmed) continue;
+        if (addr.type === "SHIPPING" && !recipientByOrderId.has(addr.order_id)) {
+          recipientByOrderId.set(addr.order_id, trimmed);
+        } else if (addr.type === "BILLING" && !billingFallback.has(addr.order_id)) {
+          billingFallback.set(addr.order_id, trimmed);
+        }
+      }
+      for (const [id, name] of billingFallback.entries()) {
+        if (!recipientByOrderId.has(id)) {
+          recipientByOrderId.set(id, name);
+        }
+      }
+
+      const itemRes = await dbClient.query<{
+        order_id: string;
+        item_count: number | string;
+      }>(
+        `SELECT order_id, COALESCE(SUM(quantity), 0)::int AS item_count
+           FROM order_items
+          WHERE store_id = $1 AND order_id = ANY($2::uuid[])
+          GROUP BY order_id`,
+        [storeId, orderIds],
+      );
+      for (const itemRow of itemRes?.rows ?? []) {
+        itemCountByOrderId.set(itemRow.order_id, Number(itemRow.item_count) || 0);
+      }
+    }
+
     const items: OrderDTO[] = repoResult.items.map((row) => ({
       id: row.id,
       storeId: row.store_id,
@@ -424,6 +475,8 @@ export class OrderService {
       trackingCarrier: row.tracking_carrier ?? null,
       trackingNumber: row.tracking_number ?? null,
       trackingUrl: row.tracking_url ?? null,
+      itemCount: itemCountByOrderId.get(row.id) ?? 0,
+      recipientName: recipientByOrderId.get(row.id) ?? null,
       createdAt: row.created_at.toISOString(),
       updatedAt: row.updated_at.toISOString(),
     }));

@@ -1,5 +1,6 @@
 import {
   generateUuidV7,
+  OrderRepository,
   type Database,
   type DatabaseClient,
 } from "@calcart/db";
@@ -151,6 +152,7 @@ export class ShipmentService {
     private readonly lifecycle: OrderLifecycleCoordinator = new OrderLifecycleCoordinator(),
     private readonly orders: OrderService = new OrderService(),
     private readonly inventoryCommitService?: InventoryCommitCoordinator,
+    private readonly orderRepo: OrderRepository = new OrderRepository(),
   ) {}
 
   async findByOrder(
@@ -413,6 +415,20 @@ export class ShipmentService {
         [input.storeId, input.orderId, input.carrierStatus?.trim() || null],
       );
       const updatedShipment = toShipmentDTO(res.rows[0]!);
+
+      await this.orderRepo.createStatusHistory(tx, {
+        id: generateUuidV7(),
+        orderId: input.orderId,
+        storeId: input.storeId,
+        fromStatus: `shipment:${row.status}`,
+        toStatus: "shipment:DELIVERY_FAILED",
+        reason:
+          input.reason?.trim() ||
+          input.carrierStatus?.trim() ||
+          "Carrier delivery attempt failed",
+        actorType: input.actorType ?? "SYSTEM",
+        actorId: input.actorId ?? null,
+      });
 
       const order = await this.orders.getOrderById(tx, input.storeId, input.orderId);
       if (!order) throw new OrderNotFoundError(input.orderId, input.storeId);

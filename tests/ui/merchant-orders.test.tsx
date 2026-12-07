@@ -24,6 +24,9 @@ import { OrderCancelDialog } from "../../apps/web/src/components/merchant/orders
 import { OrderFulfillDialog } from "../../apps/web/src/components/merchant/orders/order-fulfill-dialog";
 import { OrderDetailsView } from "../../apps/web/src/components/merchant/orders/order-details-view";
 import { OrderRefundDialog } from "../../apps/web/src/components/merchant/orders/order-refund-dialog";
+import { OrderLifecycleStepper } from "../../apps/web/src/components/merchant/orders/order-lifecycle-stepper";
+import { OrderUnifiedTimeline } from "../../apps/web/src/components/merchant/orders/order-unified-timeline";
+import { OrderReturnsCard } from "../../apps/web/src/components/merchant/orders/order-returns-card";
 import { ApiClient, ApiClientError } from "../../apps/web/src/lib/api-client";
 
 const mockOrder1: OrderDTO = {
@@ -749,6 +752,187 @@ describe("Merchant Orders Management (Milestone C2)", () => {
       expect(html).toContain("Customer returned product");
       expect(html).toContain("SUCCEEDED");
       expect(html).toContain("Total Refunded");
+    });
+  });
+
+  describe("8. Order Lifecycle Stepper, Unified Timeline, Returns & Partial Refunds", () => {
+    it("renders OrderLifecycleStepper with delivery-failed alert state", () => {
+      const shippedOrder: OrderDTO = {
+        ...mockOrder1,
+        status: "SHIPPED",
+        fulfillmentStatus: "FULFILLED",
+      };
+      const html = renderToStaticMarkup(
+        <OrderLifecycleStepper
+          order={shippedOrder}
+          shipment={{
+            id: "ship_fail_1",
+            storeId: "store_abc",
+            orderId: "order_111",
+            providerCode: "delhivery",
+            status: "DELIVERY_FAILED",
+            carrierName: "Delhivery Express",
+            trackingNumber: "DLV-9911",
+            trackingUrl: null,
+            carrierStatus: "Customer unavailable",
+            dispatchedAt: "2026-10-10T14:00:00Z",
+            deliveredAt: null,
+            failedAt: "2026-10-11T11:00:00Z",
+          }}
+        />,
+      );
+
+      expect(html).toContain("order-lifecycle-stepper");
+      expect(html).toContain("Delivery Failed");
+      expect(html).toContain("Delhivery Express");
+    });
+
+    it("gates Print Label strictly on shipment existence and shows Delivery Failed button", () => {
+      const manualTrackedOrder: OrderDTO = {
+        ...mockOrder1,
+        status: "SHIPPED",
+        fulfillmentStatus: "FULFILLED",
+        trackingCarrier: "Manual Courier",
+        trackingNumber: "MAN-123",
+      };
+
+      const withoutShipmentHtml = renderToStaticMarkup(
+        <OrderDetailsView
+          order={manualTrackedOrder}
+          userRole="owner"
+          onOpenCancel={vi.fn()}
+          shipment={null}
+        />,
+      );
+      expect(withoutShipmentHtml).not.toContain("print-shipping-label-btn");
+      expect(withoutShipmentHtml).toContain("Manual tracking only");
+
+      const withShipmentHtml = renderToStaticMarkup(
+        <OrderDetailsView
+          order={manualTrackedOrder}
+          userRole="owner"
+          onOpenCancel={vi.fn()}
+          onMarkDelivered={vi.fn()}
+          onMarkDeliveryFailed={vi.fn()}
+          shipment={{
+            id: "ship_live_1",
+            storeId: "store_abc",
+            orderId: "order_111",
+            providerCode: "bluedart",
+            status: "DISPATCHED",
+            carrierName: "Blue Dart",
+            trackingNumber: "BD-7788",
+            trackingUrl: null,
+            carrierStatus: "In Transit",
+            dispatchedAt: "2026-10-10T14:00:00Z",
+            deliveredAt: null,
+            failedAt: null,
+          }}
+          paymentSummary={{
+            paymentId: "pay_demo_1",
+            provider: "DEMO",
+            status: "CAPTURED",
+            amount: 10300,
+            capturedAmount: 10300,
+            refundedAmount: 0,
+            currency: "USD",
+            isDemo: true,
+            attempts: [],
+          }}
+        />,
+      );
+      expect(withShipmentHtml).toContain("print-shipping-label-btn");
+      expect(withShipmentHtml).toContain("mark-shipment-delivery-failed-btn");
+      expect(withShipmentHtml).toContain("Demo Payment");
+    });
+
+    it("renders OrderUnifiedTimeline and OrderReturnsCard with actions", () => {
+      const returnsList = [
+        {
+          id: "ret_1",
+          storeId: "store_abc",
+          orderId: "order_111",
+          customerId: "cust_1",
+          returnNumber: "RMA-2026-0001",
+          status: "RECEIVED" as const,
+          reason: "Size did not fit",
+          customerNote: "Please exchange or refund",
+          merchantNote: null,
+          currency: "USD",
+          requestedAmount: 5000,
+          refundedAmount: null,
+          refundId: null,
+          requestedAt: "2026-10-12T09:00:00Z",
+          decidedAt: "2026-10-12T10:00:00Z",
+          decidedByUserId: "user_admin_1",
+          receivedAt: "2026-10-13T10:00:00Z",
+          refundedAt: null,
+          cancelledAt: null,
+          createdAt: "2026-10-12T09:00:00Z",
+          updatedAt: "2026-10-13T10:00:00Z",
+        },
+      ];
+
+      const timelineHtml = renderToStaticMarkup(
+        <OrderUnifiedTimeline
+          order={mockOrder1}
+          returns={returnsList}
+          actorNames={{ cust_1: "Alice Johnson" }}
+        />,
+      );
+      expect(timelineHtml).toContain("Order Lifecycle &amp; Audit Timeline");
+      expect(timelineHtml).toContain("Alice Johnson (Customer)");
+      expect(timelineHtml).toContain("RMA-2026-0001");
+
+      const returnsAdminHtml = renderToStaticMarkup(
+        <OrderReturnsCard
+          storeId="store_abc"
+          order={mockOrder1}
+          returns={returnsList}
+          userRole="admin"
+        />,
+      );
+      expect(returnsAdminHtml).toContain("RMA-2026-0001");
+      expect(returnsAdminHtml).toContain("Issue");
+      expect(returnsAdminHtml).toContain("$50.00");
+
+      const returnsStaffHtml = renderToStaticMarkup(
+        <OrderReturnsCard
+          storeId="store_abc"
+          order={mockOrder1}
+          returns={returnsList}
+          userRole="staff"
+        />,
+      );
+      expect(returnsStaffHtml).toContain("Store admin or owner required");
+    });
+
+    it("renders partial refund mode selector and fulfillment scope selector", () => {
+      const refundHtml = renderToStaticMarkup(
+        <OrderRefundDialog
+          storeId="store_abc"
+          order={mockOrder1}
+          isOpen={true}
+          userRole="owner"
+          onClose={vi.fn()}
+          onSuccess={vi.fn()}
+        />,
+      );
+      expect(refundHtml).toContain("Full Balance");
+      expect(refundHtml).toContain("Partial Amount");
+
+      const fulfillHtml = renderToStaticMarkup(
+        <OrderFulfillDialog
+          storeId="store_abc"
+          order={mockOrder1}
+          isOpen={true}
+          userRole="owner"
+          onClose={vi.fn()}
+          onSuccess={vi.fn()}
+        />,
+      );
+      expect(fulfillHtml).toContain("Fulfillment Scope");
+      expect(fulfillHtml).toContain("PARTIALLY_FULFILLED");
     });
   });
 });
