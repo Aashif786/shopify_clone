@@ -94,7 +94,7 @@ export function HeroSection({
                 </div>
               )}
 
-              <h1 className={`${pickResponsive(previewDevice, "text-3xl", "text-5xl", "text-3xl sm:text-5xl lg:text-7xl")} font-extrabold tracking-tight break-words text-[var(--landing-text)] leading-[1.08]`}>
+              <h1 data-heading="true" className={`${pickResponsive(previewDevice, "text-3xl", "text-5xl", "text-3xl sm:text-5xl lg:text-7xl")} tracking-tight break-words text-[var(--landing-text)] leading-[1.08]`}>
                 {headline}
               </h1>
 
@@ -152,7 +152,7 @@ export function HeroSection({
                     <span className="text-[11px] uppercase tracking-widest text-[var(--landing-muted)]">
                       COLLECTION SPOTLIGHT
                     </span>
-                    <strong className="block text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--landing-text)]">
+                    <strong data-heading="true" className="block text-2xl sm:text-3xl tracking-tight text-[var(--landing-text)]">
                       {storeName || "Crafted with Care"}
                     </strong>
                     <small className="block text-xs text-[var(--landing-muted)] font-medium">
@@ -186,7 +186,7 @@ export function HeroSection({
               </div>
             )}
 
-            <h1 className={`${pickResponsive(previewDevice, "text-3xl", "text-5xl", "text-3xl sm:text-5xl")} font-extrabold tracking-tight break-words text-[var(--landing-text)] leading-[1.1]`}>
+            <h1 data-heading="true" className={`${pickResponsive(previewDevice, "text-3xl", "text-5xl", "text-3xl sm:text-5xl")} tracking-tight break-words text-[var(--landing-text)] leading-[1.1]`}>
               {headline}
             </h1>
 

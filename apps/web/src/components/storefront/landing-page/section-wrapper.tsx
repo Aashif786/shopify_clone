@@ -2,7 +2,12 @@
 
 import React, { useMemo } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import type { LandingPageSection, LandingPageTheme, PageElement } from "@calcart/stores/landing-page";
+import {
+  resolveBackgroundGradientCss,
+  type LandingPageSection,
+  type LandingPageTheme,
+  type PageElement,
+} from "@calcart/stores/landing-page";
 import type { ProductSummaryDTO } from "@calcart/products";
 import { EyeOff, Smartphone, Tablet, Monitor } from "lucide-react";
 import { SectionElementsLayout } from "./elements/section-elements-layout";
@@ -257,6 +262,13 @@ export function SectionWrapper({
     }
   };
 
+  const secGradientCss = useMemo(
+    () => (secBg?.type === "gradient" ? resolveBackgroundGradientCss(secBg) : undefined),
+    [secBg],
+  );
+  const secBgOpacity = typeof secBg?.opacity === "number" ? secBg.opacity / 100 : 1;
+  const hasOpacityLayer = secBgOpacity < 1;
+
   return (
     <div
       id={`section-${section.id}`}
@@ -275,11 +287,33 @@ export function SectionWrapper({
       } ${!section.isVisible && isPreview ? "opacity-45 bg-muted/20 border-y border-dashed border-border" : ""}`}
       style={{
         backgroundColor:
-          secBg?.type === "color" && secBg.color ? secBg.color : undefined,
-        background:
-          secBg?.type === "gradient" && secBg.gradient ? secBg.gradient : undefined,
+          secBg?.type === "color" && secBg.color && !hasOpacityLayer ? secBg.color : undefined,
       }}
     >
+      {/* Section-level Color Layer (when opacity < 100 so foreground stays opaque) */}
+      {secBg && secBg.type === "color" && secBg.color && hasOpacityLayer && (
+        <div
+          className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+          style={{
+            backgroundColor: secBg.color,
+            opacity: secBgOpacity,
+          }}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Section-level Gradient Background Layer */}
+      {secBg && secBg.type === "gradient" && secGradientCss && (
+        <div
+          className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+          style={{
+            background: secGradientCss,
+            opacity: secBgOpacity,
+          }}
+          aria-hidden="true"
+        />
+      )}
+
       {/* Section-level Image Background Layer */}
       {secBg && secBg.type === "image" && secBg.imageUrl && (
         <div

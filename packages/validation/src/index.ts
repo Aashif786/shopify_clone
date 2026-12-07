@@ -28,4 +28,5 @@ export function validationFailure(errors: ValidationError[]): ValidationFailure 
 }
 
 export * from "./webhook-url-validator.js";
+export * from "./gradient-validator.js";
 

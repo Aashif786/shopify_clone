@@ -162,6 +162,7 @@
 }
 [data-ds-custom] .at-lede {
   font-family: var(--ds-font-body);
+  font-weight: var(--landing-body-weight, inherit);
 }
 
 /* The wordmark may be wide-tracked; give it room before it ellipsises. */
@@ -600,8 +601,9 @@
 
 .storefront-landing-root[data-ds-custom] {
   font-family: var(--ds-font-body);
+  font-weight: var(--landing-body-weight, inherit);
 }
-.storefront-landing-root[data-ds-custom] :is(h1, h2, h3, h4) {
+.storefront-landing-root[data-ds-custom] :is(h1, h2, h3, h4, h5, h6, [data-heading]) {
   font-family: var(--ds-font-heading);
   font-weight: var(--ds-heading-weight);
   font-style: var(--ds-heading-style);

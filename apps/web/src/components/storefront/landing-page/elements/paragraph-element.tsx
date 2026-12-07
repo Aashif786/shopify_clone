@@ -2,7 +2,7 @@
 
 import React from "react";
 import type { PageElement } from "@calcart/stores/landing-page";
-import { resolveFontFamily } from "@/lib/font-library";
+import { resolveElementFontWeight, resolveFontFamily } from "@/lib/font-library";
 
 interface ParagraphElementProps {
   element: PageElement;
@@ -47,6 +47,7 @@ export function ParagraphElement({
   };
 
   const sizeClass = style.fontSize ? sizeClasses[style.fontSize] || sizeClasses.base : sizeClasses.base;
+  const explicitWeight = resolveElementFontWeight(style.fontWeight, style.fontFamily);
   const alignClass = style.textAlign ? alignClasses[style.textAlign] || alignClasses.left : alignClasses.left;
   const lineClass = style.lineHeight ? lineHeightClasses[style.lineHeight] || lineHeightClasses.relaxed : lineHeightClasses.relaxed;
 
@@ -77,6 +78,7 @@ export function ParagraphElement({
       style={{ maxWidth: style.maxWidth ? `min(100%, ${style.maxWidth})` : undefined }}
     >
       <p
+        data-body-text="true"
         contentEditable={isPreview && isSelected}
         suppressContentEditableWarning={true}
         onBlur={handleBlur}
@@ -86,6 +88,7 @@ export function ParagraphElement({
         style={{
           color: style.color || "var(--landing-muted, #9ca3af)",
           fontFamily: style.fontFamily ? resolveFontFamily(style.fontFamily) : "var(--landing-font-body, inherit)",
+          fontWeight: explicitWeight ?? ("var(--landing-body-weight, 400)" as React.CSSProperties["fontWeight"]),
         }}
       >
         {text}

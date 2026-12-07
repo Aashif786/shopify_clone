@@ -2,6 +2,7 @@
 
 import React from "react";
 import type { PageElement } from "@calcart/stores/landing-page";
+import { getBackgroundPresentation } from "@/lib/font-library";
 import { pickResponsive, usePreviewDevice } from "../responsive";
 
 interface ColumnsElementProps {
@@ -96,8 +97,53 @@ export function ColumnsElement({ element, children, isPreview = false }: Columns
     return desktopMap[ratio] || "grid-cols-1 md:grid-cols-2";
   })();
 
+  const style = element.style || {};
+  const bgPres = getBackgroundPresentation(style.background, style.backgroundColor);
+
+  const radiusClasses: Record<string, string> = {
+    none: "rounded-none",
+    sm: "rounded-sm",
+    md: "rounded-md",
+    lg: "rounded-lg",
+    xl: "rounded-xl",
+    "2xl": "rounded-2xl",
+    full: "rounded-full",
+  };
+  const colRadius = (style.borderRadius && radiusClasses[style.borderRadius]) || "";
+  const shadowClasses: Record<string, string> = {
+    none: "shadow-none",
+    sm: "shadow-sm",
+    md: "shadow-md",
+    lg: "shadow-lg",
+    glow: "shadow-xl shadow-primary/15",
+  };
+  const colShadow = (style.boxShadow && shadowClasses[style.boxShadow]) || "";
+  const hasSurface = Boolean(
+    bgPres.outerStyle.background ||
+      bgPres.outerStyle.backgroundColor ||
+      bgPres.backdropStyle ||
+      (style.borderWidth && style.borderWidth !== "none"),
+  );
+
   return (
-    <div className={`grid w-full min-w-0 ${ratioClass} ${gapClasses[gap] || "gap-4"}`}>
+    <div
+      className={`grid w-full min-w-0 ${bgPres.backdropStyle ? "relative isolate overflow-hidden" : ""} ${hasSurface ? "p-3 sm:p-4" : ""} ${colRadius} ${colShadow} ${ratioClass} ${gapClasses[gap] || "gap-4"} transition-all`}
+      style={{
+        ...bgPres.outerStyle,
+        borderWidth:
+          style.borderWidth === "thin" ? "1px" : style.borderWidth === "medium" ? "2px" : undefined,
+        borderColor: style.borderColor || undefined,
+      }}
+    >
+      {bgPres.backdropStyle && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
+          style={bgPres.backdropStyle}
+        >
+          {bgPres.overlayStyle && <div className="absolute inset-0" style={bgPres.overlayStyle} />}
+        </div>
+      )}
       {children ? (
         children
       ) : isPreview ? (

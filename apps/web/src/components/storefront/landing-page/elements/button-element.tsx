@@ -2,7 +2,8 @@
 
 import React from "react";
 import Link from "next/link";
-import type { PageElement } from "@calcart/stores/landing-page";
+import { resolveBackgroundGradientCss, type PageElement } from "@calcart/stores/landing-page";
+import { resolveElementFontWeight, resolveFontFamily } from "@/lib/font-library";
 import { resolveStorefrontCmsLink } from "@/lib/storefront-urls";
 import { ArrowRight, ShoppingBag, Sparkles, ExternalLink } from "lucide-react";
 
@@ -69,6 +70,10 @@ export function ButtonElement({
     right: "justify-end",
   };
 
+  const explicitWeight = resolveElementFontWeight(style.fontWeight, style.fontFamily);
+  const buttonGradient =
+    style.background?.type === "gradient" ? resolveBackgroundGradientCss(style.background) : undefined;
+
   const renderIcon = () => {
     switch (icon) {
       case "arrow":
@@ -100,8 +105,14 @@ export function ButtonElement({
   }`;
 
   const customStyle: React.CSSProperties = {
-    backgroundColor: style.backgroundColor || undefined,
+    backgroundColor:
+      style.background?.type === "color" && style.background.color
+        ? style.background.color
+        : style.backgroundColor || undefined,
+    background: buttonGradient || undefined,
     color: style.color || undefined,
+    fontFamily: style.fontFamily ? resolveFontFamily(style.fontFamily) : undefined,
+    fontWeight: explicitWeight,
   };
 
   return (

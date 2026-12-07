@@ -95,7 +95,7 @@ export function BrandStorySection({
             <span className="text-xs font-bold text-[var(--landing-primary)]">
               0{idx + 1}
             </span>
-            <h4 className="text-base font-bold text-[var(--landing-text)]">
+            <h4 data-heading="true" className="text-base text-[var(--landing-text)]">
               {pillar.title}
             </h4>
             <p className="text-xs text-[var(--landing-muted)] leading-relaxed">

@@ -13,11 +13,13 @@ import {
 } from "lucide-react";
 import {
   FONT_LIBRARY,
+  ALL_FONT_WEIGHT_OPTIONS,
   type FontCategory,
   getFontById,
   resolveFontFamily,
   getGoogleFontsUrl,
 } from "@/lib/font-library";
+import { resolveFontWeightCss } from "@calcart/stores/landing-page";
 import {
   Dialog,
   DialogContent,
@@ -31,6 +33,8 @@ interface FontPickerModalProps {
   onClose: () => void;
   activeHeadingFont: string;
   activeBodyFont: string;
+  activeHeadingWeight?: string;
+  activeBodyWeight?: string;
   customFonts?: string[];
   onSelectHeading: (fontId: string) => void;
   onSelectBody: (fontId: string) => void;
@@ -43,6 +47,8 @@ export function FontPickerModal({
   onClose,
   activeHeadingFont,
   activeBodyFont,
+  activeHeadingWeight = "bold",
+  activeBodyWeight = "normal",
   customFonts = [],
   onSelectHeading,
   onSelectBody,
@@ -54,6 +60,9 @@ export function FontPickerModal({
   const [previewHeading, setPreviewHeading] = useState("Modern Luxury & Conscious Craft");
   const [previewBody, setPreviewBody] = useState(
     "Engineered for responsive high-conversion commerce with fluid typography and deliberate motion.",
+  );
+  const [specimenWeight, setSpecimenWeight] = useState<number>(() =>
+    Number(resolveFontWeightCss(activeHeadingWeight, "700")),
   );
 
   const categories: Array<{ id: "all" | FontCategory; label: string }> = [
@@ -179,20 +188,50 @@ export function FontPickerModal({
               </div>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-[11px] text-muted-foreground">Specimen Heading Weight</span>
+                <div className="flex items-center gap-1 flex-wrap">
+                  {ALL_FONT_WEIGHT_OPTIONS.map((wOpt) => {
+                    const supported = activeHeadingDef ? activeHeadingDef.weights.includes(wOpt.numeric) : true;
+                    const active = specimenWeight === wOpt.numeric;
+                    return (
+                      <button
+                        key={wOpt.numeric}
+                        type="button"
+                        disabled={!supported}
+                        onClick={() => setSpecimenWeight(wOpt.numeric)}
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-mono transition-colors ${
+                          !supported
+                            ? "opacity-35 cursor-not-allowed bg-muted/40 text-muted-foreground line-through"
+                            : active
+                              ? "bg-primary text-primary-foreground font-bold cursor-pointer"
+                              : "bg-background border border-border/60 text-muted-foreground hover:text-foreground cursor-pointer"
+                        }`}
+                        title={supported ? `${wOpt.label}` : `Not supported by ${activeHeadingDef?.name}`}
+                      >
+                        {wOpt.numeric}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
               <input
                 type="text"
                 value={previewHeading}
                 onChange={(e) => setPreviewHeading(e.target.value)}
-                style={{ fontFamily: headingFamily }}
-                className="w-full text-xl sm:text-2xl font-bold bg-transparent border-0 border-b border-transparent hover:border-border/60 focus:border-primary text-foreground focus:outline-hidden transition-colors"
+                style={{ fontFamily: headingFamily, fontWeight: specimenWeight }}
+                className="w-full text-xl sm:text-2xl bg-transparent border-0 border-b border-transparent hover:border-border/60 focus:border-primary text-foreground focus:outline-hidden transition-colors"
                 title="Edit preview headline"
               />
               <textarea
                 rows={2}
                 value={previewBody}
                 onChange={(e) => setPreviewBody(e.target.value)}
-                style={{ fontFamily: bodyFamily }}
+                style={{
+                  fontFamily: bodyFamily,
+                  fontWeight: Number(resolveFontWeightCss(activeBodyWeight, "400")),
+                }}
                 className="w-full text-xs sm:text-sm bg-transparent border-0 border-b border-transparent hover:border-border/60 focus:border-primary text-muted-foreground focus:outline-hidden transition-colors resize-none"
                 title="Edit preview body text"
               />
@@ -251,6 +290,9 @@ export function FontPickerModal({
                               #{tag}
                             </span>
                           ))}
+                          <span className="text-[10px] font-mono text-muted-foreground/80 ml-1">
+                            Weights: {font.weights[0]}–{font.weights[font.weights.length - 1]} ({font.weights.length})
+                          </span>
                         </div>
                       </div>
 

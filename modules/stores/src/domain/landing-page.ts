@@ -12,8 +12,30 @@ export type SectionType =
   | "spacer_divider"
   | "custom_container";
 
+import {
+  type GradientConfig,
+  type GradientStop,
+  type GradientType,
+  type GradientRadialShape,
+  serializeGradientConfig,
+  parseCssGradientToConfig,
+  resolveBackgroundGradientCss,
+  sanitizeCssGradientString,
+  isSafeCssColor,
+} from "@calcart/validation/gradient";
 import { getDesignTheme, normalizeDesignThemeId, type DesignThemeId } from "./design-themes.js";
 export * from "./design-themes.js";
+export {
+  type GradientConfig,
+  type GradientStop,
+  type GradientType,
+  type GradientRadialShape,
+  serializeGradientConfig,
+  parseCssGradientToConfig,
+  resolveBackgroundGradientCss,
+  sanitizeCssGradientString,
+  isSafeCssColor,
+};
 
 export type ColorPresetId =
   | "modern-minimalist"
@@ -109,10 +131,61 @@ export interface ColorTokens {
   link?: string;
 }
 
+export const FONT_WEIGHT_VALUES = [
+  "thin",
+  "extralight",
+  "light",
+  "normal",
+  "medium",
+  "semibold",
+  "bold",
+  "extrabold",
+  "black",
+] as const;
+
+export type FontWeightToken = (typeof FONT_WEIGHT_VALUES)[number];
+
+export const FONT_WEIGHT_NUMERIC_MAP: Record<FontWeightToken, number> = {
+  thin: 100,
+  extralight: 200,
+  light: 300,
+  normal: 400,
+  medium: 500,
+  semibold: 600,
+  bold: 700,
+  extrabold: 800,
+  black: 900,
+};
+
+export const NUMERIC_TO_FONT_WEIGHT_TOKEN: Record<number, FontWeightToken> = {
+  100: "thin",
+  200: "extralight",
+  300: "light",
+  400: "normal",
+  500: "medium",
+  600: "semibold",
+  700: "bold",
+  800: "extrabold",
+  900: "black",
+};
+
+export const FONT_WEIGHT_LABELS: Record<FontWeightToken, string> = {
+  thin: "Thin",
+  extralight: "Extra Light",
+  light: "Light",
+  normal: "Normal",
+  medium: "Medium",
+  semibold: "Semibold",
+  bold: "Bold",
+  extrabold: "Extra Bold",
+  black: "Black",
+};
+
 export interface BackgroundConfig {
   type: "color" | "image" | "gradient";
   color?: string;
   gradient?: string;
+  gradientConfig?: GradientConfig;
   imageUrl?: string;
   opacity?: number; // 0 to 100
   size?: "cover" | "contain" | "auto";
@@ -127,8 +200,10 @@ export interface TypographyTokens {
   headingFont: string;
   bodyFont: string;
   scale: "sm" | "md" | "lg";
-  headingWeight?: "normal" | "medium" | "semibold" | "bold" | "extrabold";
-  bodyWeight?: "normal" | "medium";
+  headingWeight?: FontWeightToken;
+  bodyWeight?: FontWeightToken;
+  /** Distinguishes explicit merchant heading weight customization from untouched starter defaults. */
+  headingWeightSource?: "theme" | "custom";
   headingColor?: string;
   bodyColor?: string;
   customFonts?: string[];
@@ -293,7 +368,7 @@ export interface ResponsiveVisibilityConfig {
 export interface ElementStyleConfig {
   // Typography
   fontSize?: "xs" | "sm" | "base" | "lg" | "xl" | "2xl" | "3xl" | "4xl" | "5xl" | "6xl";
-  fontWeight?: "normal" | "medium" | "semibold" | "bold" | "extrabold";
+  fontWeight?: FontWeightToken;
   fontFamily?: string;
   color?: string;
   textAlign?: "left" | "center" | "right" | "justify";
@@ -316,6 +391,7 @@ export interface ElementStyleConfig {
 
   // Appearance
   backgroundColor?: string;
+  background?: BackgroundConfig;
   borderRadius?: "none" | "sm" | "md" | "lg" | "xl" | "2xl" | "full";
   borderWidth?: "none" | "thin" | "medium";
   borderColor?: string;
@@ -814,18 +890,81 @@ export interface SemanticThemeTokens {
   modeClass: "light" | "dark" | "";
 }
 
-const HEADING_WEIGHT_MAP: Record<string, string> = {
+export const HEADING_WEIGHT_MAP: Record<string, string> = {
+  thin: "100",
+  extralight: "200",
+  light: "300",
   normal: "400",
   medium: "500",
   semibold: "600",
   bold: "700",
   extrabold: "800",
+  black: "900",
 };
 
-const BODY_WEIGHT_MAP: Record<string, string> = {
-  normal: "400",
-  medium: "500",
+export const BODY_WEIGHT_MAP: Record<string, string> = {
+  ...HEADING_WEIGHT_MAP,
 };
+
+export function resolveFontWeightCss(
+  weight: string | number | undefined,
+  fallback = "400",
+): string {
+  if (typeof weight === "number" && Number.isFinite(weight)) {
+    const rounded = Math.round(weight);
+    return rounded >= 100 && rounded <= 900 ? String(rounded) : fallback;
+  }
+  if (typeof weight === "string") {
+    const trimmed = weight.trim().toLowerCase();
+    if (trimmed in HEADING_WEIGHT_MAP) {
+      return HEADING_WEIGHT_MAP[trimmed] || fallback;
+    }
+    if (/^[1-9]00$/.test(trimmed)) {
+      return trimmed;
+    }
+  }
+  return fallback;
+}
+
+export function hasExplicitHeadingWeightOverride(theme?: LandingPageTheme): boolean {
+  const typ = theme?.typography;
+  if (!typ) return false;
+  if (typ.headingWeightSource === "custom") return true;
+  if (typ.headingWeightSource === "theme") return false;
+  return Boolean(typ.headingWeight && typ.headingWeight !== "bold");
+}
+
+export function normalizeBackgroundConfig(
+  bg?: BackgroundConfig,
+): BackgroundConfig | undefined {
+  if (!bg || typeof bg !== "object") return bg;
+  if (bg.type !== "gradient") return bg;
+
+  if (
+    bg.gradientConfig &&
+    Array.isArray(bg.gradientConfig.stops) &&
+    bg.gradientConfig.stops.length >= 2
+  ) {
+    const compiled = serializeGradientConfig(bg.gradientConfig);
+    return {
+      ...bg,
+      gradient: compiled,
+      gradientConfig: { ...bg.gradientConfig, css: compiled },
+    };
+  }
+
+  if (bg.gradient) {
+    const parsed = parseCssGradientToConfig(bg.gradient);
+    if (parsed) {
+      return {
+        ...bg,
+        gradientConfig: parsed,
+      };
+    }
+  }
+
+  return bg;
+}
 
 const BTN_RADIUS_MAP: Record<string, string> = {
   sharp: "0px",
@@ -1016,12 +1155,14 @@ export function resolveThemeSemanticTokens(theme?: LandingPageTheme): SemanticTh
     storeButtonForeground = storePrimaryForeground;
   }
 
-  const headingWeight = theme?.typography?.headingWeight
-    ? HEADING_WEIGHT_MAP[theme.typography.headingWeight] || "700"
-    : "700";
-  const bodyWeight = theme?.typography?.bodyWeight
-    ? BODY_WEIGHT_MAP[theme.typography.bodyWeight] || "400"
-    : "400";
+  const designThemeDef = getDesignTheme(theme?.designTheme);
+  const isCustomDesign = designThemeDef.id !== "rustic-heritage";
+  const headingWeight = hasExplicitHeadingWeightOverride(theme)
+    ? resolveFontWeightCss(theme?.typography?.headingWeight, "700")
+    : isCustomDesign
+      ? designThemeDef.tokens["--ds-heading-weight"] || "400"
+      : resolveFontWeightCss(theme?.typography?.headingWeight, "700");
+  const bodyWeight = resolveFontWeightCss(theme?.typography?.bodyWeight, "400");
   const btnRadius = theme?.buttons?.shape
     ? BTN_RADIUS_MAP[theme.buttons.shape] || "12px"
     : "12px";
@@ -1485,7 +1626,6 @@ export function createNewElement(type: ElementType): PageElement {
         },
         style: {
           fontSize: "3xl",
-          fontWeight: "bold",
           textAlign: "left",
         },
       };
@@ -1501,7 +1641,6 @@ export function createNewElement(type: ElementType): PageElement {
         },
         style: {
           fontSize: "base",
-          fontWeight: "normal",
           textAlign: "left",
           lineHeight: "relaxed",
           maxWidth: "60ch",
@@ -1861,7 +2000,7 @@ export function convertSectionToElements(section: LandingPageSection): PageEleme
           label: "Headline",
           isVisible: true,
           content: { text: String(cfg.headline), level: "h1" },
-          style: { fontSize: "5xl", fontWeight: "extrabold", textAlign: "left" },
+          style: { fontSize: "5xl", textAlign: "left" },
         });
       }
       if (cfg.subheading) {
@@ -1902,7 +2041,7 @@ export function convertSectionToElements(section: LandingPageSection): PageEleme
           label: "Grid Heading",
           isVisible: true,
           content: { text: String(cfg.heading || "Featured Products"), level: "h2" },
-          style: { fontSize: "3xl", fontWeight: "bold" },
+          style: { fontSize: "3xl" },
         },
         {
           id: `el_grid_${Date.now()}_2`,
@@ -1986,7 +2125,7 @@ export function convertSectionToElements(section: LandingPageSection): PageEleme
           label: "Section Title",
           isVisible: true,
           content: { text: section.title, level: "h2" },
-          style: { fontSize: "3xl", fontWeight: "bold" },
+          style: { fontSize: "3xl" },
         },
         {
           id: `el_para_${Date.now()}_2`,
@@ -2075,6 +2214,9 @@ export function normalizePageElement(element: PageElement): PageElement {
   if (style.maxWidth === "16ch" || style.maxWidth === "55ch") {
     delete style.maxWidth;
   }
+  if (style.background) {
+    style.background = normalizeBackgroundConfig(style.background);
+  }
 
   const normalizedChildren = Array.isArray(element.children)
     ? element.children.map(normalizePageElement)
@@ -2132,7 +2274,7 @@ export function normalizeLandingPageConfig(config: StorefrontLandingPageConfig):
       variant: "solid",
       hoverEffect: "lift",
     },
-    background: rawTheme?.background,
+    background: normalizeBackgroundConfig(rawTheme?.background),
     layout: rawTheme?.layout,
   };
 
@@ -2141,6 +2283,16 @@ export function normalizeLandingPageConfig(config: StorefrontLandingPageConfig):
     theme: normalizedTheme,
     sections: config.sections.map((section) => ({
       ...section,
+      ...(section.styles
+        ? {
+            styles: {
+              ...section.styles,
+              ...(section.styles.background
+                ? { background: normalizeBackgroundConfig(section.styles.background) }
+                : {}),
+            },
+          }
+        : {}),
       elements: Array.isArray(section.elements)
         ? section.elements.map(normalizePageElement)
         : section.elements,
@@ -2207,7 +2359,7 @@ export function createDefaultLandingPageConfig(storeName: string): StorefrontLan
             label: "Main Headline",
             isVisible: true,
             content: { text: `${storeName} made memorable.`, level: "h1" },
-            style: { fontSize: "5xl", fontWeight: "extrabold", textAlign: "left" },
+            style: { fontSize: "5xl", textAlign: "left" },
           },
           {
             id: "el_hero_subheading",
@@ -2259,7 +2411,7 @@ export function createDefaultLandingPageConfig(storeName: string): StorefrontLan
             label: "Trust Title",
             isVisible: true,
             content: { text: "Why customers choose us", level: "h2" },
-            style: { fontSize: "3xl", fontWeight: "bold", textAlign: "center" },
+            style: { fontSize: "3xl", textAlign: "center" },
           },
           {
             id: "el_trust_sub",
@@ -2311,7 +2463,7 @@ export function createDefaultLandingPageConfig(storeName: string): StorefrontLan
             label: "Grid Header",
             isVisible: true,
             content: { text: "Favourites, for good reason.", level: "h2" },
-            style: { fontSize: "3xl", fontWeight: "bold" },
+            style: { fontSize: "3xl" },
           },
           {
             id: "el_featured_grid",
@@ -2405,7 +2557,7 @@ export function createDefaultLandingPageConfig(storeName: string): StorefrontLan
             label: "Story Title",
             isVisible: true,
             content: { text: "Crafted with Intention & Care", level: "h2" },
-            style: { fontSize: "4xl", fontWeight: "extrabold" },
+            style: { fontSize: "4xl" },
           },
           {
             id: "el_editorial_para",
@@ -2451,7 +2603,7 @@ export function createDefaultLandingPageConfig(storeName: string): StorefrontLan
             label: "Newsletter Heading",
             isVisible: true,
             content: { text: "Stay in the loop", level: "h2" },
-            style: { fontSize: "3xl", fontWeight: "bold", textAlign: "center" },
+            style: { fontSize: "3xl", textAlign: "center" },
           },
           {
             id: "el_news_sub",

@@ -10,7 +10,11 @@ import type {
   SectionLayoutConfig,
   PageElement,
 } from "@calcart/stores/landing-page";
-import { convertSectionToElements } from "@calcart/stores/landing-page";
+import {
+  convertSectionToElements,
+  serializeGradientConfig,
+} from "@calcart/stores/landing-page";
+import { GradientEditor, GRADIENT_PRESETS } from "./gradient-editor";
 import { SECTION_REGISTRY } from "@/components/storefront/landing-page/registry";
 import { ELEMENT_REGISTRY } from "@/components/storefront/landing-page/elements/element-registry";
 import {
@@ -47,6 +51,7 @@ interface SectionEditorProps {
   storeId?: string;
   storeSlug?: string;
   storeCurrency?: string;
+  initialTab?: "content" | "layout" | "style" | "animation";
 }
 
 const SAMPLE_SECTION_BACKGROUNDS = [
@@ -64,8 +69,9 @@ export function SectionEditor({
   storeId,
   storeSlug = "",
   storeCurrency = "USD",
+  initialTab = "content",
 }: SectionEditorProps) {
-  const [activeTab, setActiveTab] = useState<"content" | "layout" | "style" | "animation">("content");
+  const [activeTab, setActiveTab] = useState<"content" | "layout" | "style" | "animation">(initialTab);
   const [expandedSlideIndex, setExpandedSlideIndex] = useState<number | null>(0);
 
   if (!section) {
@@ -150,13 +156,41 @@ export function SectionEditor({
   };
 
   const handleBackgroundChange = (key: keyof BackgroundConfig, value: unknown) => {
+    const nextBg: BackgroundConfig = {
+      ...secBg,
+      [key]: value,
+    };
+    if (key === "type" && value === "gradient" && !nextBg.gradient && !nextBg.gradientConfig) {
+      const preset = GRADIENT_PRESETS[0]!.config;
+      const css = serializeGradientConfig(preset);
+      nextBg.gradientConfig = { ...preset, css };
+      nextBg.gradient = css;
+    }
+    if (key === "type" && value === "color" && !nextBg.color) {
+      nextBg.color = "#16181f";
+    }
+    onUpdateSection({
+      ...section,
+      styles: {
+        ...styles,
+        background: nextBg,
+      },
+    });
+  };
+
+  const handleGradientBackgroundChange = (next: {
+    gradient: string;
+    gradientConfig?: BackgroundConfig["gradientConfig"];
+  }) => {
     onUpdateSection({
       ...section,
       styles: {
         ...styles,
         background: {
           ...secBg,
-          [key]: value,
+          type: "gradient",
+          gradient: next.gradient,
+          gradientConfig: next.gradientConfig,
         },
       },
     });
@@ -1396,20 +1430,38 @@ export function SectionEditor({
 
             {/* Color */}
             {(secBg.type === "color" || !secBg.type) && (
-              <div className="flex items-center justify-between gap-3 pt-1">
-                <span className="text-xs text-muted-foreground">Section Color</span>
-                <div className="flex items-center gap-2">
+              <div className="space-y-3 pt-1">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-xs text-muted-foreground">Section Color</span>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={secBg.color || "#16181f"}
+                      onChange={(e) => handleBackgroundChange("color", e.target.value)}
+                      className="w-6 h-6 rounded-md border border-border cursor-pointer bg-transparent p-0"
+                    />
+                    <Input
+                      value={secBg.color || ""}
+                      onChange={(e) => handleBackgroundChange("color", e.target.value)}
+                      placeholder="#16181f"
+                      className="w-24 h-7 text-[11px] font-mono uppercase px-2"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="flex justify-between text-xs">
+                    <span className="text-muted-foreground">Color Opacity</span>
+                    <span className="font-mono text-muted-foreground">{secBg.opacity ?? 100}%</span>
+                  </div>
                   <input
-                    type="color"
-                    value={secBg.color || "#16181f"}
-                    onChange={(e) => handleBackgroundChange("color", e.target.value)}
-                    className="w-6 h-6 rounded-md border border-border cursor-pointer bg-transparent p-0"
-                  />
-                  <Input
-                    value={secBg.color || ""}
-                    onChange={(e) => handleBackgroundChange("color", e.target.value)}
-                    placeholder="#16181f"
-                    className="w-24 h-7 text-[11px] font-mono uppercase px-2"
+                    type="range"
+                    min="5"
+                    max="100"
+                    step="5"
+                    value={secBg.opacity ?? 100}
+                    onChange={(e) => handleBackgroundChange("opacity", Number(e.target.value))}
+                    className="w-full accent-primary h-1.5 bg-muted rounded-lg cursor-pointer"
                   />
                 </div>
               </div>
@@ -1513,13 +1565,17 @@ export function SectionEditor({
 
             {/* Gradient */}
             {secBg.type === "gradient" && (
-              <div className="space-y-2 pt-1">
-                <label className="text-xs font-semibold">CSS Gradient</label>
-                <Input
-                  value={secBg.gradient || ""}
-                  onChange={(e) => handleBackgroundChange("gradient", e.target.value)}
-                  placeholder="linear-gradient(135deg, #16181f 0%, #0d0e12 100%)"
-                  className="h-8 text-xs font-mono"
+              <div className="pt-1">
+                <GradientEditor
+                  compact
+                  gradient={secBg.gradient}
+                  gradientConfig={secBg.gradientConfig}
+                  opacity={secBg.opacity ?? 100}
+                  showOpacity={true}
+                  onChange={handleGradientBackgroundChange}
+                  onOpacityChange={(op) => handleBackgroundChange("opacity", op)}
+                  onReset={handleResetBackground}
+                  resetLabel="Clear"
                 />
               </div>
             )}

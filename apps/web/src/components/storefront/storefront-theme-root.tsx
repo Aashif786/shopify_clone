@@ -5,7 +5,7 @@ import type { LandingPageTheme } from "@calcart/stores/landing-page";
 import { resolveDesignThemeTokens, resolveThemeSemanticTokens } from "@calcart/stores/landing-page";
 import "./design-themes.css";
 import { designThemeFontClassName } from "../../lib/design-theme-fonts";
-import { resolveFontFamily } from "../../lib/font-library";
+import { resolveFontFamily, resolveTypographyCssVars } from "../../lib/font-library";
 import { useStorefrontAppearance, type StorefrontAppearanceState } from "../../lib/storefront-appearance";
 import { useLayoutStorefrontIdentity } from "./use-storefront-identity";
 
@@ -73,13 +73,20 @@ export function useStorefrontThemeRoot(
   const style = React.useMemo(() => {
     const headingFamily = resolveFontFamily(effectiveTheme?.typography?.headingFont, "inherit");
     const bodyFamily = resolveFontFamily(effectiveTheme?.typography?.bodyFont, "inherit");
+    const semanticVars = semanticTheme?.cssVars ?? {};
+    const typoVars = resolveTypographyCssVars(effectiveTheme, semanticVars, designTheme.cssVars);
+
     return {
       ...designTheme.cssVars,
-      ...(semanticTheme?.cssVars ?? {}),
+      ...semanticVars,
+      ...typoVars.vars,
       "--landing-font-heading": headingFamily,
       "--landing-font-body": bodyFamily,
       ...(effectiveTheme?.typography?.headingFont ? { "--ds-font-heading": headingFamily } : {}),
       ...(effectiveTheme?.typography?.bodyFont ? { "--ds-font-body": bodyFamily } : {}),
+      ...(effectiveTheme?.mode !== "disabled" && typoVars.vars["--landing-body-weight"]
+        ? { fontWeight: Number(typoVars.bodyWeight) }
+        : {}),
       // Rustic Heritage keeps honouring the merchant's heading-font choice; the other
       // design themes bring their own display face.
       "--at-display": isCustomDesign ? "var(--ds-font-heading)" : resolveDisplayFont(effectiveTheme),

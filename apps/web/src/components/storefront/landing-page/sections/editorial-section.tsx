@@ -50,7 +50,7 @@ export function EditorialSection({
               <Compass className="w-3.5 h-3.5" />
               <span>{eyebrow}</span>
             </span>
-            <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-[var(--landing-text)] leading-tight">
+            <h2 data-heading="true" className="text-2xl sm:text-4xl tracking-tight text-[var(--landing-text)] leading-tight">
               {heading}
             </h2>
           </div>

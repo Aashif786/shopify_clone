@@ -90,7 +90,7 @@ export function FeaturedProductsSection({
           <span className="text-xs font-bold uppercase tracking-wider text-[var(--landing-primary)]">
             Featured Collection
           </span>
-          <h2 className={`${headingSize} font-extrabold tracking-tight break-words text-[var(--landing-text)]`}>
+          <h2 data-heading="true" className={`${headingSize} tracking-tight break-words text-[var(--landing-text)]`}>
             {heading}
           </h2>
           {subtitle && (

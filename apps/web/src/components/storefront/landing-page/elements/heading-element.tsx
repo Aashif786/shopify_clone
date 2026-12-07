@@ -2,7 +2,7 @@
 
 import React from "react";
 import type { PageElement } from "@calcart/stores/landing-page";
-import { resolveFontFamily } from "@/lib/font-library";
+import { resolveElementFontWeight, resolveFontFamily } from "@/lib/font-library";
 import { pickResponsive, usePreviewDevice } from "../responsive";
 
 interface HeadingElementProps {
@@ -69,14 +69,6 @@ export function HeadingElement({
     },
   );
 
-  const weightClasses: Record<string, string> = {
-    normal: "font-normal",
-    medium: "font-medium",
-    semibold: "font-semibold",
-    bold: "font-bold",
-    extrabold: "font-extrabold",
-  };
-
   const alignClasses: Record<string, string> = {
     left: "text-left",
     center: "text-center",
@@ -92,7 +84,7 @@ export function HeadingElement({
   };
 
   const sizeClass = style.fontSize ? sizeClasses[style.fontSize] || sizeClasses["3xl"] : sizeClasses["3xl"];
-  const weightClass = style.fontWeight ? weightClasses[style.fontWeight] || weightClasses["bold"] : weightClasses["bold"];
+  const explicitWeight = resolveElementFontWeight(style.fontWeight, style.fontFamily);
   const alignClass = style.textAlign ? alignClasses[style.textAlign] || alignClasses["left"] : alignClasses["left"];
   const fontClass = style.fontFamily ? fontClasses[style.fontFamily] || "" : "";
 
@@ -142,17 +134,19 @@ export function HeadingElement({
         </span>
       )}
       <Tag
+        data-heading="true"
         contentEditable={isPreview && isSelected}
         suppressContentEditableWarning={true}
         onBlur={handleBlur}
         onKeyDown={handleKeyDown}
-        className={`tracking-tight leading-tight break-words [overflow-wrap:break-word] ${sizeClass} ${weightClass} ${fontClass} ${fontRelativeWidth ? marginClass : ""} transition-colors duration-150 ${
+        className={`tracking-tight leading-tight break-words [overflow-wrap:break-word] ${sizeClass} ${fontClass} ${fontRelativeWidth ? marginClass : ""} transition-colors duration-150 ${
           isPreview && isSelected ? "outline-none ring-1 ring-primary/40 rounded-xs px-1 cursor-text" : ""
         }`}
         style={{
           maxWidth: fontRelativeWidth ? clampedMaxWidth : undefined,
           color: style.color || "var(--landing-text, inherit)",
           fontFamily: style.fontFamily ? resolveFontFamily(style.fontFamily) : "var(--landing-font-heading, inherit)",
+          fontWeight: explicitWeight,
         }}
       >
         {text}

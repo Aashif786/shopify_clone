@@ -4,13 +4,19 @@ import { Switch } from "@/components/ui/switch";
 
 import React, { useState } from "react";
 import type {
+  BackgroundConfig,
   ElementAnimationConfig,
   PageElement,
   LandingPageSection,
 } from "@calcart/stores/landing-page";
-import { isContainerElement } from "@calcart/stores/landing-page";
+import {
+  isContainerElement,
+  resolveFontWeightCss,
+  serializeGradientConfig,
+} from "@calcart/stores/landing-page";
 import type { ProductSummaryDTO } from "@calcart/products";
 import { ELEMENT_REGISTRY } from "@/components/storefront/landing-page/elements/element-registry";
+import { GradientEditor, GRADIENT_PRESETS } from "./gradient-editor";
 import {
   ArrowLeft,
   Copy,
@@ -29,7 +35,12 @@ import { Badge } from "@/components/ui/badge";
 import { ProductPicker } from "./product-picker";
 import { AnimationPicker } from "./animation-picker";
 import { normalizeStorefrontCmsLinkForStorage } from "@/lib/storefront-urls";
-import { FONT_LIBRARY } from "@/lib/font-library";
+import {
+  ALL_FONT_WEIGHT_OPTIONS,
+  FONT_LIBRARY,
+  getFontById,
+  getFontSupportedWeights,
+} from "@/lib/font-library";
 
 interface ElementEditorProps {
   element: PageElement;
@@ -43,6 +54,7 @@ interface ElementEditorProps {
   storeId?: string;
   storeSlug?: string;
   storeCurrency?: string;
+  initialTab?: "content" | "style" | "responsive";
 }
 
 export function ElementEditor({
@@ -57,8 +69,9 @@ export function ElementEditor({
   storeId,
   storeSlug,
   storeCurrency = "USD",
+  initialTab = "content",
 }: ElementEditorProps) {
-  const [activeTab, setActiveTab] = useState<"content" | "style" | "responsive">("content");
+  const [activeTab, setActiveTab] = useState<"content" | "style" | "responsive">(initialTab);
 
   const def = ELEMENT_REGISTRY[element.type];
   const content = (element.content || {}) as Record<string, unknown>;
@@ -1180,12 +1193,55 @@ export function ElementEditor({
         {/* TAB 2: STYLING & SPACING */}
         {activeTab === "style" && (
           <div className="space-y-4">
-            {/* Typography Controls for text elements */}
-            {["heading", "paragraph", "badge", "icon"].includes(element.type) && (
+            {/* Typography Controls for text & interactive elements */}
+            {["heading", "paragraph", "badge", "icon", "button"].includes(element.type) && (() => {
+              const activeFontId = getStyleString("fontFamily") || undefined;
+              const supportedWeights = activeFontId ? getFontSupportedWeights(activeFontId) : null;
+              const activeFontDef = activeFontId ? getFontById(activeFontId) : undefined;
+              const currentWeight = getStyleString("fontWeight");
+              const currentWeightNum = currentWeight ? Number(resolveFontWeightCss(currentWeight, "")) : undefined;
+              const isSnappedWarning =
+                Boolean(activeFontId && currentWeightNum && supportedWeights && !supportedWeights.includes(currentWeightNum));
+
+              return (
               <div className="p-3.5 rounded-2xl border border-border/70 bg-card/40 space-y-3">
-                <span className="font-semibold text-foreground text-xs uppercase tracking-wider text-primary">
-                  Typography
-                </span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-foreground text-xs uppercase tracking-wider text-primary">
+                    Typography
+                  </span>
+                  {activeFontDef && (
+                    <span className="text-[10px] font-mono text-muted-foreground">
+                      {activeFontDef.name} ({activeFontDef.weights[0]}–{activeFontDef.weights[activeFontDef.weights.length - 1]})
+                    </span>
+                  )}
+                </div>
+
+                {element.type !== "heading" && (
+                  <div className="space-y-1.5">
+                    <label className="font-semibold text-foreground">Font Family</label>
+                    <select
+                      value={getStyleString("fontFamily")}
+                      onChange={(e) => updateStyle({ fontFamily: e.target.value || undefined })}
+                      className="w-full px-3 py-2 rounded-xl border border-border bg-card/50 text-foreground focus:outline-hidden"
+                    >
+                      <option value="">Theme Default (Inherit)</option>
+                      <optgroup label="Core Families">
+                        <option value="display">Display Grotesk</option>
+                        <option value="serif">Editorial Serif</option>
+                        <option value="sans">Geometric Sans</option>
+                        <option value="mono">Technical Monospace</option>
+                      </optgroup>
+                      <optgroup label="Library Fonts">
+                        {FONT_LIBRARY.map((f) => (
+                          <option key={f.id} value={f.id}>
+                            {f.name} ({f.category})
+                          </option>
+                        ))}
+                      </optgroup>
+                    </select>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <label className="font-semibold text-foreground">Font Size</label>
@@ -1210,19 +1266,27 @@ export function ElementEditor({
                   <div className="space-y-1.5">
                     <label className="font-semibold text-foreground">Font Weight</label>
                     <select
-                      value={getStyleString("fontWeight")}
-                      onChange={(e) => updateStyle({ fontWeight: e.target.value })}
+                      value={currentWeight}
+                      onChange={(e) => updateStyle({ fontWeight: e.target.value || undefined })}
                       className="w-full px-3 py-2 rounded-xl border border-border bg-card/50 text-foreground focus:outline-hidden"
                     >
-                      <option value="">Default</option>
-                      <option value="normal">Normal (400)</option>
-                      <option value="medium">Medium (500)</option>
-                      <option value="semibold">Semibold (600)</option>
-                      <option value="bold">Bold (700)</option>
-                      <option value="extrabold">Extra Bold (800)</option>
+                      <option value="">Default (Theme)</option>
+                      {ALL_FONT_WEIGHT_OPTIONS.map((opt) => {
+                        const isSupported = supportedWeights ? supportedWeights.includes(opt.numeric) : true;
+                        return (
+                          <option key={opt.token} value={opt.token} disabled={!isSupported}>
+                            {opt.label}{!isSupported ? " — unavailable" : ""}
+                          </option>
+                        );
+                      })}
                     </select>
                   </div>
                 </div>
+                {isSnappedWarning && (
+                  <p className="text-[11px] text-amber-500/90 leading-snug">
+                    {activeFontDef?.name || activeFontId} does not include weight {currentWeightNum}; storefront will snap to the closest available weight ({supportedWeights?.join(", ")}).
+                  </p>
+                )}
 
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
@@ -1258,7 +1322,8 @@ export function ElementEditor({
                   </div>
                 </div>
               </div>
-            )}
+              );
+            })()}
 
             {/* Sizing & Margins */}
             <div className="p-3.5 rounded-2xl border border-border/70 bg-card/40 space-y-3">
@@ -1372,30 +1437,157 @@ export function ElementEditor({
             </div>
 
             {/* Container Styling Controls */}
-            {isContainerElement(element.type) && (
+            {isContainerElement(element.type) && (() => {
+              const containerBg = (style.background && typeof style.background === "object"
+                ? (style.background as BackgroundConfig)
+                : undefined);
+              const legacyBgColor = getStyleString("backgroundColor");
+              const bgMode: "none" | "color" | "gradient" =
+                containerBg?.type === "gradient"
+                  ? "gradient"
+                  : containerBg?.type === "color" || legacyBgColor
+                    ? "color"
+                    : "none";
+              const activeColor = containerBg?.color || legacyBgColor || "#111827";
+              const activeOpacity = containerBg?.opacity ?? 100;
+
+              const setBgMode = (nextMode: "none" | "color" | "gradient") => {
+                if (nextMode === "none") {
+                  updateStyle({ background: undefined, backgroundColor: undefined });
+                  return;
+                }
+                if (nextMode === "color") {
+                  updateStyle({
+                    background: { type: "color", color: activeColor, opacity: activeOpacity },
+                    backgroundColor: activeOpacity >= 100 ? activeColor : undefined,
+                  });
+                  return;
+                }
+                const preset = GRADIENT_PRESETS[0]!.config;
+                const css = containerBg?.gradient || serializeGradientConfig(preset);
+                updateStyle({
+                  backgroundColor: undefined,
+                  background: {
+                    type: "gradient",
+                    gradient: css,
+                    gradientConfig: containerBg?.gradientConfig ?? { ...preset, css },
+                    opacity: activeOpacity,
+                  },
+                });
+              };
+
+              return (
               <div className="p-3.5 rounded-2xl border border-border/70 bg-card/40 space-y-3">
                 <span className="font-semibold text-foreground text-xs uppercase tracking-wider text-primary">
                   Container Appearance
                 </span>
 
                 <div className="space-y-1.5">
-                  <label className="font-semibold text-foreground">Background Color</label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="color"
-                      value={getStyleString("backgroundColor", "#111827")}
-                      onChange={(e) => updateStyle({ backgroundColor: e.target.value })}
-                      className="w-8 h-8 rounded-lg border border-border cursor-pointer bg-transparent p-0"
-                    />
-                    <input
-                      type="text"
-                      value={getStyleString("backgroundColor")}
-                      onChange={(e) => updateStyle({ backgroundColor: e.target.value })}
-                      placeholder="e.g. #111827 or transparent"
-                      className="w-full px-2 py-1.5 rounded-lg border border-border bg-card/50 text-foreground font-mono text-[11px]"
-                    />
+                  <label className="font-semibold text-foreground">Background</label>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(["none", "color", "gradient"] as const).map((modeOption) => (
+                      <button
+                        key={modeOption}
+                        type="button"
+                        onClick={() => setBgMode(modeOption)}
+                        className={`py-1.5 px-2 rounded-lg border text-xs font-medium capitalize transition-colors cursor-pointer ${
+                          bgMode === modeOption
+                            ? "border-primary bg-primary/10 text-primary font-bold"
+                            : "border-border bg-card/40 text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        {modeOption === "none" ? "Inherit" : modeOption}
+                      </button>
+                    ))}
                   </div>
                 </div>
+
+                {bgMode === "color" && (
+                  <div className="space-y-2.5">
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        value={activeColor.startsWith("#") ? activeColor : "#111827"}
+                        onChange={(e) => {
+                          const c = e.target.value;
+                          updateStyle({
+                            background: { type: "color", color: c, opacity: activeOpacity },
+                            backgroundColor: activeOpacity >= 100 ? c : undefined,
+                          });
+                        }}
+                        className="w-8 h-8 rounded-lg border border-border cursor-pointer bg-transparent p-0"
+                      />
+                      <input
+                        type="text"
+                        value={containerBg?.color ?? legacyBgColor}
+                        onChange={(e) => {
+                          const c = e.target.value;
+                          updateStyle({
+                            background: c ? { type: "color", color: c, opacity: activeOpacity } : undefined,
+                            backgroundColor: c && activeOpacity >= 100 ? c : undefined,
+                          });
+                        }}
+                        placeholder="e.g. #111827 or transparent"
+                        className="w-full px-2 py-1.5 rounded-lg border border-border bg-card/50 text-foreground font-mono text-[11px]"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <div className="flex justify-between text-[11px]">
+                        <span className="text-muted-foreground">Opacity</span>
+                        <span className="font-mono text-muted-foreground">{activeOpacity}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min="5"
+                        max="100"
+                        step="5"
+                        value={activeOpacity}
+                        onChange={(e) => {
+                          const op = Number(e.target.value);
+                          updateStyle({
+                            background: { type: "color", color: activeColor, opacity: op },
+                            backgroundColor: op >= 100 ? activeColor : undefined,
+                          });
+                        }}
+                        className="w-full accent-primary h-1.5 bg-muted rounded-lg cursor-pointer"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {bgMode === "gradient" && (
+                  <GradientEditor
+                    compact
+                    gradient={containerBg?.gradient}
+                    gradientConfig={containerBg?.gradientConfig}
+                    opacity={activeOpacity}
+                    showOpacity={true}
+                    onChange={({ gradient, gradientConfig }) =>
+                      updateStyle({
+                        backgroundColor: undefined,
+                        background: {
+                          type: "gradient",
+                          gradient,
+                          gradientConfig,
+                          opacity: activeOpacity,
+                        },
+                      })
+                    }
+                    onOpacityChange={(op) =>
+                      updateStyle({
+                        backgroundColor: undefined,
+                        background: {
+                          type: "gradient",
+                          gradient: containerBg?.gradient,
+                          gradientConfig: containerBg?.gradientConfig,
+                          opacity: op,
+                        },
+                      })
+                    }
+                    onReset={() => setBgMode("none")}
+                    resetLabel="Clear"
+                  />
+                )}
 
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
@@ -1466,7 +1658,8 @@ export function ElementEditor({
                   </div>
                 </div>
               </div>
-            )}
+              );
+            })()}
           </div>
         )}
 

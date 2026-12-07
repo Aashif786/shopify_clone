@@ -6,13 +6,18 @@ import {
   type LandingPageThemeMode,
   type PageElement,
   DEFAULT_THEME_COLORS,
+  resolveBackgroundGradientCss,
   resolveDesignThemeTokens,
   resolveThemeSemanticTokens,
 } from "@calcart/stores/landing-page";
 import "../design-themes.css";
 import { designThemeFontClassName } from "../../../lib/design-theme-fonts";
 import { FontLoader } from "./font-loader";
-import { resolveFontFamily } from "../../../lib/font-library";
+import {
+  collectLandingPageFontIds,
+  resolveFontFamily,
+  resolveTypographyCssVars,
+} from "../../../lib/font-library";
 import { useStorefrontAppearance } from "../../../lib/storefront-appearance";
 import type { ProductSummaryDTO } from "@calcart/products";
 import { SECTION_REGISTRY } from "./registry";
@@ -75,6 +80,21 @@ export function StorefrontLandingRenderer({
   const semanticTheme = useMemo(() => {
     return resolveThemeSemanticTokens(theme);
   }, [theme]);
+
+  const typoVars = useMemo(
+    () => resolveTypographyCssVars(theme, semanticTheme.cssVars, designTheme.cssVars),
+    [theme, semanticTheme.cssVars, designTheme.cssVars],
+  );
+
+  const pageFontIds = useMemo(
+    () => collectLandingPageFontIds({ ...config, theme }),
+    [config, theme],
+  );
+
+  const globalGradientCss = useMemo(
+    () => (globalBg?.type === "gradient" ? resolveBackgroundGradientCss(globalBg) : undefined),
+    [globalBg],
+  );
 
   const resolvedHeadingFamily = useMemo(
     () => resolveFontFamily(typography?.headingFont, "inherit"),
@@ -200,6 +220,7 @@ export function StorefrontLandingRenderer({
       style={{
         ...(designTheme.cssVars as React.CSSProperties),
         ...(semanticTheme.cssVars as React.CSSProperties),
+        ...typoVars.vars,
         "--landing-font-heading": resolvedHeadingFamily,
         "--landing-font-body": resolvedBodyFamily,
         "--landing-max-width": resolvedMaxWidth,
@@ -222,6 +243,7 @@ export function StorefrontLandingRenderer({
             }
           : {}),
         fontFamily: resolvedBodyFamily,
+        ...(explicitMode !== "disabled" ? { fontWeight: Number(typoVars.bodyWeight) } : {}),
         ...(typography?.headingFont ? { "--ds-font-heading": resolvedHeadingFamily } : {}),
         ...(typography?.bodyFont ? { "--ds-font-body": resolvedBodyFamily } : {}),
         // Button shape belongs to the design theme (Rustic Heritage keeps the merchant's own choice).
@@ -230,14 +252,8 @@ export function StorefrontLandingRenderer({
         color: resolvedTextColor,
       } as React.CSSProperties}
     >
-            {/* Dynamic Font Loader & Typography Styling */}
-      <FontLoader
-        fonts={[
-          typography?.headingFont,
-          typography?.bodyFont,
-          ...(typography?.customFonts || []),
-        ]}
-      />
+      {/* Dynamic Font Loader & Typography Styling */}
+      <FontLoader fonts={pageFontIds} />
       <style dangerouslySetInnerHTML={{ __html: `
         .storefront-landing-root h1,
         .storefront-landing-root h2,
@@ -247,6 +263,10 @@ export function StorefrontLandingRenderer({
         .storefront-landing-root h6,
         .storefront-landing-root [data-heading] {
           font-family: var(--landing-font-heading, inherit);
+          font-weight: var(--ds-heading-weight, var(--landing-heading-weight, 700));
+        }
+        .storefront-landing-root:not([data-ds-custom]) :is(h1, h2, h3, h4, h5, h6, [data-heading]) {
+          font-weight: var(--landing-heading-weight, 700);
         }
       ` }} />
 
@@ -290,12 +310,12 @@ export function StorefrontLandingRenderer({
         </div>
       )}
 
-      {globalBg && globalBg.type === "gradient" && globalBg.gradient && (
+      {globalBg && globalBg.type === "gradient" && globalGradientCss && (
         <div
           className={`pointer-events-none z-0 overflow-hidden ${isPreview ? "absolute inset-0" : "fixed inset-0"}`}
           style={{
-            background: globalBg.gradient,
-                        opacity: typeof globalBg.opacity === "number" ? globalBg.opacity / 100 : 1,
+            background: globalGradientCss,
+            opacity: typeof globalBg.opacity === "number" ? globalBg.opacity / 100 : 1,
           }}
           aria-hidden="true"
         />

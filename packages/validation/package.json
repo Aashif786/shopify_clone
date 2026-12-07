@@ -6,6 +6,11 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
+    "./gradient": {
+      "types": "./src/gradient-validator.ts",
+      "import": "./dist/gradient-validator.js",
+      "default": "./dist/gradient-validator.js"
+    },
     ".": {
       "types": "./src/index.ts",
       "import": "./dist/index.js",

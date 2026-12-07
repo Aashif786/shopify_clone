@@ -4,15 +4,84 @@ import type {
   Validator,
 } from "@calcart/validation";
 import {
+  isSafeCssColor,
+  validateBackgroundConfig,
   validationFailure,
   validationSuccess,
 } from "@calcart/validation";
-import { DESIGN_THEME_IDS } from "@calcart/stores";
+import { DESIGN_THEME_IDS, FONT_WEIGHT_VALUES } from "@calcart/stores";
 import type {
   ColorPresetId,
   SectionType,
   StorefrontLandingPageConfig,
 } from "@calcart/stores";
+
+const VALID_FONT_WEIGHTS: Set<string> = new Set([
+  ...FONT_WEIGHT_VALUES,
+  "100",
+  "200",
+  "300",
+  "400",
+  "500",
+  "600",
+  "700",
+  "800",
+  "900",
+]);
+
+function validateElementStylesRecursive(
+  elements: unknown[],
+  prefix: string,
+  errors: ValidationError[],
+): void {
+  elements.forEach((rawEl, idx) => {
+    if (!rawEl || typeof rawEl !== "object" || Array.isArray(rawEl)) return;
+    const el = rawEl as Record<string, unknown>;
+    const elPath = `${prefix}[${idx}]`;
+    const style = el.style;
+    if (style && typeof style === "object" && !Array.isArray(style)) {
+      const st = style as Record<string, unknown>;
+      if (
+        st.fontWeight !== undefined &&
+        st.fontWeight !== "" &&
+        (typeof st.fontWeight !== "string" || !VALID_FONT_WEIGHTS.has(st.fontWeight))
+      ) {
+        errors.push({
+          field: `${elPath}.style.fontWeight`,
+          message: "Invalid element fontWeight value",
+        });
+      }
+      if (st.color !== undefined && st.color !== "" && !isSafeCssColor(st.color)) {
+        errors.push({
+          field: `${elPath}.style.color`,
+          message: "Invalid element text color",
+        });
+      }
+      if (
+        st.backgroundColor !== undefined &&
+        st.backgroundColor !== "" &&
+        !isSafeCssColor(st.backgroundColor)
+      ) {
+        errors.push({
+          field: `${elPath}.style.backgroundColor`,
+          message: "Invalid element background color",
+        });
+      }
+      if (st.borderColor !== undefined && st.borderColor !== "" && !isSafeCssColor(st.borderColor)) {
+        errors.push({
+          field: `${elPath}.style.borderColor`,
+          message: "Invalid element border color",
+        });
+      }
+      if (st.background !== undefined) {
+        errors.push(...validateBackgroundConfig(st.background, `${elPath}.style.background`));
+      }
+    }
+    if (Array.isArray(el.children)) {
+      validateElementStylesRecursive(el.children, `${elPath}.children`, errors);
+    }
+  });
+}
 
 const VALID_SECTION_TYPES: Set<SectionType> = new Set([
   "hero",
@@ -99,6 +168,58 @@ export class LandingPageDraftValidator implements Validator<SaveLandingPageDraft
       if (!theme.colors || typeof theme.colors !== "object") {
         errors.push({ field: "draftConfig.theme.colors", message: "Theme colors object is required" });
       }
+      if (theme.background !== undefined) {
+        errors.push(...validateBackgroundConfig(theme.background, "draftConfig.theme.background"));
+      }
+      if (theme.typography !== undefined) {
+        if (!theme.typography || typeof theme.typography !== "object" || Array.isArray(theme.typography)) {
+          errors.push({ field: "draftConfig.theme.typography", message: "typography must be an object" });
+        } else {
+          const typ = theme.typography as Record<string, unknown>;
+          if (
+            typ.headingWeight !== undefined &&
+            typ.headingWeight !== "" &&
+            (typeof typ.headingWeight !== "string" || !VALID_FONT_WEIGHTS.has(typ.headingWeight))
+          ) {
+            errors.push({
+              field: "draftConfig.theme.typography.headingWeight",
+              message: "Invalid heading fontWeight",
+            });
+          }
+          if (
+            typ.bodyWeight !== undefined &&
+            typ.bodyWeight !== "" &&
+            (typeof typ.bodyWeight !== "string" || !VALID_FONT_WEIGHTS.has(typ.bodyWeight))
+          ) {
+            errors.push({
+              field: "draftConfig.theme.typography.bodyWeight",
+              message: "Invalid body fontWeight",
+            });
+          }
+          if (
+            typ.headingWeightSource !== undefined &&
+            typ.headingWeightSource !== "theme" &&
+            typ.headingWeightSource !== "custom"
+          ) {
+            errors.push({
+              field: "draftConfig.theme.typography.headingWeightSource",
+              message: "headingWeightSource must be 'theme' or 'custom'",
+            });
+          }
+          if (typ.headingColor !== undefined && typ.headingColor !== "" && !isSafeCssColor(typ.headingColor)) {
+            errors.push({
+              field: "draftConfig.theme.typography.headingColor",
+              message: "Invalid typography headingColor",
+            });
+          }
+          if (typ.bodyColor !== undefined && typ.bodyColor !== "" && !isSafeCssColor(typ.bodyColor)) {
+            errors.push({
+              field: "draftConfig.theme.typography.bodyColor",
+              message: "Invalid typography bodyColor",
+            });
+          }
+        }
+      }
     }
 
     // 2. Sections validation
@@ -123,8 +244,22 @@ export class LandingPageDraftValidator implements Validator<SaveLandingPageDraft
         if (!s.config || typeof s.config !== "object") {
           errors.push({ field: `draftConfig.sections[${idx}].config`, message: "Section config must be an object" });
         }
+        if (s.styles && typeof s.styles === "object" && !Array.isArray(s.styles)) {
+          const styles = s.styles as Record<string, unknown>;
+          if (styles.background !== undefined) {
+            errors.push(
+              ...validateBackgroundConfig(styles.background, `draftConfig.sections[${idx}].styles.background`),
+            );
+          }
+        }
         if (s.elements !== undefined && !Array.isArray(s.elements)) {
           errors.push({ field: `draftConfig.sections[${idx}].elements`, message: "Section elements must be an array" });
+        } else if (Array.isArray(s.elements)) {
+          validateElementStylesRecursive(
+            s.elements,
+            `draftConfig.sections[${idx}].elements`,
+            errors,
+          );
         }
       });
     }

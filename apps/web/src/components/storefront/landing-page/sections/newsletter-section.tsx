@@ -88,7 +88,7 @@ export function NewsletterSection({
           <div className="inline-flex p-3 rounded-none bg-[var(--landing-primary)]/10 text-[var(--landing-primary)]">
             <Mail className="w-6 h-6" />
           </div>
-          <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-[var(--landing-text)]">
+          <h2 data-heading="true" className="text-2xl sm:text-4xl tracking-tight text-[var(--landing-text)]">
             {heading}
           </h2>
           <p className="text-sm sm:text-base text-[var(--landing-muted)]">

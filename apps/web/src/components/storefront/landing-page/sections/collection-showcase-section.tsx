@@ -106,7 +106,7 @@ export function CollectionShowcaseSection({
           <span className="text-xs font-bold uppercase tracking-wider text-[var(--landing-primary)]">
             Explore Collections
           </span>
-          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--landing-text)]">
+          <h2 data-heading="true" className="text-2xl sm:text-3xl tracking-tight text-[var(--landing-text)]">
             {heading}
           </h2>
           {subtitle && (
@@ -162,7 +162,7 @@ export function CollectionShowcaseSection({
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-bold text-[var(--landing-text)] group-hover:text-[var(--landing-primary)] transition-colors">
+                  <h3 data-heading="true" className="text-lg text-[var(--landing-text)] group-hover:text-[var(--landing-primary)] transition-colors">
                     {col.name}
                   </h3>
                   <ArrowUpRight className="w-4 h-4 text-[var(--landing-muted)] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--landing-primary)]" />

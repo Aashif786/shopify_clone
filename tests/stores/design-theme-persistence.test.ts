@@ -3,6 +3,7 @@ import { generateUuidV7, runMigrations } from "@calcart/db";
 import { StoreService, normalizeLandingPageConfig } from "@calcart/stores";
 import { applyDesignThemeToTheme } from "@calcart/stores/landing-page";
 import { createIsolatedDatabase } from "../helpers/postgres.js";
+import { seedActiveTestSubscription } from "../helpers/subscriptions.js";
 
 describe("design theme draft / publish lifecycle", { timeout: 60_000 }, () => {
   let close: (() => Promise<void>) | undefined;
@@ -27,7 +28,12 @@ describe("design theme draft / publish lifecycle", { timeout: 60_000 }, () => {
       [ownerId],
     );
     const store = await storeService.createStore(db, ownerId, { name: "Theme Store", slug: "theme-store" });
-    return { db, ownerId, store };
+    await seedActiveTestSubscription(db, {
+      organizationId: store.organizationId,
+      planCode: "starter",
+    });
+    const activeStore = await storeService.activateStore(db, store.id, ownerId);
+    return { db, ownerId, store: activeStore };
   }
 
   it("persists the chosen theme and appearance toggle through save and publish", async () => {

@@ -128,7 +128,7 @@ html.dark:has(.merchant-theme) {
 
 /* ---------- Base ---------- */
 .merchant-theme { font-size: 13px; letter-spacing: -0.003em; }
-.merchant-theme h1, .merchant-theme h2, .merchant-theme h3, .merchant-theme h4 {
+.merchant-theme :is(h1, h2, h3, h4):where(:not(.storefront-landing-root *, .storefront-layout *, [data-design-theme] *)) {
   font-family: var(--font-sans); font-weight: 600; letter-spacing: -0.015em;
 }
 .merchant-theme .font-mono, .merchant-theme .mt-num { font-variant-numeric: tabular-nums; }

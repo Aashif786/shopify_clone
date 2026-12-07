@@ -180,7 +180,7 @@ export function ProductCarouselSection({
                 Featured Carousel
               </span>
               {heading && (
-                <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--landing-text)]">
+                <h2 data-heading="true" className="text-2xl sm:text-3xl tracking-tight text-[var(--landing-text)]">
                   {heading}
                 </h2>
               )}
@@ -256,7 +256,7 @@ export function ProductCarouselSection({
                   )}
 
                   {currentSlide.title && (
-                    <h3 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-[var(--landing-text)] leading-tight">
+                    <h3 data-heading="true" className="text-3xl sm:text-4xl lg:text-5xl tracking-tight text-[var(--landing-text)] leading-tight">
                       {currentSlide.title}
                     </h3>
                   )}
@@ -340,7 +340,7 @@ export function ProductCarouselSection({
           <span className="text-xs font-bold uppercase tracking-wider text-[var(--landing-primary)]">
             Curated Carousel
           </span>
-          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--landing-text)]">
+          <h2 data-heading="true" className="text-2xl sm:text-3xl tracking-tight text-[var(--landing-text)]">
             {heading}
           </h2>
           {subtitle && (
@@ -416,7 +416,7 @@ export function ProductCarouselSection({
                 <div className="p-5 flex flex-col justify-between flex-1 space-y-3">
                   <div className="space-y-1">
                     {slide.title && (
-                      <h4 className="text-base font-bold text-[var(--landing-text)] leading-snug">
+                      <h4 data-heading="true" className="text-base text-[var(--landing-text)] leading-snug">
                         {slide.title}
                       </h4>
                     )}

@@ -47,6 +47,7 @@ import {
   duplicateElementInTree,
   moveElementInTree,
   DEFAULT_THEME_COLORS,
+  resolveBackgroundGradientCss,
 } from "@calcart/stores/landing-page";
 import { useEditorHistory } from "@/components/merchant/landing-page/use-editor-history";
 import type { ProductSummaryDTO } from "@calcart/products";
@@ -119,17 +120,24 @@ export default function MerchantLandingPageStudio() {
   const history = useEditorHistory(null, { maxHistory: 50, debounceMs: 700 });
   const draftConfig = history.present;
 
-  const previewBgColor = useMemo(() => {
+  const previewBgStyle = useMemo<React.CSSProperties | undefined>(() => {
     const theme = draftConfig?.theme;
     if (!theme) return undefined;
-    if (theme.background?.type === "color" && theme.background.color) {
-      return theme.background.color;
+    const bg = theme.background;
+    if (bg?.type === "gradient") {
+      const gradientCss = resolveBackgroundGradientCss(bg);
+      if (gradientCss) {
+        return { background: gradientCss };
+      }
+    }
+    if (bg?.type === "color" && bg.color) {
+      return { backgroundColor: bg.color };
     }
     if (theme.colors?.background && theme.colors.background !== DEFAULT_THEME_COLORS.background) {
-      return theme.colors.background;
+      return { backgroundColor: theme.colors.background };
     }
     if (theme.mode === "dark") {
-      return "#090b0e";
+      return { backgroundColor: "#090b0e" };
     }
     return undefined;
   }, [draftConfig?.theme]);
@@ -723,17 +731,28 @@ export default function MerchantLandingPageStudio() {
               </Badge>
             </button>
 
-            {/* Storefront live URL */}
-            <Link
-              href={buildStorefrontPath(activeStore.slug)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hidden md:inline-flex items-center gap-1.5 ml-1 px-2.5 py-1.5 rounded-lg border border-border bg-card/60 hover:bg-muted text-[11px] font-mono text-muted-foreground hover:text-foreground transition-colors shrink-0 shadow-2xs"
-              title={`Open live published storefront: ${buildStorefrontDisplayPath(activeStore.slug)}`}
-            >
-              <span>{buildStorefrontDisplayPath(activeStore.slug)}</span>
-              <ExternalLink className="w-3 h-3 text-primary shrink-0" />
-            </Link>
+            {/* Storefront live URL or deploy CTA */}
+            {activeStore.status === "ACTIVE" ? (
+              <Link
+                href={buildStorefrontPath(activeStore.slug)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hidden md:inline-flex items-center gap-1.5 ml-1 px-2.5 py-1.5 rounded-lg border border-border bg-card/60 hover:bg-muted text-[11px] font-mono text-muted-foreground hover:text-foreground transition-colors shrink-0 shadow-2xs"
+                title={`Open live published storefront: ${buildStorefrontDisplayPath(activeStore.slug)}`}
+              >
+                <span>{buildStorefrontDisplayPath(activeStore.slug)}</span>
+                <ExternalLink className="w-3 h-3 text-primary shrink-0" />
+              </Link>
+            ) : (
+              <Link
+                href={`/merchant/billing?storeId=${encodeURIComponent(activeStore.id)}`}
+                className="hidden md:inline-flex items-center gap-1.5 ml-1 px-2.5 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/15 text-[11px] font-semibold text-amber-700 dark:text-amber-300 transition-colors shrink-0"
+                title="Activate a subscription plan and deploy this store to make its public URL live"
+              >
+                <span>Draft &mdash; Deploy Store</span>
+                <ExternalLink className="w-3 h-3 shrink-0" />
+              </Link>
+            )}
 
             {/* Quick Link to dedicated Store Theme */}
             <Link
@@ -1014,7 +1033,7 @@ export default function MerchantLandingPageStudio() {
                 data-preview-device="desktop"
                 className="w-full h-full overflow-y-auto overflow-x-hidden overscroll-contain scrollbar-thin relative transition-transform duration-200"
                 style={{
-                  backgroundColor: previewBgColor,
+                  ...previewBgStyle,
                   transform: canvasZoom !== 100 ? `scale(${canvasZoom / 100})` : undefined,
                   transformOrigin: "top center",
                   width: canvasZoom !== 100 ? `${100 / (canvasZoom / 100)}%` : "100%",
@@ -1072,7 +1091,7 @@ export default function MerchantLandingPageStudio() {
                   <div className="w-6" />
                 </div>
 
-                <div className="overflow-y-auto overflow-x-hidden overscroll-contain max-h-[calc(100vh-160px)] scrollbar-thin" style={{ backgroundColor: previewBgColor }}>
+                <div className="overflow-y-auto overflow-x-hidden overscroll-contain max-h-[calc(100vh-160px)] scrollbar-thin" style={previewBgStyle}>
                   {draftConfig ? (
                     <StorefrontShell
                       storeName={activeStore.name}
@@ -1119,7 +1138,7 @@ export default function MerchantLandingPageStudio() {
                   <span className="text-[10px] font-mono text-muted-foreground/80">390px</span>
                 </div>
 
-                <div className="overflow-y-auto overflow-x-hidden overscroll-contain max-h-[calc(100vh-170px)] scrollbar-thin" style={{ backgroundColor: previewBgColor }}>
+                <div className="overflow-y-auto overflow-x-hidden overscroll-contain max-h-[calc(100vh-170px)] scrollbar-thin" style={previewBgStyle}>
                   {draftConfig ? (
                     <StorefrontShell
                       storeName={activeStore.name}

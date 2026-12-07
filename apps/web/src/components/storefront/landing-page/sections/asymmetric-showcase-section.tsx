@@ -75,7 +75,7 @@ export function AsymmetricShowcaseSection({
           <Flame className="w-3.5 h-3.5" />
           <span>Curated Highlights</span>
         </span>
-        <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--landing-text)]">
+        <h2 data-heading="true" className="text-2xl sm:text-3xl tracking-tight text-[var(--landing-text)]">
           {heading}
         </h2>
         {subtitle && (
@@ -108,7 +108,7 @@ export function AsymmetricShowcaseSection({
                   <span>{spotlightBadge}</span>
                 </span>
               )}
-              <h3 className="text-2xl sm:text-3xl font-extrabold text-white group-hover:text-[var(--landing-primary)] transition-colors">
+              <h3 data-heading="true" className="text-2xl sm:text-3xl text-white group-hover:text-[var(--landing-primary)] transition-colors">
                 {spotlightTitle}
               </h3>
               <p className="text-sm sm:text-base text-neutral-300 max-w-lg line-clamp-2">
@@ -149,7 +149,7 @@ export function AsymmetricShowcaseSection({
                       {card.badge}
                     </span>
                   )}
-                  <h4 className="text-lg font-bold text-white group-hover:text-[var(--landing-primary)] transition-colors">
+                  <h4 data-heading="true" className="text-lg text-white group-hover:text-[var(--landing-primary)] transition-colors">
                     {card.title}
                   </h4>
                   <p className="text-xs text-neutral-300 line-clamp-2">

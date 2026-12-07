@@ -2,6 +2,7 @@
 
 import React from "react";
 import type { PageElement } from "@calcart/stores/landing-page";
+import { getBackgroundPresentation } from "@/lib/font-library";
 import { Plus } from "lucide-react";
 import { RowStackingContext, pickResponsive, usePreviewDevice } from "../responsive";
 
@@ -204,11 +205,16 @@ export function ContainerElement({ element, children, isPreview = false, onOpenA
     }
   }
 
+  const bgPres = getBackgroundPresentation(
+    style.background,
+    content.backgroundColor || style.backgroundColor,
+  );
+
   const containerNode = (
     <div
-      className={`w-full min-w-0 max-w-full ${width} ${py} ${radius} ${shadow} ${layoutClass} transition-all`}
+      className={`w-full min-w-0 max-w-full ${bgPres.backdropStyle ? "relative isolate overflow-hidden" : ""} ${width} ${py} ${radius} ${shadow} ${layoutClass} transition-all`}
       style={{
-        backgroundColor: content.backgroundColor || style.backgroundColor || undefined,
+        ...bgPres.outerStyle,
         borderWidth: content.borderWidth ? `${content.borderWidth}px` : style.borderWidth === "thin" ? "1px" : style.borderWidth === "medium" ? "2px" : undefined,
         borderColor: content.borderColor || style.borderColor || undefined,
         minWidth: previewDevice === "mobile" ? undefined : style.minWidth || undefined,
@@ -217,6 +223,15 @@ export function ContainerElement({ element, children, isPreview = false, onOpenA
         maxHeight: style.maxHeight || undefined,
       }}
     >
+      {bgPres.backdropStyle && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
+          style={bgPres.backdropStyle}
+        >
+          {bgPres.overlayStyle && <div className="absolute inset-0" style={bgPres.overlayStyle} />}
+        </div>
+      )}
       {children ? (
         children
       ) : isPreview ? (

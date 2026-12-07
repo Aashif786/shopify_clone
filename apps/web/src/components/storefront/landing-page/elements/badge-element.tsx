@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import type { PageElement } from "@calcart/stores/landing-page";
+import { resolveBackgroundGradientCss, type PageElement } from "@calcart/stores/landing-page";
+import { resolveElementFontWeight, resolveFontFamily } from "@/lib/font-library";
 import { Sparkles, Tag, Check, Flame, Shield, Award, Star } from "lucide-react";
 
 interface BadgeElementProps {
@@ -62,15 +63,34 @@ export function BadgeElement({
     right: "justify-end",
   };
 
+  const sizeClasses: Record<string, string> = {
+    xs: "text-[11px]",
+    sm: "text-xs",
+    base: "text-sm",
+    lg: "text-base",
+    xl: "text-lg",
+    "2xl": "text-xl",
+  };
+  const badgeSizeClass = (style.fontSize && sizeClasses[style.fontSize]) || "text-xs";
+  const explicitWeight = resolveElementFontWeight(style.fontWeight, style.fontFamily);
+  const badgeGradient =
+    style.background?.type === "gradient" ? resolveBackgroundGradientCss(style.background) : undefined;
+
   return (
     <div className={`flex w-full ${alignClasses[style.textAlign || "left"] || "justify-start"}`}>
       <span
-        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs tracking-wide transition-all ${
+        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full ${badgeSizeClass} tracking-wide transition-all ${
           variantClasses[variant] || variantClasses.default
         }`}
         style={{
-          backgroundColor: style.backgroundColor || undefined,
+          backgroundColor:
+            style.background?.type === "color" && style.background.color
+              ? style.background.color
+              : style.backgroundColor || undefined,
+          background: badgeGradient || undefined,
           color: style.color || undefined,
+          fontFamily: style.fontFamily ? resolveFontFamily(style.fontFamily) : undefined,
+          fontWeight: explicitWeight,
         }}
       >
         {renderIcon()}

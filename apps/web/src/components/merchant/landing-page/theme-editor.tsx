@@ -2,7 +2,13 @@
 
 import React, { useState } from "react";
 import { FontPickerModal } from "./font-picker-modal";
-import { FONT_LIBRARY, getFontById } from "@/lib/font-library";
+import {
+  ALL_FONT_WEIGHT_OPTIONS,
+  FONT_LIBRARY,
+  getFontById,
+  getFontSupportedWeights,
+  snapFontWeightToSupported,
+} from "@/lib/font-library";
 import type {
   LandingPageTheme,
   LandingPageThemeMode,
@@ -19,7 +25,11 @@ import {
   getPaletteColors,
   getDefaultAppearance,
   normalizeDesignThemeId,
+  hasExplicitHeadingWeightOverride,
+  resolveFontWeightCss,
+  serializeGradientConfig,
 } from "@calcart/stores/landing-page";
+import { GradientEditor, GRADIENT_PRESETS } from "./gradient-editor";
 import {
   Check,
   Palette,
@@ -45,6 +55,7 @@ interface ThemeEditorProps {
   theme: LandingPageTheme;
   onUpdateTheme: (updated: LandingPageTheme) => void;
   storeId?: string;
+  initialCategory?: ThemeCategoryFilter;
 }
 
 type ThemeSectionId =
@@ -130,13 +141,6 @@ const PRESET_BACKGROUND_IMAGES = [
   { label: "Warm Linen", url: "https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=1920&q=80" },
   { label: "Slate Granite", url: "https://images.unsplash.com/photo-1518640467707-6811f4a6ab73?auto=format&fit=crop&w=1920&q=80" },
   { label: "Cyber Mesh", url: "https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&w=1920&q=80" },
-];
-
-const PRESET_GRADIENTS = [
-  { label: "Radial Void", css: "radial-gradient(circle at 50% 0%, #1e2230 0%, #0d0e12 75%)" },
-  { label: "Champagne Glow", css: "linear-gradient(135deg, #1f1b16 0%, #0f0e0c 100%)" },
-  { label: "Cyber Cyan", css: "linear-gradient(180deg, #0f1c2e 0%, #090d16 100%)" },
-  { label: "Rose Quartz", css: "linear-gradient(135deg, #26141c 0%, #0c0d14 100%)" },
 ];
 
 interface ThemeAccordionSectionProps {
@@ -229,9 +233,14 @@ function ThemeAccordionSection({
   );
 }
 
-export function ThemeEditor({ theme, onUpdateTheme, storeId }: ThemeEditorProps) {
+export function ThemeEditor({
+  theme,
+  onUpdateTheme,
+  storeId,
+  initialCategory = "all",
+}: ThemeEditorProps) {
   const [isFontModalOpen, setIsFontModalOpen] = useState(false);
-  const [activeCategory, setActiveCategory] = useState<ThemeCategoryFilter>("all");
+  const [activeCategory, setActiveCategory] = useState<ThemeCategoryFilter>(initialCategory);
   const [searchQuery, setSearchQuery] = useState("");
   const [openSections, setOpenSections] = useState<Record<ThemeSectionId, boolean>>(
     INITIAL_OPEN_SECTIONS,
@@ -326,12 +335,15 @@ export function ThemeEditor({ theme, onUpdateTheme, storeId }: ThemeEditorProps)
   };
 
   const handleBackgroundChange = (key: keyof BackgroundConfig, value: unknown) => {
-    const updatedBg = {
+    const updatedBg: BackgroundConfig = {
       ...background,
       [key]: value,
     };
-    if (key === "type" && value === "gradient" && !updatedBg.gradient) {
-      updatedBg.gradient = PRESET_GRADIENTS[0]?.css;
+    if (key === "type" && value === "gradient" && !updatedBg.gradient && !updatedBg.gradientConfig) {
+      const preset = GRADIENT_PRESETS[0]!.config;
+      const css = serializeGradientConfig(preset);
+      updatedBg.gradientConfig = { ...preset, css };
+      updatedBg.gradient = css;
     }
     if (key === "type" && value === "color" && !updatedBg.color) {
       updatedBg.color = colors.background;
@@ -342,12 +354,48 @@ export function ThemeEditor({ theme, onUpdateTheme, storeId }: ThemeEditorProps)
     });
   };
 
+  const handleGradientBackgroundChange = (next: {
+    gradient: string;
+    gradientConfig?: BackgroundConfig["gradientConfig"];
+  }) => {
+    onUpdateTheme({
+      ...theme,
+      background: {
+        ...background,
+        type: "gradient",
+        gradient: next.gradient,
+        gradientConfig: next.gradientConfig,
+      },
+    });
+  };
+
   const handleTypographyChange = (key: keyof TypographyTokens, value: unknown) => {
     onUpdateTheme({
       ...theme,
       typography: {
         ...typography,
         [key]: value,
+      },
+    });
+  };
+
+  const handleHeadingWeightSelect = (value: string) => {
+    if (value === "theme") {
+      onUpdateTheme({
+        ...theme,
+        typography: {
+          ...typography,
+          headingWeightSource: "theme",
+        },
+      });
+      return;
+    }
+    onUpdateTheme({
+      ...theme,
+      typography: {
+        ...typography,
+        headingWeight: value as TypographyTokens["headingWeight"],
+        headingWeightSource: "custom",
       },
     });
   };
@@ -606,20 +654,55 @@ export function ThemeEditor({ theme, onUpdateTheme, storeId }: ThemeEditorProps)
           </div>
 
           <div className="grid grid-cols-1 @[360px]:grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label className="text-xs font-semibold">Heading Weight</label>
-              <select
-                value={typography.headingWeight || "bold"}
-                onChange={(e) => handleTypographyChange("headingWeight", e.target.value)}
-                className="w-full h-8 text-xs rounded-md border border-input bg-background px-2 text-foreground"
-              >
-                <option value="normal">Normal (400)</option>
-                <option value="medium">Medium (500)</option>
-                <option value="semibold">Semibold (600)</option>
-                <option value="bold">Bold (700)</option>
-                <option value="extrabold">Extrabold (800)</option>
-              </select>
-            </div>
+            {(() => {
+              const headingFontId = typography.headingFont || "display";
+              const headingSupported = getFontSupportedWeights(headingFontId);
+              const isCustomHeadingWeight = hasExplicitHeadingWeightOverride(theme);
+              const headingSelectVal = isCustomHeadingWeight
+                ? (typography.headingWeight || "bold")
+                : "theme";
+              const headingNum = Number(
+                isCustomHeadingWeight
+                  ? resolveFontWeightCss(typography.headingWeight, "700")
+                  : designThemeDef.tokens["--ds-heading-weight"] || "700",
+              );
+              const snappedHeading = snapFontWeightToSupported(headingFontId, headingNum);
+              const headingSnapped = isCustomHeadingWeight && snappedHeading !== headingNum;
+
+              return (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-xs font-semibold">Heading Weight</label>
+                    <span className="text-[10px] font-mono text-muted-foreground">
+                      {headingSupported[0]}–{headingSupported[headingSupported.length - 1]}
+                    </span>
+                  </div>
+                  <select
+                    value={headingSelectVal}
+                    onChange={(e) => handleHeadingWeightSelect(e.target.value)}
+                    aria-label="Heading Weight"
+                    className="w-full h-8 text-xs rounded-md border border-input bg-background px-2 text-foreground"
+                  >
+                    <option value="theme">
+                      Theme Default ({designThemeDef.tokens["--ds-heading-weight"] || "700"})
+                    </option>
+                    {ALL_FONT_WEIGHT_OPTIONS.map((opt) => {
+                      const supported = headingSupported.includes(opt.numeric);
+                      return (
+                        <option key={opt.token} value={opt.token} disabled={!supported}>
+                          {opt.label}{!supported ? " (Unsupported)" : ""}
+                        </option>
+                      );
+                    })}
+                  </select>
+                  {headingSnapped && (
+                    <p className="text-[10px] text-amber-500 leading-tight">
+                      Active font snaps {headingNum} to {snappedHeading}.
+                    </p>
+                  )}
+                </div>
+              );
+            })()}
 
             <div className="space-y-1">
               <label className="text-xs font-semibold">Type Scale</label>
@@ -670,17 +753,44 @@ export function ThemeEditor({ theme, onUpdateTheme, storeId }: ThemeEditorProps)
               </select>
             </div>
 
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold">Body Weight</label>
-              <select
-                value={typography.bodyWeight || "normal"}
-                onChange={(e) => handleTypographyChange("bodyWeight", e.target.value)}
-                className="w-full h-8 text-xs rounded-md border border-input bg-background px-2 text-foreground"
-              >
-                <option value="normal">Normal (400)</option>
-                <option value="medium">Medium (500)</option>
-              </select>
-            </div>
+            {(() => {
+              const bodyFontId = typography.bodyFont || "sans";
+              const bodySupported = getFontSupportedWeights(bodyFontId);
+              const bodyWeightNum = Number(resolveFontWeightCss(typography.bodyWeight, "400"));
+              const snappedBody = snapFontWeightToSupported(bodyFontId, bodyWeightNum);
+              const bodySnapped = Boolean(typography.bodyWeight && snappedBody !== bodyWeightNum);
+
+              return (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-xs font-semibold">Body Weight</label>
+                    <span className="text-[10px] font-mono text-muted-foreground">
+                      {bodySupported[0]}–{bodySupported[bodySupported.length - 1]}
+                    </span>
+                  </div>
+                  <select
+                    value={typography.bodyWeight || "normal"}
+                    onChange={(e) => handleTypographyChange("bodyWeight", e.target.value)}
+                    aria-label="Body Weight"
+                    className="w-full h-8 text-xs rounded-md border border-input bg-background px-2 text-foreground"
+                  >
+                    {ALL_FONT_WEIGHT_OPTIONS.map((opt) => {
+                      const supported = bodySupported.includes(opt.numeric);
+                      return (
+                        <option key={opt.token} value={opt.token} disabled={!supported}>
+                          {opt.label}{!supported ? " (Unsupported)" : ""}
+                        </option>
+                      );
+                    })}
+                  </select>
+                  {bodySnapped && (
+                    <p className="text-[10px] text-amber-500 leading-tight">
+                      Active font snaps {bodyWeightNum} to {snappedBody}.
+                    </p>
+                  )}
+                </div>
+              );
+            })()}
           </div>
 
           {/* Active / Added Fonts Pill Cloud */}
@@ -863,19 +973,37 @@ export function ThemeEditor({ theme, onUpdateTheme, storeId }: ThemeEditorProps)
 
           {/* Solid Color Background */}
           {background.type === "color" && (
-            <div className="flex items-center justify-between gap-3 pt-1">
-              <span className="text-xs text-muted-foreground">Color</span>
-              <div className="flex items-center gap-2">
+            <div className="space-y-3 pt-1">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs text-muted-foreground">Color</span>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    value={background.color || colors.background}
+                    onChange={(e) => handleSolidBackgroundChange(e.target.value)}
+                    className="w-6 h-6 rounded-md border border-border cursor-pointer bg-transparent p-0"
+                  />
+                  <Input
+                    value={background.color || colors.background}
+                    onChange={(e) => handleSolidBackgroundChange(e.target.value)}
+                    className="w-24 h-7 text-[11px] font-mono uppercase px-2"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex justify-between text-xs">
+                  <span className="text-muted-foreground">Color Opacity</span>
+                  <span className="font-mono text-muted-foreground">{background.opacity ?? 100}%</span>
+                </div>
                 <input
-                  type="color"
-                  value={background.color || colors.background}
-                  onChange={(e) => handleSolidBackgroundChange(e.target.value)}
-                  className="w-6 h-6 rounded-md border border-border cursor-pointer bg-transparent p-0"
-                />
-                <Input
-                  value={background.color || colors.background}
-                  onChange={(e) => handleSolidBackgroundChange(e.target.value)}
-                  className="w-24 h-7 text-[11px] font-mono uppercase px-2"
+                  type="range"
+                  min="5"
+                  max="100"
+                  step="5"
+                  value={background.opacity ?? 100}
+                  onChange={(e) => handleBackgroundChange("opacity", Number(e.target.value))}
+                  className="w-full accent-primary h-1.5 bg-muted rounded-lg cursor-pointer"
                 />
               </div>
             </div>
@@ -995,36 +1123,27 @@ export function ThemeEditor({ theme, onUpdateTheme, storeId }: ThemeEditorProps)
 
           {/* Gradient Background */}
           {background.type === "gradient" && (
-            <div className="space-y-3 pt-1">
-              <div className="space-y-1">
-                <span className="text-[11px] text-muted-foreground font-medium">Curated Gradients</span>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {PRESET_GRADIENTS.map((preset) => (
-                    <button
-                      key={preset.label}
-                      type="button"
-                      onClick={() => handleBackgroundChange("gradient", preset.css)}
-                      className={`text-[11px] py-1 px-2 rounded-md border truncate text-left transition-all cursor-pointer ${
-                        background.gradient === preset.css
-                          ? "border-primary bg-primary/10 text-primary font-bold"
-                          : "border-border/60 hover:bg-muted/50 text-muted-foreground"
-                      }`}
-                    >
-                      {preset.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-semibold">Custom CSS Gradient</label>
-                <Input
-                  value={background.gradient || ""}
-                  onChange={(e) => handleBackgroundChange("gradient", e.target.value)}
-                  placeholder="linear-gradient(...)"
-                  className="h-8 text-xs font-mono"
-                />
-              </div>
+            <div className="pt-1">
+              <GradientEditor
+                gradient={background.gradient}
+                gradientConfig={background.gradientConfig}
+                opacity={background.opacity ?? 100}
+                showOpacity={true}
+                onChange={handleGradientBackgroundChange}
+                onOpacityChange={(op) => handleBackgroundChange("opacity", op)}
+                onReset={() =>
+                  onUpdateTheme({
+                    ...theme,
+                    background: {
+                      ...background,
+                      type: "color",
+                      color: colors.background,
+                      opacity: 100,
+                    },
+                  })
+                }
+                resetLabel="Reset"
+              />
             </div>
           )}
         </div>
@@ -1280,6 +1399,8 @@ export function ThemeEditor({ theme, onUpdateTheme, storeId }: ThemeEditorProps)
         onClose={() => setIsFontModalOpen(false)}
         activeHeadingFont={typography.headingFont || "display"}
         activeBodyFont={typography.bodyFont || "sans"}
+        activeHeadingWeight={typography.headingWeight || "bold"}
+        activeBodyWeight={typography.bodyWeight || "normal"}
         customFonts={typography.customFonts || []}
         onSelectHeading={(fId) => {
           handleTypographyChange("headingFont", fId);

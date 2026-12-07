@@ -80,7 +80,7 @@ export function TestimonialsSection({
                   <IconComponent className="w-5 h-5" />
                 </div>
                 <div className="space-y-0.5">
-                  <h4 className="text-sm font-bold text-[var(--landing-text)]">
+                  <h4 data-heading="true" className="text-sm text-[var(--landing-text)]">
                     {b.title}
                   </h4>
                   <p className="text-xs text-[var(--landing-muted)] leading-relaxed">
@@ -97,7 +97,7 @@ export function TestimonialsSection({
       {items.length > 0 && (
         <div className="space-y-8">
           <div className="text-center max-w-2xl mx-auto space-y-2">
-            <h3 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--landing-text)]">
+            <h3 data-heading="true" className="text-2xl sm:text-3xl tracking-tight text-[var(--landing-text)]">
               {heading}
             </h3>
             {subtitle && (
