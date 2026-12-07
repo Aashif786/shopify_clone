@@ -213,6 +213,10 @@ export interface ButtonTokens {
   shape?: "pill" | "rounded" | "sharp";
   variant?: "solid" | "outline" | "soft";
   hoverEffect?: "lift" | "glow" | "scale" | "none";
+  /** Distinguishes explicit merchant button customizations from untouched starter defaults. */
+  shapeSource?: "theme" | "custom";
+  variantSource?: "theme" | "custom";
+  hoverEffectSource?: "theme" | "custom";
 }
 
 export interface AnimationTokens {
@@ -934,6 +938,67 @@ export function hasExplicitHeadingWeightOverride(theme?: LandingPageTheme): bool
   return Boolean(typ.headingWeight && typ.headingWeight !== "bold");
 }
 
+export function hasExplicitButtonShapeOverride(theme?: LandingPageTheme | null): boolean {
+  const btns = theme?.buttons;
+  if (!btns) return false;
+  if (btns.shapeSource === "custom") return true;
+  if (btns.shapeSource === "theme") return false;
+  return Boolean(btns.shape && btns.shape !== "rounded");
+}
+
+export function hasExplicitButtonVariantOverride(theme?: LandingPageTheme | null): boolean {
+  const btns = theme?.buttons;
+  if (!btns) return false;
+  if (btns.variantSource === "custom") return true;
+  if (btns.variantSource === "theme") return false;
+  return Boolean(btns.variant && btns.variant !== "solid");
+}
+
+export function hasExplicitButtonHoverOverride(theme?: LandingPageTheme | null): boolean {
+  const btns = theme?.buttons;
+  if (!btns) return false;
+  if (btns.hoverEffectSource === "custom") return true;
+  if (btns.hoverEffectSource === "theme") return false;
+  return Boolean(btns.hoverEffect && btns.hoverEffect !== "lift");
+}
+
+export function resolveEffectiveButtonConfig(theme?: LandingPageTheme | null): {
+  shape: "pill" | "rounded" | "sharp";
+  variant: "solid" | "outline" | "soft";
+  hoverEffect: "lift" | "glow" | "scale" | "none";
+  customShape: boolean;
+  customVariant: boolean;
+  customHover: boolean;
+} {
+  const designThemeDef = getDesignTheme(theme?.designTheme);
+  const isCustomDesign = designThemeDef.id !== "rustic-heritage";
+  const customShape = hasExplicitButtonShapeOverride(theme);
+  const customVariant = hasExplicitButtonVariantOverride(theme);
+  const customHover = hasExplicitButtonHoverOverride(theme);
+
+  let shape: "pill" | "rounded" | "sharp" = theme?.buttons?.shape || "rounded";
+  if (!customShape && isCustomDesign) {
+    const dsRadius = designThemeDef.tokens["--ds-radius-btn"];
+    shape = dsRadius === "0" || dsRadius === "0px" ? "sharp" : dsRadius === "999px" ? "pill" : "rounded";
+  }
+
+  let variant: "solid" | "outline" | "soft" = theme?.buttons?.variant || "solid";
+  if (!customVariant && isCustomDesign) {
+    variant = designThemeDef.tokens["--ds-btn-primary-bg"] === "transparent" ? "outline" : "solid";
+  }
+
+  const hoverEffect: "lift" | "glow" | "scale" | "none" = theme?.buttons?.hoverEffect || "lift";
+
+  return {
+    shape,
+    variant,
+    hoverEffect,
+    customShape,
+    customVariant,
+    customHover,
+  };
+}
+
 export function normalizeBackgroundConfig(
   bg?: BackgroundConfig,
 ): BackgroundConfig | undefined {
@@ -1163,9 +1228,36 @@ export function resolveThemeSemanticTokens(theme?: LandingPageTheme): SemanticTh
       ? designThemeDef.tokens["--ds-heading-weight"] || "400"
       : resolveFontWeightCss(theme?.typography?.headingWeight, "700");
   const bodyWeight = resolveFontWeightCss(theme?.typography?.bodyWeight, "400");
-  const btnRadius = theme?.buttons?.shape
-    ? BTN_RADIUS_MAP[theme.buttons.shape] || "12px"
-    : "12px";
+  const resolvedBtn = resolveEffectiveButtonConfig(theme);
+  const btnRadius = BTN_RADIUS_MAP[resolvedBtn.shape] || "12px";
+
+  const btnVariantVars: Record<string, string> =
+    resolvedBtn.variant === "outline"
+      ? {
+          "--landing-btn-bg": "transparent",
+          "--landing-btn-fg": "var(--landing-primary)",
+          "--landing-btn-border": "var(--landing-primary)",
+          "--landing-btn-border-width": "2px",
+          "--landing-btn-hover-bg": "color-mix(in srgb, var(--landing-primary) 12%, transparent)",
+          "--landing-btn-hover-fg": "var(--landing-primary)",
+        }
+      : resolvedBtn.variant === "soft"
+        ? {
+            "--landing-btn-bg": "color-mix(in srgb, var(--landing-primary) 15%, transparent)",
+            "--landing-btn-fg": "var(--landing-primary)",
+            "--landing-btn-border": "color-mix(in srgb, var(--landing-primary) 28%, transparent)",
+            "--landing-btn-border-width": "1px",
+            "--landing-btn-hover-bg": "color-mix(in srgb, var(--landing-primary) 24%, transparent)",
+            "--landing-btn-hover-fg": "var(--landing-primary)",
+          }
+        : {
+            "--landing-btn-bg": "var(--landing-primary)",
+            "--landing-btn-fg": "var(--landing-button-text)",
+            "--landing-btn-border": "transparent",
+            "--landing-btn-border-width": "0px",
+            "--landing-btn-hover-bg": "color-mix(in srgb, var(--landing-primary) 88%, black)",
+            "--landing-btn-hover-fg": "var(--landing-button-text)",
+          };
 
   const cssVars: Record<string, string> = {
     // 1. Semantic --store-* design tokens
@@ -1201,6 +1293,26 @@ export function resolveThemeSemanticTokens(theme?: LandingPageTheme): SemanticTh
     "--landing-heading-weight": headingWeight,
     "--landing-body-weight": bodyWeight,
     "--landing-btn-radius": btnRadius,
+    "--landing-btn-variant": resolvedBtn.variant,
+    "--landing-btn-hover": resolvedBtn.hoverEffect,
+    ...btnVariantVars,
+    ...(resolvedBtn.customShape ? { "--ds-radius-btn": btnRadius } : {}),
+    ...(resolvedBtn.customVariant
+      ? {
+          "--ds-btn-primary-bg": btnVariantVars["--landing-btn-bg"],
+          "--ds-btn-primary-fg": btnVariantVars["--landing-btn-fg"],
+          "--ds-btn-primary-border": btnVariantVars["--landing-btn-border"],
+          "--ds-btn-border-width": btnVariantVars["--landing-btn-border-width"],
+          "--ds-btn-primary-hover-bg": btnVariantVars["--landing-btn-hover-bg"],
+          "--ds-btn-primary-hover-fg": btnVariantVars["--landing-btn-hover-fg"],
+        }
+      : {}),
+    ...(resolvedBtn.customHover && resolvedBtn.hoverEffect === "none"
+      ? {
+          "--ds-btn-hover-translate": "0px",
+          "--ds-btn-shadow-hover": "var(--ds-btn-shadow, none)",
+        }
+      : {}),
     "--landing-font-heading": theme?.typography?.headingFont || "inherit",
     "--landing-font-body": theme?.typography?.bodyFont || "inherit",
 

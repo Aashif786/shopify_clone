@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, Compass, Sparkles } from "lucide-react";
 import { resolveStorefrontCmsLink } from "@/lib/storefront-urls";
 import { pickResponsive, usePreviewDevice } from "../responsive";
+import { resolveLandingButtonPresentation } from "../button-styles";
 import type { StorefrontLandingSectionProps } from "../types";
 
 export interface EditorialSectionConfig {
@@ -22,8 +23,10 @@ export function EditorialSection({
   section,
   storeSlug,
   storeName,
+  theme,
 }: StorefrontLandingSectionProps) {
   const previewDevice = usePreviewDevice();
+  const btnPresentation = resolveLandingButtonPresentation({ theme });
   const cfg = (section.config || {}) as EditorialSectionConfig;
   const heading = cfg.heading || storeName || "Our story";
   const eyebrow = cfg.eyebrow || "Our Philosophy";
@@ -68,7 +71,8 @@ export function EditorialSection({
             <div className="pt-2">
               <Link
                 href={resolvedCtaLink}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-none bg-[var(--landing-primary)] text-[var(--landing-button-text)] font-semibold text-sm hover:opacity-90 transition-opacity active:scale-95 shadow-md"
+                {...btnPresentation.dataAttributes}
+                className={`inline-flex items-center gap-2 px-6 py-3 font-semibold text-sm ${btnPresentation.className}`}
               >
                 <span>{ctaText}</span>
                 <ArrowRight className="w-4 h-4" />

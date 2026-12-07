@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, Sparkles, ArrowUpRight } from "lucide-react";
 import { resolveStorefrontCmsLink } from "@/lib/storefront-urls";
 import { pickResponsive, usePreviewDevice } from "../responsive";
+import { resolveLandingButtonPresentation } from "../button-styles";
 import type { StorefrontLandingSectionProps } from "../types";
 
 export interface HeroSectionConfig {
@@ -27,8 +28,10 @@ export function HeroSection({
   section,
   storeSlug,
   storeName,
+  theme,
 }: StorefrontLandingSectionProps) {
   const previewDevice = usePreviewDevice();
+  const btnPresentation = resolveLandingButtonPresentation({ theme });
   const cfg = (section.config || {}) as HeroSectionConfig;
   const headline = cfg.headline || `${storeName || "Store"} made memorable.`;
   const subheading =
@@ -108,7 +111,8 @@ export function HeroSection({
                 {ctaText && (
                   <Link
                     href={resolvedCtaLink}
-                    className="btn btn-primary btn-lg rounded-none px-8 py-3.5 text-sm font-bold hover:shadow-[var(--landing-primary)]/25 transition-all inline-flex items-center gap-2 group"
+                    {...btnPresentation.dataAttributes}
+                    className={`btn btn-primary btn-lg px-8 py-3.5 text-sm font-bold inline-flex items-center gap-2 group ${btnPresentation.className}`}
                   >
                     <span>{ctaText}</span>
                     <ArrowRight
@@ -200,7 +204,8 @@ export function HeroSection({
               {ctaText && (
                 <Link
                   href={resolvedCtaLink}
-                  className="btn btn-primary btn-lg rounded-none px-8 py-3.5 text-sm font-bold hover:shadow-[var(--landing-primary)]/25 transition-all inline-flex items-center gap-2 group"
+                  {...btnPresentation.dataAttributes}
+                  className={`btn btn-primary btn-lg px-8 py-3.5 text-sm font-bold inline-flex items-center gap-2 group ${btnPresentation.className}`}
                 >
                   <span>{ctaText}</span>
                   <ArrowRight size={16} className="group-hover:translate-x-1 transition-transform" />

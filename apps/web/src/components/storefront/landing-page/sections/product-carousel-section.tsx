@@ -9,6 +9,7 @@ import { resolveStorefrontCmsLink } from "@/lib/storefront-urls";
 import type { StorefrontLandingSectionProps } from "../types";
 import { catalogItemKey, matchesCatalogSelection } from "../catalog-item";
 import { pickResponsive, usePreviewDevice } from "../responsive";
+import { resolveLandingButtonPresentation } from "../button-styles";
 import type { CarouselSlide } from "@calcart/stores/landing-page";
 
 export interface ProductCarouselSectionConfig {
@@ -68,8 +69,10 @@ export function ProductCarouselSection({
   storeSlug,
   storeCurrency,
   products = [],
+  theme,
 }: StorefrontLandingSectionProps) {
   const previewDevice = usePreviewDevice();
+  const btnPresentation = resolveLandingButtonPresentation({ theme });
   const scrollRef = useRef<HTMLDivElement>(null);
   const cfg = (section.config || {}) as ProductCarouselSectionConfig;
 
@@ -271,7 +274,8 @@ export function ProductCarouselSection({
                     <div className="pt-2">
                       <Link
                         href={resolveStorefrontCmsLink(currentSlide.ctaLink, storeSlug, "products")}
-                        className="btn btn-primary inline-flex items-center gap-2 px-6 py-3 rounded-[var(--landing-btn-radius,12px)] text-sm font-bold hover:shadow-[var(--landing-primary)]/20 transition-all active:scale-95"
+                        {...btnPresentation.dataAttributes}
+                        className={`btn btn-primary inline-flex items-center gap-2 px-6 py-3 text-sm font-bold ${btnPresentation.className}`}
                       >
                         <span>{currentSlide.ctaText}</span>
                         <ArrowRight className="w-4 h-4" />

@@ -8,6 +8,7 @@ import {
   DEFAULT_THEME_COLORS,
   resolveBackgroundGradientCss,
   resolveDesignThemeTokens,
+  resolveEffectiveButtonConfig,
   resolveThemeSemanticTokens,
 } from "@calcart/stores/landing-page";
 import "../design-themes.css";
@@ -95,6 +96,12 @@ export function StorefrontLandingRenderer({
     () => (globalBg?.type === "gradient" ? resolveBackgroundGradientCss(globalBg) : undefined),
     [globalBg],
   );
+  const hasOpaqueGlobalGradient = Boolean(
+    globalBg?.type === "gradient" &&
+      globalGradientCss &&
+      (typeof globalBg.opacity !== "number" || globalBg.opacity >= 100),
+  );
+  const buttonConfig = useMemo(() => resolveEffectiveButtonConfig(theme), [theme]);
 
   const resolvedHeadingFamily = useMemo(
     () => resolveFontFamily(typography?.headingFont, "inherit"),
@@ -217,6 +224,12 @@ export function StorefrontLandingRenderer({
       data-theme-mode={mode}
       {...designTheme.dataAttributes}
       data-ds-custom={isCustomDesign ? "true" : undefined}
+      data-btn-shape={buttonConfig.shape}
+      data-btn-variant={buttonConfig.variant}
+      data-btn-hover={buttonConfig.hoverEffect}
+      data-btn-shape-custom={buttonConfig.customShape ? "true" : undefined}
+      data-btn-variant-custom={buttonConfig.customVariant ? "true" : undefined}
+      data-btn-hover-custom={buttonConfig.customHover ? "true" : undefined}
       style={{
         ...(designTheme.cssVars as React.CSSProperties),
         ...(semanticTheme.cssVars as React.CSSProperties),
@@ -246,9 +259,9 @@ export function StorefrontLandingRenderer({
         ...(explicitMode !== "disabled" ? { fontWeight: Number(typoVars.bodyWeight) } : {}),
         ...(typography?.headingFont ? { "--ds-font-heading": resolvedHeadingFamily } : {}),
         ...(typography?.bodyFont ? { "--ds-font-body": resolvedBodyFamily } : {}),
-        // Button shape belongs to the design theme (Rustic Heritage keeps the merchant's own choice).
-        ...(isCustomDesign ? { "--landing-btn-radius": "var(--ds-radius-btn)" } : {}),
-        backgroundColor: resolvedBackgroundColor,
+        // Preserve design-theme button radius unless the merchant customized Buttons & Motion.
+        ...(isCustomDesign && !buttonConfig.customShape ? { "--landing-btn-radius": "var(--ds-radius-btn)" } : {}),
+        backgroundColor: hasOpaqueGlobalGradient ? undefined : resolvedBackgroundColor,
         color: resolvedTextColor,
       } as React.CSSProperties}
     >

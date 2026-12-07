@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, Check, Copy, Tag } from "lucide-react";
 import { resolveStorefrontCmsLink } from "@/lib/storefront-urls";
 import { pickResponsive, usePreviewDevice } from "../responsive";
+import { resolveLandingButtonPresentation } from "../button-styles";
 import type { StorefrontLandingSectionProps } from "../types";
 
 export interface PromotionalBannerSectionConfig {
@@ -18,8 +19,10 @@ export interface PromotionalBannerSectionConfig {
 export function PromotionalBannerSection({
   section,
   storeSlug,
+  theme,
 }: StorefrontLandingSectionProps) {
   const previewDevice = usePreviewDevice();
+  const btnPresentation = resolveLandingButtonPresentation({ theme });
   const [copied, setCopied] = useState(false);
   const stackOnMobile = section.layout?.stackOnMobile ?? true;
   const cfg = (section.config || {}) as PromotionalBannerSectionConfig;
@@ -111,7 +114,8 @@ export function PromotionalBannerSection({
           {resolvedLink && (
             <Link
               href={resolvedLink}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[var(--landing-primary)] text-[var(--landing-button-text)] text-xs sm:text-sm font-semibold hover:opacity-90 transition-opacity active:scale-95"
+              {...btnPresentation.dataAttributes}
+              className={`inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold ${btnPresentation.className}`}
             >
               <span>Explore collection</span>
               <ArrowRight className="w-4 h-4" />

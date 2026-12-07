@@ -2,7 +2,8 @@
 
 import React from "react";
 import Link from "next/link";
-import { resolveBackgroundGradientCss, type PageElement } from "@calcart/stores/landing-page";
+import { resolveBackgroundGradientCss, type LandingPageTheme, type PageElement } from "@calcart/stores/landing-page";
+import { resolveLandingButtonPresentation } from "../button-styles";
 import { resolveElementFontWeight, resolveFontFamily } from "@/lib/font-library";
 import { resolveStorefrontCmsLink } from "@/lib/storefront-urls";
 import { ArrowRight, ShoppingBag, Sparkles, ExternalLink } from "lucide-react";
@@ -15,20 +16,31 @@ interface ButtonElementProps {
   onUpdateElement?: (element: PageElement) => void;
 }
 
+interface ButtonElementProps {
+  element: PageElement;
+  storeSlug: string;
+  isPreview?: boolean;
+  isSelected?: boolean;
+  onUpdateElement?: (updated: PageElement) => void;
+  theme?: LandingPageTheme;
+}
+
 export function ButtonElement({
   element,
   storeSlug,
   isPreview = false,
   isSelected = false,
   onUpdateElement,
+  theme,
 }: ButtonElementProps) {
   const rawContent = (element.content || {}) as Record<string, unknown>;
   const content = rawContent as {
     text?: string;
     label?: string;
     link?: string;
-    variant?: "solid" | "outline" | "soft" | "ghost";
-    shape?: "pill" | "rounded" | "sharp";
+    variant?: "solid" | "outline" | "soft" | "ghost" | "";
+    shape?: "pill" | "rounded" | "sharp" | "";
+    hoverEffect?: "lift" | "glow" | "scale" | "none" | "";
     size?: "sm" | "md" | "lg";
     icon?: "none" | "arrow" | "cart" | "sparkles" | "external";
     showArrow?: boolean;
@@ -40,8 +52,12 @@ export function ButtonElement({
   const text = content.text || content.label || "Click Here";
   const href = resolveStorefrontCmsLink(content.link, storeSlug, "products");
 
-  const variant = content.variant || "solid";
-  const shape = content.shape || "rounded";
+  const btnPresentation = resolveLandingButtonPresentation({
+    theme,
+    variant: content.variant || undefined,
+    shape: content.shape || undefined,
+    hoverEffect: content.hoverEffect || undefined,
+  });
   const size = content.size || "md";
   const icon = content.icon || (content.showArrow === false ? "none" : "arrow");
 
@@ -49,19 +65,6 @@ export function ButtonElement({
     sm: "px-3.5 py-1.5 text-xs font-medium gap-1.5",
     md: "px-5 py-2.5 text-sm font-semibold gap-2",
     lg: "px-7 py-3.5 text-base font-semibold gap-2.5",
-  };
-
-  const shapeClasses: Record<string, string> = {
-    sharp: "rounded-none",
-    rounded: "rounded-[var(--landing-btn-radius,0.75rem)]",
-    pill: "rounded-full",
-  };
-
-  const variantClasses: Record<string, string> = {
-    solid: "bg-primary text-primary-foreground hover:opacity-95 shadow-xs hover:shadow-md",
-    outline: "border-2 border-primary text-primary hover:bg-primary/10 shadow-xs",
-    soft: "bg-primary/15 text-primary hover:bg-primary/25",
-    ghost: "text-primary hover:bg-primary/10",
   };
 
   const alignClasses: Record<string, string> = {
@@ -98,11 +101,9 @@ export function ButtonElement({
 
   const containerWidthClass = isFractionalOrFull ? "w-full" : "w-auto inline-flex";
 
-  const buttonClass = `group inline-flex items-center justify-center transition-all duration-200 active:scale-[0.98] select-none ${
+  const buttonClass = `group inline-flex items-center justify-center select-none ${
     content.isFullWidth ? "w-full" : "w-auto"
-  } ${sizeClasses[size] || sizeClasses.md} ${shapeClasses[shape] || shapeClasses.rounded} ${
-    variantClasses[variant] || variantClasses.solid
-  }`;
+  } ${sizeClasses[size] || sizeClasses.md} ${btnPresentation.className}`;
 
   const customStyle: React.CSSProperties = {
     backgroundColor:
@@ -122,6 +123,7 @@ export function ButtonElement({
           role="button"
           tabIndex={0}
           aria-label={text}
+          {...btnPresentation.dataAttributes}
           className={`${buttonClass} cursor-pointer`}
           style={customStyle}
           onClick={(e) => {
@@ -163,6 +165,7 @@ export function ButtonElement({
           href={href}
           target={content.openInNewTab ? "_blank" : undefined}
           rel={content.openInNewTab ? "noopener noreferrer" : undefined}
+          {...btnPresentation.dataAttributes}
           className={buttonClass}
           style={customStyle}
         >

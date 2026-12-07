@@ -15,6 +15,7 @@ import {
 import { Input } from "@/components/ui/input";
 import {
   ArrowLeftRight,
+  Check,
   ChevronDown,
   ChevronUp,
   Code2,
@@ -36,8 +37,9 @@ export const GRADIENT_PRESETS: GradientPreset[] = [
       radialShape: "circle",
       radialPosition: "top",
       stops: [
-        { color: "#1e2230", position: 0 },
-        { color: "#0d0e12", position: 75 },
+        { color: "#3b4266", position: 0 },
+        { color: "#171a26", position: 55 },
+        { color: "#090b10", position: 100 },
       ],
     },
   },
@@ -47,8 +49,9 @@ export const GRADIENT_PRESETS: GradientPreset[] = [
       type: "linear",
       angle: 135,
       stops: [
-        { color: "#1f1b16", position: 0 },
-        { color: "#0f0e0c", position: 100 },
+        { color: "#f3e3c3", position: 0 },
+        { color: "#c8a265", position: 48 },
+        { color: "#3d2c19", position: 100 },
       ],
     },
   },
@@ -58,8 +61,9 @@ export const GRADIENT_PRESETS: GradientPreset[] = [
       type: "linear",
       angle: 180,
       stops: [
-        { color: "#0f1c2e", position: 0 },
-        { color: "#090d16", position: 100 },
+        { color: "#0ea5e9", position: 0 },
+        { color: "#0f4c75", position: 48 },
+        { color: "#091324", position: 100 },
       ],
     },
   },
@@ -69,8 +73,9 @@ export const GRADIENT_PRESETS: GradientPreset[] = [
       type: "linear",
       angle: 135,
       stops: [
-        { color: "#26141c", position: 0 },
-        { color: "#0c0d14", position: 100 },
+        { color: "#f4c6d7", position: 0 },
+        { color: "#a24e6e", position: 50 },
+        { color: "#24101a", position: 100 },
       ],
     },
   },
@@ -80,8 +85,9 @@ export const GRADIENT_PRESETS: GradientPreset[] = [
       type: "linear",
       angle: 145,
       stops: [
-        { color: "#fbf8f3", position: 0 },
-        { color: "#efe7dc", position: 100 },
+        { color: "#fffdf8", position: 0 },
+        { color: "#f3e4cd", position: 52 },
+        { color: "#dfc5a4", position: 100 },
       ],
     },
   },
@@ -92,9 +98,9 @@ export const GRADIENT_PRESETS: GradientPreset[] = [
       radialShape: "ellipse",
       radialPosition: "top left",
       stops: [
-        { color: "#e0f2fe", position: 0 },
-        { color: "#f8fafc", position: 55 },
-        { color: "#e2e8f0", position: 100 },
+        { color: "#bae6fd", position: 0 },
+        { color: "#e0f2fe", position: 45 },
+        { color: "#cbd5e1", position: 100 },
       ],
     },
   },
@@ -104,9 +110,9 @@ export const GRADIENT_PRESETS: GradientPreset[] = [
       type: "linear",
       angle: 120,
       stops: [
-        { color: "#2c1810", position: 0 },
-        { color: "#5c2b1e", position: 48 },
-        { color: "#120d10", position: 100 },
+        { color: "#b45309", position: 0 },
+        { color: "#6b2416", position: 52 },
+        { color: "#180d12", position: 100 },
       ],
     },
   },
@@ -117,9 +123,9 @@ export const GRADIENT_PRESETS: GradientPreset[] = [
       angle: 135,
       radialPosition: "center",
       stops: [
-        { color: "#064e3b", position: 0 },
-        { color: "#0f172a", position: 50 },
-        { color: "#065f46", position: 100 },
+        { color: "#10b981", position: 0 },
+        { color: "#064e3b", position: 45 },
+        { color: "#0f172a", position: 100 },
       ],
     },
   },
@@ -221,12 +227,18 @@ export function GradientEditor({
   const selectedStopColor = colorToHexAndOpacity(selectedStop.color, selectedStop.opacity);
 
   const commitConfig = (nextConfig: GradientConfig) => {
-    const css = serializeGradientConfig(nextConfig);
+    const clonedStops = nextConfig.stops.map((stop) => ({ ...stop }));
+    const clonedConfig: GradientConfig = {
+      ...nextConfig,
+      stops: clonedStops,
+    };
+    const css = serializeGradientConfig(clonedConfig);
+    setSelectedStopIdx((idx) => Math.min(idx, Math.max(0, clonedStops.length - 1)));
     setCustomCssDraft(null);
     setCssError(null);
     onChange({
       gradient: css,
-      gradientConfig: { ...nextConfig, css },
+      gradientConfig: { ...clonedConfig, css },
     });
   };
 
@@ -731,23 +743,27 @@ export function GradientEditor({
           {GRADIENT_PRESETS.map((preset) => {
             const presetCss = serializeGradientConfig(preset.config);
             const active = resolved.effectiveCss === presetCss;
+            const slug = preset.label.toLowerCase().replace(/[^a-z0-9]+/g, "-");
             return (
               <button
                 key={preset.label}
                 type="button"
+                aria-pressed={active}
+                data-testid={`gradient-preset-${slug}`}
                 onClick={() => commitConfig(preset.config)}
                 className={`flex items-center gap-2 text-[11px] py-1.5 px-2 rounded-md border text-left transition-colors active:scale-[0.98] cursor-pointer ${
                   active
-                    ? "border-primary bg-primary/10 text-primary font-bold"
+                    ? "border-primary bg-primary/10 text-primary font-bold ring-1 ring-primary/30"
                     : "border-border/60 hover:bg-muted/50 text-muted-foreground hover:text-foreground"
                 }`}
               >
                 <span
-                  className="w-4 h-4 rounded-sm border border-border/80 shrink-0"
+                  className="w-5 h-5 rounded-sm border border-border/80 shrink-0 shadow-2xs"
                   style={{ background: presetCss }}
                   aria-hidden="true"
                 />
-                <span className="truncate">{preset.label}</span>
+                <span className="truncate flex-1">{preset.label}</span>
+                {active && <Check className="w-3 h-3 shrink-0 text-primary" aria-hidden="true" />}
               </button>
             );
           })}

@@ -26,6 +26,7 @@ import {
   getDefaultAppearance,
   normalizeDesignThemeId,
   hasExplicitHeadingWeightOverride,
+  resolveEffectiveButtonConfig,
   resolveFontWeightCss,
   serializeGradientConfig,
 } from "@calcart/stores/landing-page";
@@ -265,6 +266,7 @@ export function ThemeEditor({
     position: "center",
   };
   const buttons = theme?.buttons || { shape: "rounded", variant: "solid", hoverEffect: "lift" };
+  const effectiveButtons = resolveEffectiveButtonConfig(theme);
   const layout: ThemeLayoutTokens = theme?.layout || {
     maxWidth: "standard",
     contentGutter: "normal",
@@ -365,6 +367,7 @@ export function ThemeEditor({
         type: "gradient",
         gradient: next.gradient,
         gradientConfig: next.gradientConfig,
+        opacity: background.opacity === 0 ? 100 : background.opacity,
       },
     });
   };
@@ -401,11 +404,34 @@ export function ThemeEditor({
   };
 
   const handleButtonChange = (key: keyof ButtonTokens, value: unknown) => {
+    const sourceKey =
+      key === "shape"
+        ? "shapeSource"
+        : key === "variant"
+          ? "variantSource"
+          : key === "hoverEffect"
+            ? "hoverEffectSource"
+            : undefined;
     onUpdateTheme({
       ...theme,
       buttons: {
         ...buttons,
         [key]: value,
+        ...(sourceKey ? { [sourceKey]: "custom" } : {}),
+      },
+    });
+  };
+
+  const handleResetButtonsToTheme = () => {
+    onUpdateTheme({
+      ...theme,
+      buttons: {
+        shape: "rounded",
+        variant: "solid",
+        hoverEffect: "lift",
+        shapeSource: "theme",
+        variantSource: "theme",
+        hoverEffectSource: "theme",
       },
     });
   };
@@ -1290,7 +1316,7 @@ export function ThemeEditor({
       <ThemeAccordionSection
         id="buttons-motion"
         title="Buttons & Motion"
-        summary={`${buttons.shape || "rounded"} · ${animations.enabled ? `${animations.intensity || "medium"} motion` : "motion off"}`}
+        summary={`${effectiveButtons.shape} · ${effectiveButtons.variant} · ${animations.enabled ? `${animations.intensity || "medium"} motion` : "motion off"}`}
         icon={<MousePointerClick className="w-4 h-4" aria-hidden="true" />}
         isVisible={isSectionVisible("buttons-motion")}
         isOpen={isSectionOpen("buttons-motion")}
@@ -1298,9 +1324,22 @@ export function ThemeEditor({
         onToggle={() => toggleSection("buttons-motion")}
       >
         <div className="space-y-3">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-            Button Appearance
-          </h3>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              Button Appearance
+            </h3>
+            {(effectiveButtons.customShape ||
+              effectiveButtons.customVariant ||
+              effectiveButtons.customHover) && (
+              <button
+                type="button"
+                onClick={handleResetButtonsToTheme}
+                className="text-[11px] font-medium text-primary hover:underline cursor-pointer"
+              >
+                Reset to theme default
+              </button>
+            )}
+          </div>
 
           <div className="space-y-1">
             <label className="text-xs font-semibold">Button Shape</label>
@@ -1309,28 +1348,37 @@ export function ThemeEditor({
                 { id: "pill", label: "Pill", radius: "rounded-full" },
                 { id: "rounded", label: "Rounded", radius: "rounded-xl" },
                 { id: "sharp", label: "Sharp", radius: "rounded-none" },
-              ].map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => handleButtonChange("shape", s.id)}
-                  className={`py-1.5 px-2 text-xs font-medium border transition-colors cursor-pointer ${s.radius} ${
-                    buttons.shape === s.id
-                      ? "border-primary bg-primary/10 text-primary font-bold"
-                      : "border-input bg-background text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {s.label}
-                </button>
-              ))}
+              ].map((s) => {
+                const selected = effectiveButtons.shape === s.id;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    aria-pressed={selected}
+                    data-testid={`theme-btn-shape-${s.id}`}
+                    onClick={() => handleButtonChange("shape", s.id)}
+                    className={`py-1.5 px-2 text-xs font-medium border transition-colors active:scale-[0.98] cursor-pointer ${s.radius} ${
+                      selected
+                        ? "border-primary bg-primary/10 text-primary font-bold"
+                        : "border-input bg-background text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {s.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="text-xs font-semibold">Button Variant</label>
+              <label className="text-xs font-semibold" htmlFor="theme-btn-variant">
+                Button Variant
+              </label>
               <select
-                value={buttons.variant || "solid"}
+                id="theme-btn-variant"
+                data-testid="theme-btn-variant"
+                value={effectiveButtons.variant}
                 onChange={(e) => handleButtonChange("variant", e.target.value)}
                 className="w-full h-8 text-xs rounded-md border border-input bg-background px-2 text-foreground"
               >
@@ -1341,9 +1389,13 @@ export function ThemeEditor({
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-semibold">Hover Effect</label>
+              <label className="text-xs font-semibold" htmlFor="theme-btn-hover">
+                Hover Effect
+              </label>
               <select
-                value={buttons.hoverEffect || "lift"}
+                id="theme-btn-hover"
+                data-testid="theme-btn-hover"
+                value={effectiveButtons.hoverEffect}
                 onChange={(e) => handleButtonChange("hoverEffect", e.target.value)}
                 className="w-full h-8 text-xs rounded-md border border-input bg-background px-2 text-foreground"
               >
@@ -1353,6 +1405,57 @@ export function ThemeEditor({
                 <option value="none">None</option>
               </select>
             </div>
+          </div>
+
+          {/* Interactive Live Button Preview */}
+          <div className="rounded-lg border border-border/70 bg-muted/30 px-3 py-2.5 flex items-center justify-between gap-3">
+            <span className="text-[11px] font-medium text-muted-foreground">
+              Preview ({effectiveButtons.shape} · {effectiveButtons.variant} · {effectiveButtons.hoverEffect})
+            </span>
+            <span
+              data-testid="theme-btn-preview"
+              data-btn-shape={effectiveButtons.shape}
+              data-btn-variant={effectiveButtons.variant}
+              data-btn-hover={effectiveButtons.hoverEffect}
+              className={`inline-flex items-center px-3.5 py-1.5 text-xs font-semibold transition-[transform,box-shadow,background-color] duration-200 select-none ${
+                effectiveButtons.shape === "pill"
+                  ? "rounded-full"
+                  : effectiveButtons.shape === "sharp"
+                    ? "rounded-none"
+                    : "rounded-xl"
+              } ${
+                effectiveButtons.hoverEffect === "lift"
+                  ? "hover:-translate-y-0.5 hover:shadow-md"
+                  : effectiveButtons.hoverEffect === "glow"
+                    ? "hover:shadow-[0_0_20px_var(--btn-preview-primary)]"
+                    : effectiveButtons.hoverEffect === "scale"
+                      ? "hover:scale-[1.03]"
+                      : ""
+              }`}
+              style={
+                {
+                  "--btn-preview-primary": colors.primary || "#2563eb",
+                  backgroundColor:
+                    effectiveButtons.variant === "outline"
+                      ? "transparent"
+                      : effectiveButtons.variant === "soft"
+                        ? `color-mix(in srgb, ${colors.primary || "#2563eb"} 16%, transparent)`
+                        : colors.primary || "#2563eb",
+                  color:
+                    effectiveButtons.variant === "solid"
+                      ? colors.buttonText || "#ffffff"
+                      : colors.primary || "#2563eb",
+                  border:
+                    effectiveButtons.variant === "outline"
+                      ? `2px solid ${colors.primary || "#2563eb"}`
+                      : effectiveButtons.variant === "soft"
+                        ? `1px solid color-mix(in srgb, ${colors.primary || "#2563eb"} 30%, transparent)`
+                        : "1px solid transparent",
+                } as React.CSSProperties
+              }
+            >
+              Shop Collection
+            </span>
           </div>
         </div>
 

@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { CheckCircle2, Mail, Send, Loader2, AlertCircle } from "lucide-react";
 import { resolveAppBrowserHref } from "@/lib/storefront-urls";
 import { pickResponsive, usePreviewDevice } from "../responsive";
+import { resolveLandingButtonPresentation } from "../button-styles";
 import type { StorefrontLandingSectionProps } from "../types";
 
 export interface NewsletterSectionConfig {
@@ -18,8 +19,10 @@ export function NewsletterSection({
   section,
   storeSlug,
   isPreview,
+  theme,
 }: StorefrontLandingSectionProps) {
   const previewDevice = usePreviewDevice();
+  const btnPresentation = resolveLandingButtonPresentation({ theme });
   const [email, setEmail] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -123,7 +126,8 @@ export function NewsletterSection({
             <button
               type="submit"
               disabled={isSubmitting}
-              className={`${btnWidth} px-6 py-3 rounded-none bg-[var(--landing-primary)] text-[var(--landing-button-text)] font-semibold text-sm hover:opacity-90 transition-all active:scale-95 shrink-0 disabled:opacity-50 inline-flex items-center justify-center gap-2 shadow-md cursor-pointer`}
+              {...btnPresentation.dataAttributes}
+              className={`${btnWidth} px-6 py-3 font-semibold text-sm shrink-0 disabled:opacity-50 inline-flex items-center justify-center gap-2 shadow-md cursor-pointer ${btnPresentation.className}`}
             >
               <span>{buttonText}</span>
               {isSubmitting ? (

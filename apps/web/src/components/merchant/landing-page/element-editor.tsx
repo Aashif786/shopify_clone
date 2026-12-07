@@ -401,10 +401,11 @@ export function ElementEditor({
                   <div className="space-y-1.5">
                     <label className="font-semibold text-foreground">Visual Style</label>
                     <select
-                      value={getString("variant", "solid")}
-                      onChange={(e) => updateContent({ variant: e.target.value })}
+                      value={getString("variant", "")}
+                      onChange={(e) => updateContent({ variant: e.target.value || undefined })}
                       className="w-full px-3 py-2 rounded-xl border border-border bg-card/50 text-foreground focus:outline-hidden"
                     >
+                      <option value="">Use Theme Default</option>
                       <option value="solid">Solid Fill</option>
                       <option value="outline">Outline Border</option>
                       <option value="soft">Soft Tint</option>
@@ -414,10 +415,11 @@ export function ElementEditor({
                   <div className="space-y-1.5">
                     <label className="font-semibold text-foreground">Shape</label>
                     <select
-                      value={getString("shape", "rounded")}
-                      onChange={(e) => updateContent({ shape: e.target.value })}
+                      value={getString("shape", "")}
+                      onChange={(e) => updateContent({ shape: e.target.value || undefined })}
                       className="w-full px-3 py-2 rounded-xl border border-border bg-card/50 text-foreground focus:outline-hidden"
                     >
+                      <option value="">Use Theme Default</option>
                       <option value="pill">Pill (Rounded-Full)</option>
                       <option value="rounded">Rounded (12px)</option>
                       <option value="sharp">Sharp (0px)</option>
@@ -1569,7 +1571,7 @@ export function ElementEditor({
                           type: "gradient",
                           gradient,
                           gradientConfig,
-                          opacity: activeOpacity,
+                          opacity: activeOpacity === 0 ? 100 : activeOpacity,
                         },
                       })
                     }

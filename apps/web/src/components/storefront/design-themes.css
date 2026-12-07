@@ -621,7 +621,9 @@
   box-shadow: var(--ds-btn-shadow);
   transition:
     transform var(--ds-motion-ms) var(--at-ease-out),
-    box-shadow var(--ds-motion-ms) var(--at-ease-out);
+    box-shadow var(--ds-motion-ms) var(--at-ease-out),
+    background-color var(--ds-motion-ms) var(--at-ease-out),
+    border-color var(--ds-motion-ms) var(--at-ease-out);
 }
 .storefront-landing-root[data-ds-custom] .btn.btn-primary {
   border-color: var(--ds-btn-primary-border);
@@ -630,6 +632,56 @@
   .storefront-landing-root[data-ds-custom] .btn:hover {
     transform: translate(var(--ds-btn-hover-translate), var(--ds-btn-hover-translate));
     box-shadow: var(--ds-btn-shadow-hover);
+  }
+}
+
+/* Explicit merchant overrides from Buttons & Motion win cleanly over design-theme defaults. */
+:is(.storefront-layout, .storefront-landing-root)[data-btn-shape-custom="true"]
+  :is(.btn, .ds-btn, .landing-theme-btn[data-btn-inherit-shape="true"]) {
+  border-radius: var(--landing-btn-radius, var(--ds-radius-btn));
+}
+
+:is(.storefront-layout, .storefront-landing-root)[data-btn-variant-custom="true"]
+  :is(.btn.btn-primary, .ds-btn.ds-btn-primary, .landing-theme-btn[data-btn-inherit-variant="true"]) {
+  background: var(--landing-btn-bg, var(--primary));
+  color: var(--landing-btn-fg, var(--primary-foreground));
+  border-color: var(--landing-btn-border, var(--primary));
+  border-width: var(--landing-btn-border-width, 1px);
+  border-style: solid;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :is(.storefront-layout, .storefront-landing-root)[data-btn-variant-custom="true"]
+    :is(.btn.btn-primary, .ds-btn.ds-btn-primary, .landing-theme-btn[data-btn-inherit-variant="true"]):hover:not(:disabled) {
+    background: var(--landing-btn-hover-bg, var(--primary));
+    color: var(--landing-btn-hover-fg, var(--primary-foreground));
+  }
+
+  :is(.storefront-layout, .storefront-landing-root)[data-btn-hover-custom="true"][data-btn-hover="lift"]
+    :is(.btn, .ds-btn, .landing-theme-btn[data-btn-inherit-hover="true"]):hover:not(:disabled),
+  .landing-theme-btn[data-btn-inherit-hover="true"][data-btn-hover="lift"]:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 22px -8px color-mix(in srgb, var(--foreground, #000) 28%, transparent);
+  }
+
+  :is(.storefront-layout, .storefront-landing-root)[data-btn-hover-custom="true"][data-btn-hover="glow"]
+    :is(.btn, .ds-btn, .landing-theme-btn[data-btn-inherit-hover="true"]):hover:not(:disabled),
+  .landing-theme-btn[data-btn-inherit-hover="true"][data-btn-hover="glow"]:hover:not(:disabled) {
+    transform: none;
+    box-shadow: 0 0 24px color-mix(in srgb, var(--landing-primary, var(--primary)) 48%, transparent);
+  }
+
+  :is(.storefront-layout, .storefront-landing-root)[data-btn-hover-custom="true"][data-btn-hover="scale"]
+    :is(.btn, .ds-btn, .landing-theme-btn[data-btn-inherit-hover="true"]):hover:not(:disabled),
+  .landing-theme-btn[data-btn-inherit-hover="true"][data-btn-hover="scale"]:hover:not(:disabled) {
+    transform: scale(1.03);
+  }
+
+  :is(.storefront-layout, .storefront-landing-root)[data-btn-hover-custom="true"][data-btn-hover="none"]
+    :is(.btn, .ds-btn, .landing-theme-btn[data-btn-inherit-hover="true"]):hover:not(:disabled),
+  .landing-theme-btn[data-btn-inherit-hover="true"][data-btn-hover="none"]:hover:not(:disabled) {
+    transform: none;
+    box-shadow: none;
   }
 }
 .storefront-landing-root[data-ds-custom] .at-eyebrow,

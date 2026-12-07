@@ -267,7 +267,7 @@ export function ElementRenderer({
       case "paragraph":
         return <ParagraphElement element={element} isPreview={isPreview} isSelected={isSelected} onUpdateElement={onUpdateElement} />;
       case "button":
-        return <ButtonElement element={element} storeSlug={storeSlug} isPreview={isPreview} isSelected={isSelected} onUpdateElement={onUpdateElement} />;
+        return <ButtonElement element={element} storeSlug={storeSlug} isPreview={isPreview} isSelected={isSelected} onUpdateElement={onUpdateElement} theme={theme} />;
       case "badge":
         return <BadgeElement element={element} isPreview={isPreview} isSelected={isSelected} onUpdateElement={onUpdateElement} />;
       case "divider":

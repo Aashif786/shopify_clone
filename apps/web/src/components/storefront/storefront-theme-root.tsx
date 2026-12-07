@@ -2,7 +2,12 @@
 
 import React, { createContext, useContext, type CSSProperties, type ReactNode } from "react";
 import type { LandingPageTheme } from "@calcart/stores/landing-page";
-import { resolveDesignThemeTokens, resolveThemeSemanticTokens } from "@calcart/stores/landing-page";
+import {
+  resolveBackgroundGradientCss,
+  resolveDesignThemeTokens,
+  resolveEffectiveButtonConfig,
+  resolveThemeSemanticTokens,
+} from "@calcart/stores/landing-page";
 import "./design-themes.css";
 import { designThemeFontClassName } from "../../lib/design-theme-fonts";
 import { resolveFontFamily, resolveTypographyCssVars } from "../../lib/font-library";
@@ -42,7 +47,7 @@ export interface StorefrontThemeRoot {
   /** Classes that carry fonts, surface colours and the light/dark mode class. */
   className: string;
   style: CSSProperties;
-  dataAttributes: ThemeDataAttributes;
+  dataAttributes: ThemeDataAttributes & Record<string, string | undefined>;
   isCustomDesign: boolean;
 }
 
@@ -70,11 +75,17 @@ export function useStorefrontThemeRoot(
     () => (effectiveTheme ? resolveThemeSemanticTokens(effectiveTheme) : null),
     [effectiveTheme],
   );
+  const buttonConfig = React.useMemo(() => resolveEffectiveButtonConfig(effectiveTheme), [effectiveTheme]);
   const style = React.useMemo(() => {
     const headingFamily = resolveFontFamily(effectiveTheme?.typography?.headingFont, "inherit");
     const bodyFamily = resolveFontFamily(effectiveTheme?.typography?.bodyFont, "inherit");
     const semanticVars = semanticTheme?.cssVars ?? {};
     const typoVars = resolveTypographyCssVars(effectiveTheme, semanticVars, designTheme.cssVars);
+    const bg = effectiveTheme?.background;
+    const bgGradientCss = bg?.type === "gradient" ? resolveBackgroundGradientCss(bg) : undefined;
+    const applyOpaqueGradient = Boolean(
+      bgGradientCss && (typeof bg?.opacity !== "number" || bg.opacity >= 100),
+    );
 
     return {
       ...designTheme.cssVars,
@@ -87,18 +98,32 @@ export function useStorefrontThemeRoot(
       ...(effectiveTheme?.mode !== "disabled" && typoVars.vars["--landing-body-weight"]
         ? { fontWeight: Number(typoVars.bodyWeight) }
         : {}),
+      ...(applyOpaqueGradient && bgGradientCss ? { background: bgGradientCss } : {}),
       // Rustic Heritage keeps honouring the merchant's heading-font choice; the other
       // design themes bring their own display face.
       "--at-display": isCustomDesign ? "var(--ds-font-heading)" : resolveDisplayFont(effectiveTheme),
     } as CSSProperties;
   }, [semanticTheme, effectiveTheme, designTheme, isCustomDesign]);
 
+  const dataAttributes = React.useMemo(
+    () => ({
+      ...designTheme.dataAttributes,
+      "data-btn-shape": buttonConfig.shape,
+      "data-btn-variant": buttonConfig.variant,
+      "data-btn-hover": buttonConfig.hoverEffect,
+      "data-btn-shape-custom": buttonConfig.customShape ? "true" : undefined,
+      "data-btn-variant-custom": buttonConfig.customVariant ? "true" : undefined,
+      "data-btn-hover-custom": buttonConfig.customHover ? "true" : undefined,
+    }),
+    [designTheme.dataAttributes, buttonConfig],
+  );
+
   return {
     appearance,
     designTheme,
     className: `storefront-layout ${designThemeFontClassName} bg-background text-foreground antialiased selection:bg-primary/20 selection:text-foreground ${semanticTheme?.modeClass || ""}`,
     style,
-    dataAttributes: designTheme.dataAttributes,
+    dataAttributes,
     isCustomDesign,
   };
 }

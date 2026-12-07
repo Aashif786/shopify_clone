@@ -191,6 +191,7 @@ export function SectionEditor({
           type: "gradient",
           gradient: next.gradient,
           gradientConfig: next.gradientConfig,
+          opacity: secBg.opacity === 0 ? 100 : secBg.opacity,
         },
       },
     });

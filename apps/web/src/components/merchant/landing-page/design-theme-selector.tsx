@@ -51,6 +51,7 @@ export function DesignThemePreview({
       presetId,
       mode: appearance,
       colors: getPaletteColors(presetId, appearance),
+      buttons: undefined,
     };
     return {
       ...resolved.cssVars,

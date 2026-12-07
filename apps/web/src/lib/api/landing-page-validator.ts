@@ -220,6 +220,31 @@ export class LandingPageDraftValidator implements Validator<SaveLandingPageDraft
           }
         }
       }
+
+      if (theme.buttons !== undefined) {
+        if (!theme.buttons || typeof theme.buttons !== "object" || Array.isArray(theme.buttons)) {
+          errors.push({ field: "draftConfig.theme.buttons", message: "theme.buttons must be an object" });
+        } else {
+          const btns = theme.buttons as Record<string, unknown>;
+          if (btns.shape !== undefined && !["pill", "rounded", "sharp"].includes(String(btns.shape))) {
+            errors.push({ field: "draftConfig.theme.buttons.shape", message: "Invalid button shape" });
+          }
+          if (btns.variant !== undefined && !["solid", "outline", "soft"].includes(String(btns.variant))) {
+            errors.push({ field: "draftConfig.theme.buttons.variant", message: "Invalid button variant" });
+          }
+          if (btns.hoverEffect !== undefined && !["lift", "glow", "scale", "none"].includes(String(btns.hoverEffect))) {
+            errors.push({ field: "draftConfig.theme.buttons.hoverEffect", message: "Invalid button hoverEffect" });
+          }
+          for (const srcKey of ["shapeSource", "variantSource", "hoverEffectSource"] as const) {
+            if (btns[srcKey] !== undefined && btns[srcKey] !== "theme" && btns[srcKey] !== "custom") {
+              errors.push({
+                field: `draftConfig.theme.buttons.${srcKey}`,
+                message: `${srcKey} must be 'theme' or 'custom'`,
+              });
+            }
+          }
+        }
+      }
     }
 
     // 2. Sections validation
