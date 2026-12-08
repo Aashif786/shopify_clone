@@ -26,6 +26,7 @@ import { GlobalSearchModal } from "./GlobalSearchModal";
 import { ThemeToggle } from "./ThemeToggle";
 import { AdminCurrencySelector } from "./AdminCurrencySelector";
 import { AdminCurrencyProvider } from "../context/admin-currency-context";
+import { AdminBrandLogo } from "./AdminBrandLogo";
 
 interface AdminUser {
   id: string;
@@ -158,20 +159,13 @@ export function AdminShell({ children }: AdminShellProps) {
       >
         {/* Brand Header */}
         <div className="flex h-16 items-center justify-between px-4 border-b border-white/10">
-          <Link href="/dashboard" className="flex items-center gap-2.5 overflow-hidden">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white font-bold tracking-wider shadow-lg shadow-blue-500/20">
-              CC
-            </div>
-            {sidebarOpen && (
-              <div className="flex flex-col">
-                <span className="text-sm font-semibold tracking-tight text-white">
-                  CALCart
-                </span>
-                <span className="text-[10px] font-mono text-blue-400 uppercase tracking-widest">
-                  Control Center
-                </span>
-              </div>
-            )}
+          <Link href="/dashboard" className="flex items-center overflow-hidden">
+            <AdminBrandLogo
+              size="md"
+              showWordmark={sidebarOpen}
+              wordmark="CALCart"
+              subtitle="Control Center"
+            />
           </Link>
           <button
             onClick={() => setSidebarOpen(!sidebarOpen)}

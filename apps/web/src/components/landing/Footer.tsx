@@ -4,6 +4,7 @@ import React from "react";
 import { DEMO_STORE_PATH, DEMO_STORE_NAME, DEMO_STORE_2_SLUG, DEMO_STORE_2_NAME } from "../../lib/demo-stores";
 
 import Link from "next/link";
+import { CalCartLogo } from "../brand/CalCartLogo";
 
 const links = {
   Platform: [
@@ -47,13 +48,13 @@ export default function Footer() {
         <div className="flex flex-col lg:flex-row gap-16 lg:gap-24 mb-20">
           {/* Brand Column */}
           <div className="shrink-0 max-w-xs">
-            <Link href="/" className="flex items-center gap-2.5 mb-6">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-cobalt-600 to-violet-600 flex items-center justify-center shadow-md shadow-cobalt-600/30">
-                <span className="text-white font-bold text-sm font-display tracking-wider">C</span>
-              </div>
-              <span className="font-display font-bold text-lg text-white tracking-[-0.03em]">
-                CALCart
-              </span>
+            <Link href="/" className="inline-flex items-center mb-6 focus:outline-none group">
+              <CalCartLogo
+                size="sm"
+                wordmark="CALCart"
+                badgeClassName="shadow-md shadow-indigo-950/25 transition-transform duration-200 group-hover:scale-105"
+                wordmarkClassName="font-display font-bold text-lg text-white tracking-[-0.03em] leading-none"
+              />
             </Link>
             <p className="font-sans text-sm text-white/50 leading-[1.7] mb-8">
               Commerce should feel effortless. Powerful multi-tenant infrastructure designed for modern merchants and unforgettable storefronts.

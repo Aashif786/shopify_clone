@@ -18,6 +18,7 @@ export interface CalCartLogoProps {
   showWordmark?: boolean;
   wordmark?: string;
   subtitle?: string;
+  surface?: "badge" | "plain";
   className?: string;
   badgeClassName?: string;
   wordmarkWrapperClassName?: string;
@@ -30,16 +31,21 @@ export function CalCartLogo({
   showWordmark = true,
   wordmark = "CALCart",
   subtitle,
+  surface = "badge",
   className = "",
   badgeClassName = "",
   wordmarkWrapperClassName = "",
   wordmarkClassName = "text-sm font-bold tracking-tight text-foreground leading-none",
   subtitleClassName = "text-[11px] font-medium text-muted-foreground mt-1 block",
 }: CalCartLogoProps) {
+  const surfaceClasses =
+    surface === "badge"
+      ? "bg-white p-1 ring-1 ring-black/10 dark:ring-white/15 shadow-2xs"
+      : "";
   return (
     <span className={`inline-flex items-center gap-2.5 ${className}`.trim()}>
       <span
-        className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-lg ${SIZE_CLASSES[size]} ${badgeClassName}`.trim()}
+        className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-lg ${SIZE_CLASSES[size]} ${surfaceClasses} ${badgeClassName}`.trim()}
       >
         <img
           src={CALCART_LOGO_SRC}

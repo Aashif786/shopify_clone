@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Sun, Moon, Menu, X, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { DEMO_STORE_PATH } from "../../lib/demo-stores";
+import { CalCartLogo } from "../brand/CalCartLogo";
 
 const STORAGE_KEY = "calcart-theme";
 
@@ -55,17 +56,13 @@ export default function Navigation() {
       >
         <div className="max-w-[1400px] mx-auto px-6 flex items-center justify-between">
           {/* Logo */}
-          <Link href="/" className="flex items-center gap-2.5 focus:outline-none">
-            <motion.div
-              className="w-8 h-8 rounded-lg bg-gradient-to-br from-cobalt-600 to-violet-600 flex items-center justify-center shadow-md shadow-cobalt-600/30"
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-            >
-              <span className="text-white font-bold text-sm font-display tracking-wider">C</span>
-            </motion.div>
-            <span className="font-display font-bold text-lg tracking-[-0.03em] text-[var(--text-primary)]">
-              CALCart
-            </span>
+          <Link href="/" className="group flex items-center focus:outline-none">
+            <CalCartLogo
+              size="sm"
+              wordmark="CALCart"
+              badgeClassName="shadow-md shadow-indigo-950/20 transition-transform duration-200 group-hover:scale-105 group-active:scale-95"
+              wordmarkClassName="font-display font-bold text-lg tracking-[-0.03em] text-[var(--text-primary)] leading-none"
+            />
           </Link>
 
           {/* Desktop nav links */}

@@ -2,8 +2,9 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ShieldCheck, Lock, Mail, ArrowRight, AlertCircle, KeyRound, Eye, EyeOff } from "lucide-react";
+import { Lock, Mail, ArrowRight, AlertCircle, KeyRound, Eye, EyeOff } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { AdminBrandLogo } from "@/components/AdminBrandLogo";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -53,9 +54,7 @@ export default function LoginPage() {
       <div className="relative w-full max-w-md rounded-2xl border border-white/10 bg-[#0c111c]/90 p-8 shadow-2xl backdrop-blur-xl">
         {/* Header Badge */}
         <div className="flex flex-col items-center text-center mb-8">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-600/20 border border-blue-500/30 text-blue-400 mb-4 shadow-lg shadow-blue-500/20">
-            <ShieldCheck className="w-6 h-6" />
-          </div>
+          <AdminBrandLogo size="lg" showWordmark={false} className="mb-4" />
           <h1 className="text-xl font-bold tracking-tight text-white">
             CALCart Control Center
           </h1>

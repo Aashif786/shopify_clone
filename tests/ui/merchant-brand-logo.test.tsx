@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -91,6 +93,10 @@ import AcceptInvitationPage from "../../apps/web/app/merchant/invitations/accept
 import MerchantOnboardingPage from "../../apps/web/app/merchant/onboarding/page";
 import Loading from "../../apps/web/app/loading";
 import GlobalError from "../../apps/web/app/error";
+import Navigation from "@/components/landing/Navigation";
+import Footer from "@/components/landing/Footer";
+import { AdminBrandLogo, ADMIN_BRAND_LOGO_SRC } from "../../apps/platform-admin/src/components/AdminBrandLogo";
+import { AdminShell } from "../../apps/platform-admin/src/components/AdminShell";
 
 describe("Merchant Brand Logo Standardization", () => {
   it("renders CalCartLogo cleanly with basePath asset URL and accessible alt handling", () => {
@@ -138,6 +144,58 @@ describe("Merchant Brand Logo Standardization", () => {
       expect(html, `${label} should render uploaded brand logo`).toContain(CALCART_LOGO_SRC);
       expect(html, `${label} should not contain >CC< badge`).not.toContain(">CC<");
       expect(html, `${label} should not contain >C< badge`).not.toContain(">C<");
+    }
+  });
+
+  it("replaces C initials in landing Navigation and Footer with the uploaded Caldim logo", () => {
+    for (const [label, el] of [
+      ["Landing Navigation", <Navigation key="nav" />],
+      ["Landing Footer", <Footer key="footer" />],
+    ] as const) {
+      const html = renderToStaticMarkup(el);
+      expect(html, `${label} should render uploaded brand logo`).toContain(CALCART_LOGO_SRC);
+      expect(html, `${label} should retain CALCart wordmark`).toContain("CALCart");
+      expect(html, `${label} should not render >C< initial`).not.toContain(">C<");
+      expect(html, `${label} should not render >CC< initial`).not.toContain(">CC<");
+    }
+  });
+
+  it("replaces CC/Shield placeholders across the platform admin portal with the Caldim logo and assets", () => {
+    const logoOnly = renderToStaticMarkup(<AdminBrandLogo size="lg" showWordmark={false} />);
+    expect(logoOnly).toContain(ADMIN_BRAND_LOGO_SRC);
+    expect(logoOnly).toContain('alt="CALCart"');
+
+    const shellHtml = renderToStaticMarkup(
+      <AdminShell>
+        <div>Platform Overview</div>
+      </AdminShell>,
+    );
+    expect(shellHtml).toContain(ADMIN_BRAND_LOGO_SRC);
+    expect(shellHtml).toContain("Control Center");
+    expect(shellHtml).not.toContain(">CC<");
+    expect(shellHtml).not.toContain(">C<");
+
+    const loginSrc = fs.readFileSync(
+      path.resolve(process.cwd(), "apps/platform-admin/app/login/page.tsx"),
+      "utf8",
+    );
+    expect(loginSrc).toContain("AdminBrandLogo");
+    expect(loginSrc).not.toContain(">CC<");
+    expect(loginSrc).not.toContain(">C<");
+
+    for (const rel of [
+      "apps/web/public/brand/calcart-logo.png",
+      "apps/web/public/icon.svg",
+      "apps/web/public/apple-icon.png",
+      "apps/web/public/icon-light-32x32.png",
+      "apps/web/public/icon-dark-32x32.png",
+      "apps/platform-admin/public/brand/calcart-logo.png",
+      "apps/platform-admin/public/icon.svg",
+      "apps/platform-admin/public/apple-icon.png",
+      "apps/platform-admin/public/icon-light-32x32.png",
+      "apps/platform-admin/public/icon-dark-32x32.png",
+    ]) {
+      expect(fs.existsSync(path.resolve(process.cwd(), rel)), `${rel} must exist`).toBe(true);
     }
   });
 });
