@@ -77,7 +77,7 @@ export function StoreProvider({
   initialStores = [],
   onStoreChange,
 }: StoreProviderProps) {
-  const { isAuthenticated, isLoading: isAuthLoading } = useAuth();
+  const { user, isAuthenticated, isLoading: isAuthLoading } = useAuth();
   const [stores, setStores] = useState<StoreSummary[]>(initialStores);
   const [activeStoreId, setActiveStoreId] = useState<string | null>(initialStoreId);
   const [isLoading, setIsLoading] = useState<boolean>(initialStores.length === 0);
@@ -177,7 +177,7 @@ export function StoreProvider({
 
   useEffect(() => {
     if (isAuthLoading) return;
-    if (isAuthenticated) {
+    if (isAuthenticated && user?.id) {
       refreshStores();
     } else {
       setStores([]);
@@ -186,7 +186,7 @@ export function StoreProvider({
       setIsLoading(false);
       setHasLoaded(true);
     }
-  }, [isAuthenticated, isAuthLoading, refreshStores]);
+  }, [isAuthenticated, isAuthLoading, user?.id, refreshStores]);
 
   const activeStore = stores.find((s) => s.id === activeStoreId) || null;
 

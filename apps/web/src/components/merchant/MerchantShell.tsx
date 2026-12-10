@@ -1,19 +1,24 @@
 "use client";
 
-import React, { useEffect, useMemo, useState, type ReactNode } from "react";
+import React, { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  ArrowLeftRight,
   ArrowUpRight,
+  Check,
+  ChevronDown,
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
+  Copy,
   Plus,
   Menu,
   Package,
   Search,
   ShoppingBag,
+  User,
   X,
   LayoutDashboard,
   Boxes,
@@ -46,6 +51,11 @@ import {
   buildStorefrontPath,
   resolveAppBrowserHref,
 } from "../../lib/storefront-urls";
+import {
+  getMerchantAvatarToneClass,
+  getMerchantIdentityTone,
+  getMerchantInitials,
+} from "../../lib/merchant-profile-helpers";
 
 export interface NavItem {
   id: string;
@@ -207,6 +217,13 @@ export const MERCHANT_NAV_ITEMS: NavItem[] = [
     minRole: "admin",
     category: "Store & Team",
   },
+  {
+    id: "account",
+    label: "My Profile",
+    href: "/merchant/account",
+    icon: "account",
+    category: "Store & Team",
+  },
 ];
 
 function NavIcon({ name }: { name?: string }) {
@@ -252,6 +269,8 @@ function NavIcon({ name }: { name?: string }) {
       return <Code {...iconProps} />;
     case "billing":
       return <CreditCard {...iconProps} />;
+    case "account":
+      return <User {...iconProps} />;
     default:
       return <span className="text-xs" aria-hidden="true">•</span>;
   }
@@ -290,6 +309,7 @@ export function MerchantShell({
   stores,
   onSelectStore,
   userName,
+  userEmail,
   userRole,
   onLogout,
   title,
@@ -318,6 +338,9 @@ export function MerchantShell({
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [copiedEmail, setCopiedEmail] = useState(false);
+  const profileContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     try {
@@ -357,6 +380,15 @@ export function MerchantShell({
   const effectiveStores = stores !== undefined ? stores : (storeContext?.stores ?? []);
   const effectiveOnSelectStore = onSelectStore ?? storeContext?.selectStore;
   const effectiveUserName = userName ?? authContext?.user?.name;
+  const effectiveUserEmail = userEmail ?? authContext?.user?.email;
+  const effectiveUserStatus = authContext?.user?.status ?? "ACTIVE";
+  const effectiveUserInitials = getMerchantInitials(
+    effectiveUserName,
+    effectiveUserEmail,
+  );
+  const identityToneClass = getMerchantAvatarToneClass(
+    getMerchantIdentityTone(effectiveUserEmail ?? effectiveUserName),
+  );
   const matchedStoreRole = effectiveCurrentStore?.id
     ? effectiveStores.find((s) => s.id === effectiveCurrentStore.id)?.role
     : undefined;
@@ -430,11 +462,49 @@ export function MerchantShell({
       if (event.key === "Escape") {
         setCommandOpen(false);
         setMobileOpen(false);
+        setProfileOpen(false);
+        setQuickOpen(false);
+      }
+    };
+    const onPointerDown = (event: MouseEvent) => {
+      if (
+        profileContainerRef.current &&
+        !profileContainerRef.current.contains(event.target as Node)
+      ) {
+        setProfileOpen(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    document.addEventListener("mousedown", onPointerDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("mousedown", onPointerDown);
+    };
   }, []);
+
+  const handleCopyEmail = async () => {
+    if (!effectiveUserEmail) return;
+    try {
+      await navigator.clipboard.writeText(effectiveUserEmail);
+      setCopiedEmail(true);
+      setTimeout(() => setCopiedEmail(false), 1800);
+    } catch {
+      // Clipboard unavailable in restricted contexts
+    }
+  };
+
+  const handleSwitchAccount = async () => {
+    setProfileOpen(false);
+    setMobileOpen(false);
+    if (effectiveOnLogout) {
+      await effectiveOnLogout();
+    }
+    if (router) {
+      router.push("/merchant/login");
+    } else if (typeof window !== "undefined") {
+      window.location.href = resolveAppBrowserHref("/merchant/login");
+    }
+  };
 
   const go = (href: string) => {
     if (router) {
@@ -630,28 +700,51 @@ export function MerchantShell({
 
         {/* Sidebar Footer: User Profile & Logout */}
         <div className="mt-rail-foot">
-          {effectiveUserName && (
-            <div className="orbit-user-pill flex items-center gap-2 min-w-0">
-              <span className="w-7 h-7 rounded-full bg-primary/20 text-primary font-bold text-xs flex items-center justify-center shrink-0">
-                {effectiveUserName.charAt(0).toUpperCase()}
+          {(effectiveUserName || effectiveUserEmail) && (
+            <Link
+              href="/merchant/account"
+              className="orbit-user-pill group flex items-center gap-2 min-w-0 flex-1 rounded-md p-1 -m-1 hover:bg-muted/60 transition-colors"
+              title={
+                effectiveUserEmail
+                  ? `Signed in as ${effectiveUserName || "Merchant"} (${effectiveUserEmail}) — Open My Profile`
+                  : "Open My Profile"
+              }
+              onClick={() => setMobileOpen(false)}
+            >
+              <span
+                className={`w-7 h-7 rounded-full border font-semibold text-[11px] flex items-center justify-center shrink-0 ${identityToneClass}`}
+              >
+                {effectiveUserInitials}
               </span>
-              <div className="flex flex-col min-w-0">
-                <span className="orbit-user-name text-xs font-semibold text-foreground truncate max-w-[110px]">
-                  {effectiveUserName}
-                </span>
-                {!isRolePending && effectiveUserRole && (
-                  <span className="text-[10px] font-mono uppercase text-muted-foreground">
-                    {effectiveUserRole.toUpperCase()}
+              <div className="flex flex-col min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="orbit-user-name text-xs font-semibold text-foreground truncate">
+                    {effectiveUserName || effectiveUserEmail}
                   </span>
+                </div>
+                {effectiveUserEmail ? (
+                  <span
+                    className="text-[10px] font-mono text-muted-foreground truncate"
+                    data-testid="sidebar-user-email"
+                  >
+                    {effectiveUserEmail}
+                  </span>
+                ) : (
+                  !isRolePending &&
+                  effectiveUserRole && (
+                    <span className="text-[10px] font-mono uppercase text-muted-foreground">
+                      {effectiveUserRole.toUpperCase()}
+                    </span>
+                  )
                 )}
               </div>
-            </div>
+            </Link>
           )}
           {effectiveOnLogout && (
             <button
               type="button"
               onClick={effectiveOnLogout}
-              className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+              className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors shrink-0"
               title="Sign out"
               aria-label="Sign out"
             >
@@ -702,11 +795,11 @@ export function MerchantShell({
             </Link>
 
             {/* Breadcrumb Navigation */}
-            <div className="orbit-breadcrumb flex items-center gap-2 text-xs text-muted-foreground">
-              <span className="text-[12px] text-muted-foreground">{effectiveCurrentStore?.name || "Console"}</span>
-              <ChevronRight size={14} className="text-border" aria-hidden="true" />
-              <strong className="text-foreground font-bold">{title || activeItem?.label || "Overview"}</strong>
-              {subtitle && <small className="text-muted-foreground hidden sm:inline">• {subtitle}</small>}
+            <div className="orbit-breadcrumb flex items-center gap-2 text-xs text-muted-foreground min-w-0">
+              <span className="text-[12px] text-muted-foreground truncate">{effectiveCurrentStore?.name || "Console"}</span>
+              <ChevronRight size={14} className="text-border shrink-0" aria-hidden="true" />
+              <strong className="text-foreground font-bold shrink-0">{title || activeItem?.label || "Overview"}</strong>
+              {subtitle && <small className="text-muted-foreground hidden xl:inline truncate max-w-[220px]">• {subtitle}</small>}
             </div>
           </div>
 
@@ -791,6 +884,182 @@ export function MerchantShell({
 
             {/* Contextual actions injected by specific pages */}
             {headerActions}
+
+            {/* Signed-in Merchant Profile Switcher / Menu */}
+            {(effectiveUserName || effectiveUserEmail) && (
+              <div className="mt-profile" ref={profileContainerRef}>
+                <button
+                  type="button"
+                  data-testid="merchant-profile-trigger"
+                  aria-haspopup="menu"
+                  aria-expanded={profileOpen}
+                  aria-label={
+                    effectiveUserEmail
+                      ? `Signed in as ${effectiveUserName || "Merchant"} (${effectiveUserEmail})`
+                      : `Signed in as ${effectiveUserName}`
+                  }
+                  title={
+                    effectiveUserEmail
+                      ? `Signed in as ${effectiveUserName || "Merchant"} (${effectiveUserEmail})`
+                      : effectiveUserName
+                  }
+                  onClick={() => setProfileOpen((open) => !open)}
+                  className="mt-profile-trigger"
+                >
+                  <span
+                    className={`w-6 h-6 rounded-full border font-semibold text-[10px] flex items-center justify-center shrink-0 ${identityToneClass}`}
+                  >
+                    {effectiveUserInitials}
+                  </span>
+                  <span className="hidden lg:flex flex-col items-start min-w-0 leading-tight">
+                    <span className="text-[11.5px] font-semibold text-foreground truncate max-w-[130px]">
+                      {effectiveUserName || effectiveUserEmail}
+                    </span>
+                    {effectiveUserEmail ? (
+                      <span className="text-[10px] font-mono text-muted-foreground truncate max-w-[145px]">
+                        {effectiveUserEmail}
+                      </span>
+                    ) : (
+                      !isRolePending &&
+                      effectiveUserRole && (
+                        <span className="text-[10px] font-mono uppercase text-muted-foreground">
+                          {effectiveUserRole.toUpperCase()}
+                        </span>
+                      )
+                    )}
+                  </span>
+                  <ChevronDown
+                    size={13}
+                    className={`text-muted-foreground shrink-0 transition-transform duration-150 ${
+                      profileOpen ? "rotate-180" : ""
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
+
+                {profileOpen && (
+                  <div
+                    className="mt-profile-menu"
+                    role="menu"
+                    data-testid="merchant-profile-menu"
+                  >
+                    <div className="p-3 border-b border-border/70 bg-muted/25 space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            className={`w-8 h-8 rounded-full border font-semibold text-xs flex items-center justify-center shrink-0 ${identityToneClass}`}
+                          >
+                            {effectiveUserInitials}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold text-foreground truncate">
+                              {effectiveUserName || "Merchant User"}
+                            </div>
+                            <div className="text-[10px] font-mono text-muted-foreground truncate">
+                              Signed in merchant
+                            </div>
+                          </div>
+                        </div>
+                        <Badge variant="success" size="sm" className="text-[10px] shrink-0">
+                          {effectiveUserStatus}
+                        </Badge>
+                      </div>
+
+                      {effectiveUserEmail && (
+                        <div className="flex items-center justify-between gap-2 rounded-md border border-border/70 bg-background px-2.5 py-1.5">
+                          <span className="text-[11px] font-mono text-foreground truncate">
+                            {effectiveUserEmail}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => void handleCopyEmail()}
+                            className="text-[10px] font-medium text-muted-foreground hover:text-foreground inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                            aria-label="Copy signed-in email"
+                          >
+                            {copiedEmail ? (
+                              <>
+                                <Check size={12} className="text-emerald-500" />
+                                <span>Copied</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy size={12} />
+                                <span>Copy</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      )}
+
+                      {effectiveCurrentStore && (
+                        <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground pt-0.5">
+                          <span className="truncate">
+                            Store:{" "}
+                            <strong className="font-medium text-foreground">
+                              {effectiveCurrentStore.name}
+                            </strong>
+                          </span>
+                          {!isRolePending && effectiveUserRole && (
+                            <span className="font-mono text-[10px] uppercase text-primary font-semibold shrink-0">
+                              {effectiveUserRole}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="p-1.5 space-y-0.5">
+                      <Link
+                        href="/merchant/account"
+                        role="menuitem"
+                        className="mt-quick-item"
+                        onClick={() => setProfileOpen(false)}
+                      >
+                        <User size={14} aria-hidden="true" />
+                        <span>My Profile &amp; Security</span>
+                      </Link>
+                      {hasRoleAtLeast(effectiveUserRole, "owner") && (
+                        <Link
+                          href="/merchant/stores"
+                          role="menuitem"
+                          className="mt-quick-item"
+                          onClick={() => setProfileOpen(false)}
+                        >
+                          <Store size={14} aria-hidden="true" />
+                          <span>Store Manager ({effectiveStores.length})</span>
+                        </Link>
+                      )}
+                    </div>
+
+                    {effectiveOnLogout && (
+                      <div className="p-1.5 border-t border-border/70 space-y-0.5">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => void handleSwitchAccount()}
+                          className="mt-quick-item"
+                        >
+                          <ArrowLeftRight size={14} aria-hidden="true" />
+                          <span>Switch Merchant Account</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setProfileOpen(false);
+                            effectiveOnLogout();
+                          }}
+                          className="mt-quick-item text-rose-600 dark:text-rose-400 hover:bg-rose-500/10"
+                        >
+                          <LogOut size={14} aria-hidden="true" />
+                          <span>Sign Out</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </header>
         )}
