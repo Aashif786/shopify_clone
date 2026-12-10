@@ -165,6 +165,11 @@ function MerchantBillingContent() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [postCheckoutInfo, setPostCheckoutInfo] = useState<{
+    planName: string;
+    storeId: string | null;
+    invoiceNumber: string | null;
+  } | null>(null);
 
   const [planScope, setPlanScope] = useState<"ORGANIZATION" | "STORE">("ORGANIZATION");
   const [interval, setInterval] = useState<"MONTHLY" | "YEARLY">("MONTHLY");
@@ -269,6 +274,11 @@ function MerchantBillingContent() {
         setNotice(
           `${plan.name} activated${res.invoice ? ` — Invoice ${res.invoice.invoiceNumber} issued` : ""}.`,
         );
+        setPostCheckoutInfo({
+          planName: plan.name,
+          storeId: targetStoreId ?? activeStore?.id ?? null,
+          invoiceNumber: res.invoice?.invoiceNumber ?? null,
+        });
         await loadBilling();
         await refreshStores(targetStoreId ?? activeStore?.id);
         setBusyKey(null);
@@ -315,6 +325,11 @@ function MerchantBillingContent() {
             setNotice(
               `${plan.name} payment verified and subscription activated${verified.invoice ? ` (${verified.invoice.invoiceNumber})` : ""}.`,
             );
+            setPostCheckoutInfo({
+              planName: plan.name,
+              storeId: targetStoreId ?? activeStore?.id ?? null,
+              invoiceNumber: verified.invoice?.invoiceNumber ?? null,
+            });
             await loadBilling();
             await refreshStores(targetStoreId ?? activeStore?.id);
           } catch (verifyErr) {
@@ -425,6 +440,39 @@ function MerchantBillingContent() {
           <Alert variant="success" title="Billing Updated">
             {notice}
           </Alert>
+        )}
+
+        {postCheckoutInfo && (
+          <Card className="border-emerald-500/40 bg-emerald-500/[0.06] shadow-xs">
+            <CardContent className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="h-9 w-9 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+                  <Rocket className="w-4 h-4" />
+                </div>
+                <div className="space-y-0.5">
+                  <p className="text-sm font-semibold text-foreground m-0">
+                    {postCheckoutInfo.planName} is live — configure &amp; publish in Store Manager
+                  </p>
+                  <p className="text-xs text-muted-foreground m-0">
+                    Review your pre-launch checklist, configure payments, shipping, tax, domains, and publish or unpublish storefronts from your command center.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <Link
+                  href={`/merchant/stores?from=billing&plan=${encodeURIComponent(postCheckoutInfo.planName)}${
+                    postCheckoutInfo.storeId
+                      ? `&storeId=${encodeURIComponent(postCheckoutInfo.storeId)}`
+                      : ""
+                  }`}
+                  className="btn btn-primary btn-sm h-9 px-3.5 text-xs font-semibold inline-flex items-center gap-1.5 active:scale-[0.98]"
+                >
+                  <span>Open Store Manager</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            </CardContent>
+          </Card>
         )}
 
         {isLoading ? (
@@ -614,7 +662,14 @@ function MerchantBillingContent() {
                                 : "No active plan entitlement — subscribe before deploying"}
                             </p>
                           </div>
-                          <div className="flex items-center gap-2 shrink-0">
+                          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                            <Link
+                              href={`/merchant/stores?storeId=${encodeURIComponent(s.id)}`}
+                              className="btn btn-outline btn-sm h-8 px-2.5 text-xs font-medium inline-flex items-center gap-1"
+                            >
+                              <span>Configure</span>
+                              <ArrowRight className="w-3 h-3" />
+                            </Link>
                             {isLive ? (
                               <Link
                                 href={buildStorefrontPath(s.slug)}
