@@ -215,8 +215,17 @@ export function ContainerElement({ element, children, isPreview = false, onOpenA
       className={`w-full min-w-0 max-w-full ${bgPres.backdropStyle ? "relative isolate overflow-hidden" : ""} ${width} ${py} ${radius} ${shadow} ${layoutClass} transition-all`}
       style={{
         ...bgPres.outerStyle,
+        borderStyle:
+          content.borderWidth || (style.borderWidth && style.borderWidth !== "none")
+            ? "solid"
+            : undefined,
         borderWidth: content.borderWidth ? `${content.borderWidth}px` : style.borderWidth === "thin" ? "1px" : style.borderWidth === "medium" ? "2px" : undefined,
-        borderColor: content.borderColor || style.borderColor || undefined,
+        borderColor:
+          content.borderColor ||
+          style.borderColor ||
+          (content.borderWidth || (style.borderWidth && style.borderWidth !== "none")
+            ? "var(--landing-border, rgba(148, 163, 184, 0.28))"
+            : undefined),
         minWidth: previewDevice === "mobile" ? undefined : style.minWidth || undefined,
         maxWidth: style.maxWidth ? `min(100%, ${style.maxWidth})` : undefined,
         minHeight: style.minHeight || undefined,

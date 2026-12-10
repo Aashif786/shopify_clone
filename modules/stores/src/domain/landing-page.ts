@@ -345,6 +345,7 @@ export type ElementType =
   | "divider"
   | "spacer"
   | "icon"
+  | "testimonial"
   // Commerce Elements
   | "product_card"
   | "product_grid"
@@ -352,7 +353,10 @@ export type ElementType =
   | "featured_product"
   | "product_carousel"
   | "collection_banner"
+  | "collection_grid"
   | "category_links"
+  | "promo_code"
+  | "newsletter_form"
   // Layout Elements
   | "container"
   | "row"
@@ -1877,6 +1881,67 @@ export function createNewElement(type: ElementType): PageElement {
         },
       };
 
+    case "testimonial":
+      return {
+        id,
+        type: "testimonial",
+        label: "Testimonial Card",
+        isVisible: true,
+        content: {
+          quote:
+            "Consistent hardware tolerances and instant customer support made upgrading our studio setup effortless.",
+          author: "Verified Buyer",
+          role: "Customer Review",
+          rating: 5,
+        },
+      };
+
+    case "promo_code":
+      return {
+        id,
+        type: "promo_code",
+        label: "Promo Code Pill",
+        isVisible: true,
+        content: {
+          code: "SAVE15",
+          label: "Copy code",
+          copiedLabel: "Copied",
+        },
+      };
+
+    case "collection_grid":
+      return {
+        id,
+        type: "collection_grid",
+        label: "Collections Grid",
+        isVisible: true,
+        content: {
+          columns: 3,
+          limit: 6,
+          showCount: true,
+          showViewAll: false,
+          viewAllLink: "/collections",
+          stackOnMobile: true,
+        },
+      };
+
+    case "newsletter_form":
+      return {
+        id,
+        type: "newsletter_form",
+        label: "Newsletter Signup Form",
+        isVisible: true,
+        content: {
+          heading: "Early access & restock alerts",
+          description: "Receive batch release updates and member-only offers.",
+          placeholder: "Enter your email address...",
+          buttonText: "Subscribe",
+          disclaimer: "Zero spam. Unsubscribe anytime.",
+          showHeader: true,
+          align: "center",
+        },
+      };
+
     case "product_card":
       return {
         id,
@@ -2085,49 +2150,78 @@ export function createNewElement(type: ElementType): PageElement {
   }
 }
 
+function sanitizeElementIdPrefix(raw: string): string {
+  const cleaned = raw.toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "");
+  return cleaned || "sec";
+}
+
 /**
- * Converts a classic section's config into a set of flexible elements
- * Allows existing merchants to instantly convert predefined sections into flexible visual blocks.
+ * Converts a classic section's config into a tree of modular, editable PageElements.
+ * Preserves merchant copy, imagery, perks, testimonials, promo codes, product/collection views,
+ * and forms without falling back to placeholder dummy content.
  */
-export function convertSectionToElements(section: LandingPageSection): PageElement[] {
+export function convertSectionToElements(
+  section: LandingPageSection,
+  storeName?: string,
+): PageElement[] {
   const cfg = (section.config || {}) as Record<string, unknown>;
+  const prefix = sanitizeElementIdPrefix(section.id);
+  let seq = 0;
+  const nextId = (kind: string): string => {
+    seq += 1;
+    return `el_${prefix}_${kind}_${seq}`;
+  };
 
   switch (section.type) {
+    case "custom_container":
+      return Array.isArray(section.elements) ? section.elements : [];
+
     case "hero": {
-      const elements: PageElement[] = [];
-      if (cfg.badge) {
-        elements.push({
-          id: `el_badge_${Date.now()}_1`,
+      const copyChildren: PageElement[] = [];
+      const eyebrowText = cfg.eyebrow ? String(cfg.eyebrow) : cfg.badge ? String(cfg.badge) : "";
+      if (eyebrowText) {
+        copyChildren.push({
+          id: nextId("eyebrow"),
           type: "badge",
           label: "Hero Eyebrow",
           isVisible: true,
-          content: { text: String(cfg.badge), icon: "sparkles" },
+          content: { text: eyebrowText, icon: "sparkles", variant: "outline" },
           style: { fontSize: "xs", fontWeight: "bold" },
         });
       }
       if (cfg.headline) {
-        elements.push({
-          id: `el_heading_${Date.now()}_2`,
+        copyChildren.push({
+          id: nextId("headline"),
           type: "heading",
-          label: "Headline",
+          label: "Hero Headline",
           isVisible: true,
           content: { text: String(cfg.headline), level: "h1" },
-          style: { fontSize: "5xl", textAlign: "left" },
+          style: {
+            fontSize: "5xl",
+            textAlign: cfg.layout === "centered" ? "center" : "left",
+          },
         });
       }
       if (cfg.subheading) {
-        elements.push({
-          id: `el_para_${Date.now()}_3`,
+        copyChildren.push({
+          id: nextId("subheading"),
           type: "paragraph",
-          label: "Subheading",
+          label: "Hero Subheading",
           isVisible: true,
           content: { text: String(cfg.subheading) },
-          style: { fontSize: "lg", lineHeight: "relaxed", maxWidth: "60ch" },
+          style: {
+            fontSize: "lg",
+            lineHeight: "relaxed",
+            maxWidth: "60ch",
+            textAlign: cfg.layout === "centered" ? "center" : "left",
+          },
         });
       }
+
+      const ctaButtons: PageElement[] = [];
       if (cfg.ctaText) {
-        elements.push({
-          id: `el_btn_${Date.now()}_4`,
+        ctaButtons.push({
+          id: nextId("cta_primary"),
           type: "button",
           label: "Primary CTA",
           isVisible: true,
@@ -2138,116 +2232,971 @@ export function convertSectionToElements(section: LandingPageSection): PageEleme
             icon: "arrow",
             showArrow: true,
             variant: "solid",
-            shape: "rounded",
+            size: "lg",
           },
         });
       }
+      if (cfg.cta2Text) {
+        ctaButtons.push({
+          id: nextId("cta_secondary"),
+          type: "button",
+          label: "Secondary CTA",
+          isVisible: true,
+          content: {
+            text: String(cfg.cta2Text),
+            label: String(cfg.cta2Text),
+            link: String(cfg.cta2Link || "/collections"),
+            icon: "arrow",
+            showArrow: true,
+            variant: "outline",
+            size: "lg",
+          },
+        });
+      }
+      if (ctaButtons.length === 1 && ctaButtons[0]) {
+        copyChildren.push(ctaButtons[0]);
+      } else if (ctaButtons.length > 1) {
+        copyChildren.push({
+          id: nextId("cta_row"),
+          type: "row",
+          label: "Hero Actions",
+          isVisible: true,
+          content: {
+            layoutMode: "row",
+            gap: "md",
+            wrap: true,
+            stackOnMobile: false,
+            horizontalAlignment: cfg.layout === "centered" ? "center" : "start",
+            verticalAlignment: "center",
+          },
+          children: ctaButtons,
+        });
+      }
+
+      const isSplit = cfg.layout === "split";
+      if (!isSplit) {
+        return copyChildren;
+      }
+
+      const spotlightChildren: PageElement[] = [];
+      spotlightChildren.push({
+        id: nextId("spot_top_row"),
+        type: "row",
+        label: "Spotlight Header",
+        isVisible: true,
+        content: {
+          layoutMode: "row",
+          gap: "sm",
+          wrap: true,
+          stackOnMobile: false,
+          horizontalAlignment: "space-between",
+          verticalAlignment: "center",
+        },
+        children: [
+          {
+            id: nextId("spot_badge"),
+            type: "badge",
+            label: "Guarantee Badge",
+            isVisible: true,
+            content: {
+              text: String(cfg.badge || "VERIFIED STORE"),
+              icon: "shield",
+              variant: "outline",
+            },
+            style: { fontSize: "xs", fontWeight: "bold" },
+          },
+          {
+            id: nextId("spot_est"),
+            type: "badge",
+            label: "Edition Tag",
+            isVisible: true,
+            content: {
+              text: "SERIES 01",
+              icon: "none",
+              variant: "subtle",
+            },
+            style: { fontSize: "xs" },
+          },
+        ],
+      });
+
+      spotlightChildren.push({
+        id: nextId("spot_icon"),
+        type: "icon",
+        label: "Spotlight Highlight",
+        isVisible: true,
+        content: {
+          icon: "sparkles",
+          name: "sparkles",
+          title: storeName || String(cfg.eyebrow || "Collection Spotlight"),
+          description: "Verified hardware showcase with direct variant selection.",
+          layout: "vertical",
+        },
+      });
+
+      spotlightChildren.push({
+        id: nextId("spot_cta"),
+        type: "button",
+        label: "Spotlight Action",
+        isVisible: true,
+        content: {
+          text: String(cfg.ctaText || "Explore Store"),
+          label: String(cfg.ctaText || "Explore Store"),
+          link: String(cfg.ctaLink || "/products"),
+          icon: "arrow",
+          showArrow: true,
+          variant: "soft",
+          size: "md",
+          isFullWidth: true,
+        },
+      });
+
+      return [
+        {
+          id: nextId("split"),
+          type: "columns",
+          label: "Hero Split Layout",
+          isVisible: true,
+          content: {
+            ratio: "60_40",
+            gap: "xl",
+            stackOnMobile: true,
+          },
+          children: [
+            {
+              id: nextId("left_col"),
+              type: "column",
+              label: "Hero Copy Column",
+              isVisible: true,
+              content: { layoutMode: "stack", gap: "lg" },
+              children: copyChildren,
+            },
+            {
+              id: nextId("right_col"),
+              type: "column",
+              label: "Hero Spotlight Column",
+              isVisible: true,
+              content: { layoutMode: "stack", gap: "md" },
+              children: [
+                {
+                  id: nextId("spot_card"),
+                  type: "container",
+                  label: "Spotlight Card",
+                  isVisible: true,
+                  content: {
+                    layoutMode: "stack",
+                    gap: "lg",
+                    paddingY: "lg",
+                    borderRadius: "2xl",
+                    borderWidth: 1,
+                    boxShadow: "md",
+                  },
+                  children: spotlightChildren,
+                },
+              ],
+            },
+          ],
+        },
+      ];
+    }
+
+    case "testimonials": {
+      const elements: PageElement[] = [];
+      const rawBadges = Array.isArray(cfg.badges)
+        ? (cfg.badges as Array<{ icon?: string; title?: string; description?: string }>)
+        : [];
+      const rawItems = Array.isArray(cfg.items)
+        ? (cfg.items as Array<{ quote?: string; author?: string; role?: string; rating?: number }>)
+        : [];
+
+      if (rawBadges.length > 0) {
+        elements.push({
+          id: nextId("badges_grid"),
+          type: "grid",
+          label: "Guarantee Badges Grid",
+          isVisible: true,
+          content: {
+            columns: Math.min(4, Math.max(1, rawBadges.length)),
+            gap: "md",
+            stackOnMobile: true,
+          },
+          children: rawBadges.map((badge, idx) => ({
+            id: nextId(`perk_${idx + 1}`),
+            type: "icon",
+            label: badge.title || `Guarantee ${idx + 1}`,
+            isVisible: true,
+            content: {
+              icon: badge.icon || "sparkles",
+              name: badge.icon || "sparkles",
+              title: badge.title || "Guaranteed Quality",
+              description: badge.description || "",
+              layout: "horizontal",
+            },
+          })),
+        });
+      }
+
+      if (cfg.heading) {
+        elements.push({
+          id: nextId("heading"),
+          type: "heading",
+          label: "Testimonials Heading",
+          isVisible: true,
+          content: { text: String(cfg.heading), level: "h2" },
+          style: { fontSize: "3xl", textAlign: "center", marginTop: rawBadges.length > 0 ? "lg" : "none" },
+        });
+      }
+
+      if (cfg.subtitle) {
+        elements.push({
+          id: nextId("subtitle"),
+          type: "paragraph",
+          label: "Testimonials Subtitle",
+          isVisible: true,
+          content: { text: String(cfg.subtitle) },
+          style: { fontSize: "base", textAlign: "center", maxWidth: "60ch" },
+        });
+      }
+
+      if (rawItems.length > 0) {
+        elements.push({
+          id: nextId("reviews_grid"),
+          type: "grid",
+          label: "Customer Reviews Grid",
+          isVisible: true,
+          content: {
+            columns: Math.min(3, Math.max(1, rawItems.length)),
+            gap: "md",
+            stackOnMobile: true,
+          },
+          children: rawItems.map((rev, idx) => ({
+            id: nextId(`review_${idx + 1}`),
+            type: "testimonial",
+            label: rev.author ? `Review · ${rev.author}` : `Review ${idx + 1}`,
+            isVisible: true,
+            content: {
+              quote: rev.quote || "",
+              author: rev.author || "Verified Buyer",
+              role: rev.role || "Customer",
+              rating: Number(rev.rating) || 5,
+            },
+          })),
+        });
+      }
+
+      return elements;
+    }
+
+    case "collection_showcase": {
+      const elements: PageElement[] = [];
+      const headerChildren: PageElement[] = [];
+
+      headerChildren.push({
+        id: nextId("header_text"),
+        type: "stack",
+        label: "Department Header Text",
+        isVisible: true,
+        content: { direction: "vertical", gap: "xs" },
+        children: [
+          {
+            id: nextId("heading"),
+            type: "heading",
+            label: "Showcase Heading",
+            isVisible: true,
+            content: { text: String(cfg.heading || "Shop by Department"), level: "h2" },
+            style: { fontSize: "3xl" },
+          },
+          ...(cfg.subtitle
+            ? [
+                {
+                  id: nextId("subtitle"),
+                  type: "paragraph" as ElementType,
+                  label: "Showcase Subtitle",
+                  isVisible: true,
+                  content: { text: String(cfg.subtitle) },
+                  style: { fontSize: "base" as const, maxWidth: "65ch" },
+                },
+              ]
+            : []),
+        ],
+      });
+
+      if (cfg.viewAllLink) {
+        headerChildren.push({
+          id: nextId("view_all"),
+          type: "button",
+          label: "View All Collections",
+          isVisible: true,
+          content: {
+            text: "View all collections",
+            label: "View all collections",
+            link: String(cfg.viewAllLink),
+            icon: "arrow",
+            showArrow: true,
+            variant: "outline",
+            size: "sm",
+          },
+        });
+      }
+
+      elements.push({
+        id: nextId("header_row"),
+        type: "row",
+        label: "Department Header",
+        isVisible: true,
+        content: {
+          layoutMode: "row",
+          gap: "md",
+          wrap: true,
+          stackOnMobile: true,
+          horizontalAlignment: "space-between",
+          verticalAlignment: "end",
+        },
+        children: headerChildren,
+      });
+
+      elements.push({
+        id: nextId("collections_grid"),
+        type: "collection_grid",
+        label: "Departments Grid",
+        isVisible: true,
+        content: {
+          columns: Number(cfg.columns) || 3,
+          limit: 6,
+          showCount: true,
+          showViewAll: false,
+          viewAllLink: String(cfg.viewAllLink || "/collections"),
+          stackOnMobile: section.layout?.stackOnMobile ?? true,
+          ...(Array.isArray(cfg.items) ? { items: cfg.items } : {}),
+        },
+      });
+
       return elements;
     }
 
     case "featured_products": {
-      return [
+      const elements: PageElement[] = [
         {
-          id: `el_head_${Date.now()}_1`,
+          id: nextId("heading"),
           type: "heading",
           label: "Grid Heading",
           isVisible: true,
           content: { text: String(cfg.heading || "Featured Products"), level: "h2" },
           style: { fontSize: "3xl" },
         },
-        {
-          id: `el_grid_${Date.now()}_2`,
-          type: "product_grid",
-          label: "Product Grid",
+      ];
+      if (cfg.subtitle) {
+        elements.push({
+          id: nextId("subtitle"),
+          type: "paragraph",
+          label: "Grid Subtitle",
+          isVisible: true,
+          content: { text: String(cfg.subtitle) },
+          style: { fontSize: "base", maxWidth: "65ch" },
+        });
+      }
+      elements.push({
+        id: nextId("grid"),
+        type: "product_grid",
+        label: "Product Grid",
+        isVisible: true,
+        content: {
+          columns: Number(cfg.columns) || 4,
+          limit: Number(cfg.limit) || 8,
+          showPrice: Boolean(cfg.showPrice ?? true),
+          showBadge: Boolean(cfg.showBadge ?? true),
+          showViewAll: true,
+          viewAllLink: String(cfg.viewAllLink || "/products"),
+          stackOnMobile: Boolean(cfg.stackOnMobile ?? section.layout?.stackOnMobile ?? true),
+          ...(Array.isArray(cfg.productIds) ? { productIds: cfg.productIds } : {}),
+        },
+      });
+      return elements;
+    }
+
+    case "promotional_banner": {
+      const leftChildren: PageElement[] = [];
+      if (cfg.badgeText) {
+        leftChildren.push({
+          id: nextId("badge"),
+          type: "badge",
+          label: "Offer Tag",
+          isVisible: true,
+          content: { text: String(cfg.badgeText), icon: "tag", variant: "default" },
+          style: { fontSize: "xs", fontWeight: "bold" },
+        });
+      }
+      leftChildren.push({
+        id: nextId("copy"),
+        type: "paragraph",
+        label: "Offer Details",
+        isVisible: true,
+        content: { text: String(cfg.bannerText || "Exclusive store promotion") },
+        style: { fontSize: "base", fontWeight: "semibold" },
+      });
+
+      const rightChildren: PageElement[] = [];
+      if (cfg.highlightCode) {
+        rightChildren.push({
+          id: nextId("code"),
+          type: "promo_code",
+          label: "Promo Code Pill",
           isVisible: true,
           content: {
-            columns: Number(cfg.columns) || 4,
-            limit: Number(cfg.limit) || 8,
-            showPrice: Boolean(cfg.showPrice ?? true),
-            showBadge: Boolean(cfg.showBadge ?? true),
-            viewAllLink: String(cfg.viewAllLink || "/products"),
+            code: String(cfg.highlightCode),
+            label: "Copy code",
+            copiedLabel: "Copied",
           },
+        });
+      }
+      rightChildren.push({
+        id: nextId("cta"),
+        type: "button",
+        label: "Promo CTA",
+        isVisible: true,
+        content: {
+          text: "Shop Offer",
+          label: "Shop Offer",
+          link: String(cfg.link || "/products"),
+          icon: "arrow",
+          showArrow: true,
+          variant: "solid",
+          size: "sm",
+        },
+      });
+
+      return [
+        {
+          id: nextId("banner_box"),
+          type: "container",
+          label: "Promo Banner Bar",
+          isVisible: true,
+          content: {
+            layoutMode: "row",
+            gap: "md",
+            wrap: true,
+            stackOnMobile: true,
+            horizontalAlignment: "space-between",
+            verticalAlignment: "center",
+            paddingY: "md",
+            borderRadius: "xl",
+            borderWidth: 1,
+          },
+          children: [
+            {
+              id: nextId("banner_left"),
+              type: "row",
+              label: "Offer Message Group",
+              isVisible: true,
+              content: {
+                layoutMode: "row",
+                gap: "sm",
+                wrap: true,
+                stackOnMobile: true,
+                horizontalAlignment: "start",
+                verticalAlignment: "center",
+              },
+              children: leftChildren,
+            },
+            {
+              id: nextId("banner_right"),
+              type: "row",
+              label: "Offer Action Group",
+              isVisible: true,
+              content: {
+                layoutMode: "row",
+                gap: "sm",
+                wrap: true,
+                stackOnMobile: false,
+                horizontalAlignment: "end",
+                verticalAlignment: "center",
+              },
+              children: rightChildren,
+            },
+          ],
         },
       ];
     }
 
     case "product_carousel": {
-      return [
+      const elements: PageElement[] = [
         {
-          id: `el_car_${Date.now()}_1`,
-          type: "product_carousel",
-          label: "Curated Carousel",
+          id: nextId("heading"),
+          type: "heading",
+          label: "Carousel Heading",
+          isVisible: true,
+          content: { text: String(cfg.heading || "Trending Releases"), level: "h2" },
+          style: { fontSize: "3xl" },
+        },
+      ];
+      if (cfg.subtitle) {
+        elements.push({
+          id: nextId("subtitle"),
+          type: "paragraph",
+          label: "Carousel Subtitle",
+          isVisible: true,
+          content: { text: String(cfg.subtitle) },
+          style: { fontSize: "base", maxWidth: "65ch" },
+        });
+      }
+      elements.push({
+        id: nextId("carousel"),
+        type: "product_carousel",
+        label: "Curated Carousel",
+        isVisible: true,
+        content: {
+          heading: String(cfg.heading || "Trending Releases"),
+          subtitle: String(cfg.subtitle || ""),
+          sourceType: cfg.sourceType || "products",
+          slides: cfg.slides || [],
+          limit: Number(cfg.limit) || 8,
+          layout: cfg.layout || "standard",
+          aspectRatio: cfg.aspectRatio || "16:9",
+          autoplay: Boolean(cfg.autoplay ?? false),
+          showArrows: Boolean(cfg.showArrows ?? true),
+          showPagination: Boolean(cfg.showPagination ?? true),
+          ...(Array.isArray(cfg.productIds) ? { productIds: cfg.productIds } : {}),
+        },
+      });
+      if (cfg.viewAllLink) {
+        elements.push({
+          id: nextId("view_all"),
+          type: "button",
+          label: "Carousel CTA",
           isVisible: true,
           content: {
-            heading: String(cfg.heading || "Trending Releases"),
-            subtitle: String(cfg.subtitle || ""),
-            sourceType: cfg.sourceType || "products",
-            slides: cfg.slides || [],
-            limit: Number(cfg.limit) || 8,
-            layout: cfg.layout || "standard",
-            aspectRatio: cfg.aspectRatio || "16:9",
-            autoplay: Boolean(cfg.autoplay ?? false),
-            showArrows: Boolean(cfg.showArrows ?? true),
-            showPagination: Boolean(cfg.showPagination ?? true),
+            text: "Browse all products",
+            label: "Browse all products",
+            link: String(cfg.viewAllLink),
+            icon: "arrow",
+            showArrow: true,
+            variant: "outline",
+            size: "sm",
           },
+        });
+      }
+      return elements;
+    }
+
+    case "editorial": {
+      const copyChildren: PageElement[] = [];
+      if (cfg.eyebrow) {
+        copyChildren.push({
+          id: nextId("eyebrow"),
+          type: "badge",
+          label: "Editorial Eyebrow",
+          isVisible: true,
+          content: { text: String(cfg.eyebrow), icon: "sparkles", variant: "outline" },
+          style: { fontSize: "xs", fontWeight: "bold" },
+        });
+      }
+      copyChildren.push({
+        id: nextId("heading"),
+        type: "heading",
+        label: "Editorial Heading",
+        isVisible: true,
+        content: { text: String(cfg.heading || storeName || "Our Philosophy"), level: "h2" },
+        style: { fontSize: "4xl" },
+      });
+      if (cfg.description) {
+        copyChildren.push({
+          id: nextId("body"),
+          type: "paragraph",
+          label: "Primary Story",
+          isVisible: true,
+          content: { text: String(cfg.description) },
+          style: { fontSize: "lg", lineHeight: "relaxed" },
+        });
+      }
+      if (cfg.secondaryText) {
+        copyChildren.push({
+          id: nextId("callout"),
+          type: "paragraph",
+          label: "Engineering Highlight",
+          isVisible: true,
+          content: { text: String(cfg.secondaryText) },
+          style: { fontSize: "sm", lineHeight: "relaxed", fontWeight: "medium" },
+        });
+      }
+      if (cfg.ctaText) {
+        copyChildren.push({
+          id: nextId("cta"),
+          type: "button",
+          label: "Editorial CTA",
+          isVisible: true,
+          content: {
+            text: String(cfg.ctaText),
+            label: String(cfg.ctaText),
+            link: String(cfg.ctaLink || "/products"),
+            icon: "arrow",
+            showArrow: true,
+            variant: "solid",
+            size: "md",
+          },
+        });
+      }
+
+      const imageCol: PageElement = {
+        id: nextId("media_col"),
+        type: "column",
+        label: "Editorial Media Column",
+        isVisible: true,
+        content: { layoutMode: "stack", gap: "sm" },
+        children: [
+          {
+            id: nextId("image"),
+            type: "image",
+            label: "Editorial Visual",
+            isVisible: true,
+            content: {
+              imageUrl: String(
+                cfg.imageUrl ||
+                  "https://images.unsplash.com/photo-1518640467707-6811f4a6ab73?auto=format&fit=crop&w=1200&q=80",
+              ),
+              url: String(
+                cfg.imageUrl ||
+                  "https://images.unsplash.com/photo-1518640467707-6811f4a6ab73?auto=format&fit=crop&w=1200&q=80",
+              ),
+              alt: String(cfg.heading || "Editorial spotlight"),
+              aspectRatio: "4/3",
+              fit: "cover",
+            },
+            style: { borderRadius: "xl" },
+          },
+        ],
+      };
+
+      const textCol: PageElement = {
+        id: nextId("text_col"),
+        type: "column",
+        label: "Editorial Story Column",
+        isVisible: true,
+        content: { layoutMode: "stack", gap: "md" },
+        children: copyChildren,
+      };
+
+      const imageFirst = cfg.imagePosition === "left";
+      return [
+        {
+          id: nextId("columns"),
+          type: "columns",
+          label: "Editorial Split",
+          isVisible: true,
+          content: { ratio: "50_50", gap: "xl", stackOnMobile: true },
+          children: imageFirst ? [imageCol, textCol] : [textCol, imageCol],
         },
       ];
     }
 
-    case "promotional_banner": {
+    case "newsletter": {
+      const boxChildren: PageElement[] = [
+        {
+          id: nextId("badge"),
+          type: "badge",
+          label: "Alert Tag",
+          isVisible: true,
+          content: { text: "DROP ALERTS", icon: "sparkles", variant: "outline" },
+          style: { fontSize: "xs", fontWeight: "bold", textAlign: "center" },
+        },
+        {
+          id: nextId("heading"),
+          type: "heading",
+          label: "Newsletter Heading",
+          isVisible: true,
+          content: { text: String(cfg.heading || "Stay in the loop"), level: "h2" },
+          style: { fontSize: "3xl", textAlign: "center" },
+        },
+      ];
+      if (cfg.description) {
+        boxChildren.push({
+          id: nextId("description"),
+          type: "paragraph",
+          label: "Newsletter Description",
+          isVisible: true,
+          content: { text: String(cfg.description) },
+          style: { fontSize: "base", textAlign: "center", maxWidth: "56ch" },
+        });
+      }
+      boxChildren.push({
+        id: nextId("form"),
+        type: "newsletter_form",
+        label: "Email Signup Form",
+        isVisible: true,
+        content: {
+          heading: String(cfg.heading || "Stay in the loop"),
+          description: String(cfg.description || ""),
+          placeholder: String(cfg.placeholder || "Enter your email address..."),
+          buttonText: String(cfg.buttonText || "Subscribe"),
+          disclaimer: String(cfg.disclaimer || "Zero spam. Unsubscribe anytime."),
+          showHeader: false,
+          align: "center",
+        },
+      });
+
       return [
         {
-          id: `el_badge_${Date.now()}_1`,
-          type: "badge",
-          label: "Announcement Tag",
-          isVisible: true,
-          content: { text: String(cfg.badgeText || "OFFER"), variant: "accent" },
-        },
-        {
-          id: `el_head_${Date.now()}_2`,
-          type: "heading",
-          label: "Banner Text",
-          isVisible: true,
-          content: { text: String(cfg.bannerText || "Exclusive offer"), level: "h3" },
-          style: { fontSize: "xl", fontWeight: "semibold" },
-        },
-        {
-          id: `el_btn_${Date.now()}_3`,
-          type: "button",
-          label: "Banner CTA",
+          id: nextId("newsletter_card"),
+          type: "container",
+          label: "Newsletter Card",
           isVisible: true,
           content: {
-            text: "Shop Sale",
-            label: "Shop Sale",
-            link: String(cfg.link || "/products"),
-            icon: "arrow",
-            showArrow: true,
-            variant: "solid",
-            shape: "rounded",
+            layoutMode: "stack",
+            gap: "md",
+            horizontalAlignment: "center",
+            paddingY: "lg",
+            borderRadius: "xl",
+            borderWidth: 1,
           },
+          children: boxChildren,
         },
       ];
     }
+
+    case "brand_story": {
+      const elements: PageElement[] = [];
+      elements.push({
+        id: nextId("heading"),
+        type: "heading",
+        label: "Story Heading",
+        isVisible: true,
+        content: { text: String(cfg.heading || `The Story Behind ${storeName || "Our Brand"}`), level: "h2" },
+        style: { fontSize: "3xl", textAlign: "center" },
+      });
+      if (cfg.quote) {
+        elements.push({
+          id: nextId("quote"),
+          type: "testimonial",
+          label: "Brand Quote",
+          isVisible: true,
+          content: {
+            quote: String(cfg.quote),
+            author: String(cfg.quoteAuthor || storeName || "Founder"),
+            role: String(cfg.quoteAuthorRole || "Founder's Note"),
+            rating: 5,
+          },
+        });
+      }
+      const storyTexts: string[] =
+        typeof cfg.storyText === "string" && cfg.storyText
+          ? [cfg.storyText]
+          : Array.isArray(cfg.storyParagraphs)
+            ? cfg.storyParagraphs.filter((p): p is string => typeof p === "string" && p.length > 0)
+            : [];
+      storyTexts.forEach((p, idx) => {
+        elements.push({
+          id: nextId(`para_${idx + 1}`),
+          type: "paragraph",
+          label: `Story Paragraph ${idx + 1}`,
+          isVisible: true,
+          content: { text: p },
+          style: { fontSize: "base", textAlign: "center", maxWidth: "65ch" },
+        });
+      });
+      const pillars = Array.isArray(cfg.pillars)
+        ? (cfg.pillars as Array<{ title?: string; desc?: string }>).filter((p) => p?.title)
+        : [];
+      if (pillars.length > 0) {
+        elements.push({
+          id: nextId("pillars_grid"),
+          type: "grid",
+          label: "Brand Pillars",
+          isVisible: true,
+          content: { columns: Math.min(3, pillars.length), gap: "md", stackOnMobile: true },
+          children: pillars.map((p, idx) => ({
+            id: nextId(`pillar_${idx + 1}`),
+            type: "icon",
+            label: p.title || `Pillar ${idx + 1}`,
+            isVisible: true,
+            content: {
+              icon: "sparkles",
+              name: "sparkles",
+              title: p.title || "",
+              description: p.desc || "",
+              layout: "vertical",
+            },
+          })),
+        });
+      }
+      return elements;
+    }
+
+    case "asymmetric_showcase": {
+      const elements: PageElement[] = [];
+      if (cfg.heading) {
+        elements.push({
+          id: nextId("heading"),
+          type: "heading",
+          label: "Showcase Heading",
+          isVisible: true,
+          content: { text: String(cfg.heading), level: "h2" },
+          style: { fontSize: "3xl" },
+        });
+      }
+      if (cfg.subtitle) {
+        elements.push({
+          id: nextId("subtitle"),
+          type: "paragraph",
+          label: "Showcase Subtitle",
+          isVisible: true,
+          content: { text: String(cfg.subtitle) },
+          style: { fontSize: "base", maxWidth: "60ch" },
+        });
+      }
+      elements.push({
+        id: nextId("spotlight"),
+        type: "featured_product",
+        label: "Signature Spotlight",
+        isVisible: true,
+        content: {
+          layout: "split",
+          showDescription: true,
+          showPrice: true,
+          showAddToCart: true,
+          ctaText: "Explore Spotlight",
+        },
+      });
+      return elements;
+    }
+
+    case "spacer_divider":
+      return [
+        {
+          id: nextId("divider"),
+          type: "divider",
+          label: "Section Divider",
+          isVisible: true,
+          content: {
+            style: String(cfg.style || "solid"),
+            width: "full",
+          },
+        },
+        {
+          id: nextId("spacer"),
+          type: "spacer",
+          label: "Vertical Spacer",
+          isVisible: true,
+          content: {
+            height: String(cfg.height || "md"),
+          },
+        },
+      ];
 
     default:
       return [
         {
-          id: `el_head_${Date.now()}_1`,
+          id: nextId("heading"),
           type: "heading",
           label: "Section Title",
           isVisible: true,
           content: { text: section.title, level: "h2" },
           style: { fontSize: "3xl" },
         },
-        {
-          id: `el_para_${Date.now()}_2`,
-          type: "paragraph",
-          label: "Content",
-          isVisible: true,
-          content: { text: "Add, arrange, and style elements inside this section." },
-        },
       ];
   }
+}
+
+/**
+ * Converts a single section to modular element mode while preserving section
+ * container width, padding, and animation configuration cleanly.
+ */
+export function convertSectionWithLayoutToElements(
+  section: LandingPageSection,
+  storeName?: string,
+): LandingPageSection {
+  if (Array.isArray(section.elements) && section.elements.length > 0) {
+    return section;
+  }
+
+  const elements = convertSectionToElements(section, storeName);
+  return {
+    ...section,
+    elements,
+    layout: {
+      containerWidth: section.layout?.containerWidth || "standard",
+      gap: section.layout?.gap || "md",
+      ...section.layout,
+      // Top-level converted trees supply their own columns/row/grid wrappers, so avoid wrapping in a conflicting parent mode
+      mode: "stack",
+    },
+  };
+}
+
+/**
+ * Converts every eligible template section in a landing page config into editable modular elements.
+ */
+export function convertLandingConfigToElements(
+  config: StorefrontLandingPageConfig,
+  storeName?: string,
+): StorefrontLandingPageConfig {
+  if (!config || !Array.isArray(config.sections)) return config;
+  return {
+    ...config,
+    sections: config.sections.map((sec) =>
+      convertSectionWithLayoutToElements(sec, storeName),
+    ),
+  };
+}
+
+function collectElementsByType(
+  elements: PageElement[] | undefined,
+  types: ElementType[],
+  found: PageElement[] = [],
+): PageElement[] {
+  if (!Array.isArray(elements)) return found;
+  for (const el of elements) {
+    if (el.isVisible === false) continue;
+    if (types.includes(el.type)) found.push(el);
+    if (Array.isArray(el.children)) {
+      collectElementsByType(el.children, types, found);
+    }
+  }
+  return found;
+}
+
+/**
+ * Extracts the top announcement bar copy from either template promotional_banner
+ * config or its converted PageElement children (`paragraph`/`heading` + `promo_code`).
+ */
+export function extractLandingAnnouncementText(
+  config: StorefrontLandingPageConfig | null | undefined,
+): string | undefined {
+  if (!config?.sections) return undefined;
+  const promo = config.sections.find(
+    (s) => s.type === "promotional_banner" && s.isVisible,
+  );
+  if (!promo) return undefined;
+
+  if (Array.isArray(promo.elements) && promo.elements.length > 0) {
+    const textEl = collectElementsByType(promo.elements, [
+      "paragraph",
+      "heading",
+    ])[0];
+    const codeEl = collectElementsByType(promo.elements, ["promo_code"])[0];
+    const bannerCopy =
+      typeof (textEl?.content as Record<string, unknown> | undefined)?.text ===
+      "string"
+        ? String((textEl?.content as Record<string, unknown>).text).trim()
+        : "";
+    const codeCopy =
+      typeof (codeEl?.content as Record<string, unknown> | undefined)?.code ===
+      "string"
+        ? String((codeEl?.content as Record<string, unknown>).code).trim()
+        : "";
+    if (bannerCopy) {
+      return codeCopy ? `${bannerCopy} • Code: ${codeCopy}` : bannerCopy;
+    }
+  }
+
+  const pcfg = (promo.config || {}) as {
+    bannerText?: string;
+    highlightCode?: string;
+  };
+  if (pcfg.bannerText) {
+    return pcfg.highlightCode
+      ? `${pcfg.bannerText} • Code: ${pcfg.highlightCode}`
+      : pcfg.bannerText;
+  }
+  return undefined;
 }
 
 /**

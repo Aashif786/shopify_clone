@@ -622,6 +622,59 @@ export function ElementEditor({
               </>
             )}
 
+            {/* Testimonial Card Element */}
+            {element.type === "testimonial" && (
+              <>
+                <div className="space-y-1.5">
+                  <label className="font-semibold text-foreground">Customer Quote</label>
+                  <textarea
+                    rows={3}
+                    value={getString("quote")}
+                    onChange={(e) => updateContent({ quote: e.target.value })}
+                    placeholder="Write verified customer feedback..."
+                    className="w-full px-3 py-2 rounded-xl border border-border bg-card/50 text-foreground focus:outline-hidden resize-none"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <label className="font-semibold text-foreground">Author Name</label>
+                    <input
+                      type="text"
+                      value={getString("author")}
+                      onChange={(e) => updateContent({ author: e.target.value })}
+                      placeholder="e.g. Rohan Nair"
+                      className="w-full px-3 py-2 rounded-xl border border-border bg-card/50 text-foreground focus:outline-hidden"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="font-semibold text-foreground">Author Role / Context</label>
+                    <input
+                      type="text"
+                      value={getString("role")}
+                      onChange={(e) => updateContent({ role: e.target.value })}
+                      placeholder="Verified Buyer"
+                      className="w-full px-3 py-2 rounded-xl border border-border bg-card/50 text-foreground focus:outline-hidden"
+                    />
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <label className="font-semibold text-foreground">Star Rating</label>
+                  <select
+                    value={getNumber("rating", 5)}
+                    onChange={(e) => updateContent({ rating: Number(e.target.value) })}
+                    className="w-full px-3 py-2 rounded-xl border border-border bg-card/50 text-foreground focus:outline-hidden"
+                  >
+                    <option value={5}>5 Stars</option>
+                    <option value={4}>4 Stars</option>
+                    <option value={3}>3 Stars</option>
+                    <option value={2}>2 Stars</option>
+                    <option value={1}>1 Star</option>
+                    <option value={0}>Hide Stars</option>
+                  </select>
+                </div>
+              </>
+            )}
+
             {/* Image Element */}
             {element.type === "image" && (
               <>
@@ -940,6 +993,182 @@ export function ElementEditor({
                   className="rounded-md"
                 />
               </div>
+            )}
+
+            {/* Collections Grid Element */}
+            {element.type === "collection_grid" && (
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <label className="font-semibold text-foreground">Grid Columns</label>
+                    <select
+                      value={getNumber("columns", 3)}
+                      onChange={(e) => updateContent({ columns: Number(e.target.value) })}
+                      className="w-full px-3 py-2 rounded-xl border border-border bg-card/50 text-foreground focus:outline-hidden"
+                    >
+                      <option value={2}>2 Columns</option>
+                      <option value={3}>3 Columns</option>
+                      <option value={4}>4 Columns</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="font-semibold text-foreground">Max Collections</label>
+                    <select
+                      value={getNumber("limit", 6)}
+                      onChange={(e) => updateContent({ limit: Number(e.target.value) })}
+                      className="w-full px-3 py-2 rounded-xl border border-border bg-card/50 text-foreground focus:outline-hidden"
+                    >
+                      <option value={3}>3 Collections</option>
+                      <option value={4}>4 Collections</option>
+                      <option value={6}>6 Collections</option>
+                      <option value={9}>9 Collections</option>
+                      <option value={12}>12 Collections</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between p-2.5 rounded-xl border border-border bg-card/40">
+                  <span className="font-semibold text-foreground">Show Product Counts</span>
+                  <input
+                    type="checkbox"
+                    checked={getBoolean("showCount", true)}
+                    onChange={(e) => updateContent({ showCount: e.target.checked })}
+                    className="rounded-md"
+                  />
+                </div>
+                <div className="flex items-center justify-between p-2.5 rounded-xl border border-border bg-card/40">
+                  <span className="font-semibold text-foreground">Show View All Collections Link</span>
+                  <input
+                    type="checkbox"
+                    checked={getBoolean("showViewAll", false)}
+                    onChange={(e) => updateContent({ showViewAll: e.target.checked })}
+                    className="rounded-md"
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-border bg-card/40">
+                  <span className="text-xs font-semibold text-foreground">
+                    Stack cards in 1 column on mobile
+                  </span>
+                  <Switch
+                    checked={getBoolean("stackOnMobile", true)}
+                    onCheckedChange={(val) => updateContent({ stackOnMobile: val })}
+                  />
+                </div>
+              </>
+            )}
+
+            {/* Promo Code Pill Element */}
+            {element.type === "promo_code" && (
+              <>
+                <div className="space-y-1.5">
+                  <label className="font-semibold text-foreground">Discount Code</label>
+                  <input
+                    type="text"
+                    value={getString("code")}
+                    onChange={(e) =>
+                      updateContent({ code: e.target.value.toUpperCase() })
+                    }
+                    placeholder="e.g. TECH15"
+                    className="w-full px-3 py-2 rounded-xl border border-border bg-card/50 text-foreground font-mono uppercase focus:outline-hidden"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <label className="font-semibold text-foreground">Action Label</label>
+                    <input
+                      type="text"
+                      value={getString("label", "Copy code")}
+                      onChange={(e) => updateContent({ label: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-border bg-card/50 text-foreground focus:outline-hidden"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="font-semibold text-foreground">Copied Label</label>
+                    <input
+                      type="text"
+                      value={getString("copiedLabel", "Copied")}
+                      onChange={(e) => updateContent({ copiedLabel: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-border bg-card/50 text-foreground focus:outline-hidden"
+                    />
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* Newsletter Signup Form Element */}
+            {element.type === "newsletter_form" && (
+              <>
+                <div className="flex items-center justify-between p-2.5 rounded-xl border border-border bg-card/40">
+                  <span className="font-semibold text-foreground">Show Built-in Heading</span>
+                  <input
+                    type="checkbox"
+                    checked={getBoolean("showHeader", true)}
+                    onChange={(e) => updateContent({ showHeader: e.target.checked })}
+                    className="rounded-md"
+                  />
+                </div>
+                {getBoolean("showHeader", true) && (
+                  <>
+                    <div className="space-y-1.5">
+                      <label className="font-semibold text-foreground">Heading</label>
+                      <input
+                        type="text"
+                        value={getString("heading")}
+                        onChange={(e) => updateContent({ heading: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl border border-border bg-card/50 text-foreground focus:outline-hidden"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="font-semibold text-foreground">Description</label>
+                      <textarea
+                        rows={2}
+                        value={getString("description")}
+                        onChange={(e) => updateContent({ description: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl border border-border bg-card/50 text-foreground focus:outline-hidden resize-none"
+                      />
+                    </div>
+                  </>
+                )}
+                <div className="space-y-1.5">
+                  <label className="font-semibold text-foreground">Input Placeholder</label>
+                  <input
+                    type="text"
+                    value={getString("placeholder", "Enter your email address...")}
+                    onChange={(e) => updateContent({ placeholder: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-border bg-card/50 text-foreground focus:outline-hidden"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <label className="font-semibold text-foreground">Button Text</label>
+                    <input
+                      type="text"
+                      value={getString("buttonText", "Subscribe")}
+                      onChange={(e) => updateContent({ buttonText: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-border bg-card/50 text-foreground focus:outline-hidden"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="font-semibold text-foreground">Alignment</label>
+                    <select
+                      value={getString("align", "center")}
+                      onChange={(e) => updateContent({ align: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-border bg-card/50 text-foreground focus:outline-hidden"
+                    >
+                      <option value="center">Centered</option>
+                      <option value="left">Left Aligned</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <label className="font-semibold text-foreground">Disclaimer Note</label>
+                  <input
+                    type="text"
+                    value={getString("disclaimer")}
+                    onChange={(e) => updateContent({ disclaimer: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-border bg-card/50 text-foreground focus:outline-hidden"
+                  />
+                </div>
+              </>
             )}
 
             {/* Columns Element */}

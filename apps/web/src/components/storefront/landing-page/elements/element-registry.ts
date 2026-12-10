@@ -20,6 +20,9 @@ import {
   Columns as ColumnsIcon,
   LayoutGrid,
   Rows,
+  Quote,
+  Ticket,
+  Mail,
 } from "lucide-react";
 
 export interface ElementDefinition {
@@ -89,6 +92,14 @@ export const ELEMENT_REGISTRY: Record<ElementType, ElementDefinition> = {
     description: "Icon box with title and micro-copy for trust badges, perks, or selling points.",
     icon: Star,
     defaultLabel: "Feature Icon & Text",
+  },
+  testimonial: {
+    type: "testimonial",
+    category: "content",
+    name: "Testimonial Card",
+    description: "Verified buyer review card with star rating, quote, author, and role.",
+    icon: Quote,
+    defaultLabel: "Testimonial Card",
   },
 
   // Media Elements
@@ -164,6 +175,15 @@ export const ELEMENT_REGISTRY: Record<ElementType, ElementDefinition> = {
     defaultLabel: "Collection Banner",
     badge: "Commerce",
   },
+  collection_grid: {
+    type: "collection_grid",
+    category: "commerce",
+    name: "Collections Grid",
+    description: "Dynamic multi-column grid of store departments & collections with counts.",
+    icon: LayoutGrid,
+    defaultLabel: "Collections Grid",
+    badge: "Commerce",
+  },
   category_links: {
     type: "category_links",
     category: "commerce",
@@ -171,6 +191,24 @@ export const ELEMENT_REGISTRY: Record<ElementType, ElementDefinition> = {
     description: "Interactive horizontal chip navigation for all store collections.",
     icon: Tag,
     defaultLabel: "Category Links",
+    badge: "Commerce",
+  },
+  promo_code: {
+    type: "promo_code",
+    category: "commerce",
+    name: "Promo Code Pill",
+    description: "Click-to-copy promotional discount badge with confirmation state.",
+    icon: Ticket,
+    defaultLabel: "Promo Code Pill",
+    badge: "Commerce",
+  },
+  newsletter_form: {
+    type: "newsletter_form",
+    category: "commerce",
+    name: "Newsletter Form",
+    description: "Live email capture bar connected to store newsletter subscribers.",
+    icon: Mail,
+    defaultLabel: "Newsletter Form",
     badge: "Commerce",
   },
 

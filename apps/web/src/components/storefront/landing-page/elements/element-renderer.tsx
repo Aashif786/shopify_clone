@@ -26,6 +26,7 @@ import { BadgeElement } from "./badge-element";
 import { DividerElement } from "./divider-element";
 import { SpacerElement } from "./spacer-element";
 import { IconElement } from "./icon-element";
+import { TestimonialElement } from "./testimonial-element";
 
 // Media Elements
 import { ImageElement } from "./image-element";
@@ -37,7 +38,10 @@ import { ProductGridElement } from "./product-grid-element";
 import { ProductCarouselElement } from "./product-carousel-element";
 import { FeaturedProductElement } from "./featured-product-element";
 import { CollectionBannerElement } from "./collection-banner-element";
+import { CollectionGridElement } from "./collection-grid-element";
 import { CategoryLinksElement } from "./category-links-element";
+import { PromoCodeElement } from "./promo-code-element";
+import { NewsletterFormElement } from "./newsletter-form-element";
 
 // Layout Elements
 import { ContainerElement } from "./container-element";
@@ -276,6 +280,15 @@ export function ElementRenderer({
         return <SpacerElement element={element} isPreview={isPreview} />;
       case "icon":
         return <IconElement element={element} />;
+      case "testimonial":
+        return (
+          <TestimonialElement
+            element={element}
+            isPreview={isPreview}
+            isSelected={isSelected}
+            onUpdateElement={onUpdateElement}
+          />
+        );
       case "image":
         return <ImageElement element={element} storeSlug={storeSlug} isPreview={isPreview} />;
       case "video":
@@ -328,6 +341,15 @@ export function ElementRenderer({
             isPreview={isPreview}
           />
         );
+      case "collection_grid":
+        return (
+          <CollectionGridElement
+            element={element}
+            storeSlug={storeSlug}
+            collections={collections}
+            isPreview={isPreview}
+          />
+        );
       case "category_links":
         return (
           <CategoryLinksElement
@@ -335,6 +357,17 @@ export function ElementRenderer({
             storeSlug={storeSlug}
             collections={collections}
             isPreview={isPreview}
+          />
+        );
+      case "promo_code":
+        return <PromoCodeElement element={element} isPreview={isPreview} />;
+      case "newsletter_form":
+        return (
+          <NewsletterFormElement
+            element={element}
+            storeSlug={storeSlug}
+            isPreview={isPreview}
+            theme={theme}
           />
         );
       case "container":

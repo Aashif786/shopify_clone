@@ -11,7 +11,7 @@ import type {
   PageElement,
 } from "@calcart/stores/landing-page";
 import {
-  convertSectionToElements,
+  convertSectionWithLayoutToElements,
   serializeGradientConfig,
 } from "@calcart/stores/landing-page";
 import { GradientEditor, GRADIENT_PRESETS } from "./gradient-editor";
@@ -49,6 +49,7 @@ interface SectionEditorProps {
   onOpenAddElement?: () => void;
   products?: ProductSummaryDTO[];
   storeId?: string;
+  storeName?: string;
   storeSlug?: string;
   storeCurrency?: string;
   initialTab?: "content" | "layout" | "style" | "animation";
@@ -67,6 +68,7 @@ export function SectionEditor({
   onOpenAddElement,
   products = [],
   storeId,
+  storeName,
   storeSlug = "",
   storeCurrency = "USD",
   initialTab = "content",
@@ -290,16 +292,7 @@ export function SectionEditor({
         : (section.layout?.stackOnMobile ?? true);
 
   const handleConvertToElements = () => {
-    const converted = convertSectionToElements(section);
-    onUpdateSection({
-      ...section,
-      elements: converted,
-      layout: section.layout || {
-        mode: "stack",
-        containerWidth: "standard",
-        gap: "md",
-      },
-    });
+    onUpdateSection(convertSectionWithLayoutToElements(section, storeName));
   };
 
   const handleMoveElement = (index: number, direction: "up" | "down") => {

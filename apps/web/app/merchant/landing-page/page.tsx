@@ -39,7 +39,10 @@ import type {
   ElementType,
 } from "@calcart/stores/landing-page";
 import {
+  convertLandingConfigToElements,
+  convertSectionWithLayoutToElements,
   createNewElement,
+  extractLandingAnnouncementText,
   findElementInTree,
   updateElementInTree,
   deleteElementFromTree,
@@ -142,22 +145,17 @@ export default function MerchantLandingPageStudio() {
     return undefined;
   }, [draftConfig?.theme]);
 
-  const announcementText = useMemo(() => {
-    if (draftConfig?.sections) {
-      const promo = draftConfig.sections.find((s) => s.type === "promotional_banner" && s.isVisible);
-      const pcfg = (promo?.config || {}) as { bannerText?: string; highlightCode?: string };
-      if (pcfg.bannerText) {
-        return pcfg.highlightCode
-          ? `${pcfg.bannerText} • Code: ${pcfg.highlightCode}`
-          : pcfg.bannerText;
-      }
-    }
-    return undefined;
-  }, [draftConfig]);
+  const announcementText = useMemo(
+    () => extractLandingAnnouncementText(draftConfig),
+    [draftConfig],
+  );
 
   const [canvasZoom, setCanvasZoom] = useState<number>(100);
   const [initialConfigString, setInitialConfigString] = useState<string>("");
   const [products, setProducts] = useState<ProductSummaryDTO[]>([]);
+  const [collections, setCollections] = useState<
+    Array<{ id: string; name: string; slug?: string; imageUrl?: string; productCount?: number }>
+  >([]);
 
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -224,11 +222,23 @@ export default function MerchantLandingPageStudio() {
     setIsLoading(true);
     setFeedback(null);
     try {
-      const [landingRes, productsRes] = await Promise.allSettled([
+      const [landingRes, productsRes, collectionsRes] = await Promise.allSettled([
         apiClient.get<StorefrontLandingPageDTO>(
           `/api/v1/stores/${encodeURIComponent(storeId)}/landing-page`,
         ),
         fetchMerchantCatalog(storeId),
+        apiClient.get<{
+          items: Array<{
+            id: string;
+            title: string;
+            slug: string;
+            imageUrl?: string | null;
+            productCount?: number;
+          }>;
+        }>(`/api/v1/stores/${encodeURIComponent(storeId)}/collections`, {
+          storeId,
+          params: { limit: 50 },
+        }),
       ]);
 
       if (landingRes.status === "fulfilled" && landingRes.value) {
@@ -247,6 +257,20 @@ export default function MerchantLandingPageStudio() {
           type: "error",
           text: landingRes.reason instanceof Error ? landingRes.reason.message : "Failed to load landing page data",
         });
+      }
+
+      if (collectionsRes.status === "fulfilled") {
+        setCollections(
+          (collectionsRes.value?.items || []).map((col) => ({
+            id: col.id,
+            name: col.title,
+            slug: col.slug,
+            imageUrl: col.imageUrl || undefined,
+            productCount: col.productCount,
+          })),
+        );
+      } else {
+        setCollections([]);
       }
 
       if (productsRes.status === "fulfilled") {
@@ -463,6 +487,36 @@ export default function MerchantLandingPageStudio() {
       "section",
       `section_${updated.id}`,
     );
+  };
+
+  const handleConvertSectionToElements = (sectionId: string) => {
+    if (!draftConfig || !activeStore) return;
+    const updatedSections = draftConfig.sections.map((s) =>
+      s.id === sectionId
+        ? convertSectionWithLayoutToElements(s, activeStore.name)
+        : s,
+    );
+    history.applyChange(
+      { ...draftConfig, sections: updatedSections },
+      "Convert section to elements",
+      "layout",
+    );
+    setSelectedSectionId(sectionId);
+    setSelectedElementId(null);
+  };
+
+  const handleConvertAllToElements = () => {
+    if (!draftConfig || !activeStore) return;
+    const nextConfig = convertLandingConfigToElements(
+      draftConfig,
+      activeStore.name,
+    );
+    history.applyChange(nextConfig, "Convert all sections to elements", "layout");
+    setSelectedElementId(null);
+    setFeedback({
+      type: "success",
+      text: "Converted all template sections into editable modular elements. Click Save Draft or Publish to persist.",
+    });
   };
 
   const handleUpdateTheme = (updatedTheme: LandingPageTheme) => {
@@ -1012,6 +1066,8 @@ export default function MerchantLandingPageStudio() {
                 onMoveElement={handleMoveElement}
                 onDuplicateElement={handleDuplicateElement}
                 onDeleteElement={handleDeleteElement}
+                onConvertSectionToElements={handleConvertSectionToElements}
+                onConvertAllToElements={handleConvertAllToElements}
                 onClose={() => setLeftPanelOpen(false)}
               />
             </div>
@@ -1054,6 +1110,7 @@ export default function MerchantLandingPageStudio() {
                       storeName={activeStore.name}
                       storeCurrency={activeStore.currency || "USD"}
                       products={products}
+                      collections={collections}
                       isPreview={true}
                       selectedSectionId={selectedSectionId || undefined}
                       selectedElementId={selectedElementId}
@@ -1107,6 +1164,7 @@ export default function MerchantLandingPageStudio() {
                         storeName={activeStore.name}
                         storeCurrency={activeStore.currency || "USD"}
                         products={products}
+                        collections={collections}
                         isPreview={true}
                         selectedSectionId={selectedSectionId || undefined}
                         selectedElementId={selectedElementId}
@@ -1154,6 +1212,7 @@ export default function MerchantLandingPageStudio() {
                         storeName={activeStore.name}
                         storeCurrency={activeStore.currency || "USD"}
                         products={products}
+                        collections={collections}
                         isPreview={true}
                         selectedSectionId={selectedSectionId || undefined}
                         selectedElementId={selectedElementId}
@@ -1238,6 +1297,7 @@ export default function MerchantLandingPageStudio() {
                       onDuplicate={(id) => handleDuplicateElement(selectedSection.id, id)}
                       onBackToSection={() => setSelectedElementId(null)}
                       products={products}
+                      collections={collections}
                       storeId={activeStore.id}
                       storeSlug={activeStore.slug}
                       storeCurrency={activeStore.currency || "USD"}
@@ -1250,6 +1310,7 @@ export default function MerchantLandingPageStudio() {
                       onOpenAddElement={() => handleOpenAddElement(selectedSection?.id)}
                       products={products}
                       storeId={activeStore.id}
+                      storeName={activeStore.name}
                       storeSlug={activeStore.slug}
                       storeCurrency={activeStore.currency || "USD"}
                     />

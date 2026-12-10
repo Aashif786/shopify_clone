@@ -4,7 +4,10 @@ import Link from "next/link";
 import React, { use, useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import type { ProductSummaryDTO } from "@calcart/products";
-import type { StorefrontLandingPageConfig } from "@calcart/stores/landing-page";
+import {
+  extractLandingAnnouncementText,
+  type StorefrontLandingPageConfig,
+} from "@calcart/stores/landing-page";
 import { StorefrontShell } from "../../../src/components/storefront/StorefrontShell";
 import { useOptionalStorefrontIdentity } from "../../../src/components/storefront/storefront-providers";
 import { ProductCard } from "../../../src/components/storefront/products/product-card";
@@ -94,18 +97,10 @@ export default function StorefrontRootPage({ params }: StorefrontPageProps) {
   const storeName = store?.name || identity?.storeName || "";
   const isNotFound = error instanceof ApiClientError && error.status === 404;
 
-  const announcementText = useMemo(() => {
-    if (landingConfig?.sections) {
-      const promo = landingConfig.sections.find((s) => s.type === "promotional_banner" && s.isVisible);
-      const pcfg = (promo?.config || {}) as { bannerText?: string; highlightCode?: string };
-      if (pcfg.bannerText) {
-        return pcfg.highlightCode
-          ? `${pcfg.bannerText} • Code: ${pcfg.highlightCode}`
-          : pcfg.bannerText;
-      }
-    }
-    return undefined;
-  }, [landingConfig]);
+  const announcementText = useMemo(
+    () => extractLandingAnnouncementText(landingConfig),
+    [landingConfig],
+  );
 
   if (isNotFound) {
     return (
