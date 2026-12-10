@@ -396,14 +396,110 @@ code, kbd, pre, samp {
   font-size: 0.9em;
 }
 
-a:where(:not(.storefront-layout a)) {
-  color: var(--color-primary);
-  text-decoration: none;
-  transition: color var(--transition-fast);
+@layer base {
+  a:where(:not(.storefront-layout a)) {
+    color: var(--color-primary);
+    text-decoration: none;
+    transition: color var(--transition-fast);
+  }
+
+  a:where(:not(.storefront-layout a)):hover {
+    text-decoration: underline;
+  }
 }
 
-a:where(:not(.storefront-layout a)):hover {
-  text-decoration: underline;
+/* =========================================================================
+   Route 404 Not-Found Motion & Surface Helpers (GPU-only, reduced-motion safe)
+   ========================================================================= */
+:root {
+  --not-found-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@keyframes notFoundRise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes notFoundPanelEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.not-found-rise {
+  animation: notFoundRise 280ms var(--not-found-ease-out) both;
+  animation-delay: calc(var(--nf-i, 0) * 45ms);
+}
+
+.not-found-panel-enter {
+  animation: notFoundPanelEnter 320ms var(--not-found-ease-out) both;
+  animation-delay: 80ms;
+}
+
+.not-found-action {
+  transition-property: transform, background-color, border-color, color, box-shadow;
+  transition-duration: 160ms;
+  transition-timing-function: var(--not-found-ease-out);
+}
+
+.not-found-action:active {
+  transform: scale(0.97);
+}
+
+.not-found-arrow {
+  transition-property: transform, color;
+  transition-duration: 160ms;
+  transition-timing-function: var(--not-found-ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .not-found-card-link:hover {
+    transform: translateY(-1px);
+  }
+
+  .not-found-card-link:hover .not-found-arrow {
+    transform: translate(2px, -2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .not-found-rise,
+  .not-found-panel-enter {
+    animation: notFoundFadeOnly 200ms ease both;
+    animation-delay: 0ms;
+  }
+
+  .not-found-action,
+  .not-found-card-link,
+  .not-found-arrow {
+    transition-duration: 150ms;
+  }
+
+  .not-found-action:active,
+  .not-found-card-link:hover,
+  .not-found-card-link:hover .not-found-arrow {
+    transform: none;
+  }
+}
+
+@keyframes notFoundFadeOnly {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 :focus-visible {
